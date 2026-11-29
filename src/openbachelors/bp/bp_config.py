@@ -141,6 +141,7 @@ async def config_prod_announce_meta_Android_announcement_meta_json(request: Requ
     }, headers={"Cache-Control": "no-store"})
 
 
+@router.get("/gameBulletin", name="runtime_announcement_portal")
 @router.get(RUNTIME_ANNOUNCEMENT_PATH)
 async def local_runtime_announcement(request: Request):
     commit = read_runtime_announcement(request.app)
@@ -168,7 +169,7 @@ code {{ overflow-wrap: anywhere; }}
 <h1>本地服版本</h1>
 <p>发布分支 <code>{BRANCH}</code></p>
 {detail}
-<p><a href="{RUNTIME_ANNOUNCEMENT_PATH}">刷新公告</a></p>
+<p><a href="{request.url.path}">刷新公告</a></p>
 </body>
 </html>"""
     return HTMLResponse(content, headers={"Cache-Control": "no-store"})
