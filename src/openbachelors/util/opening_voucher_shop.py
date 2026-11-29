@@ -1,0 +1,376 @@
+from datetime import datetime, timedelta, timezone
+
+from ..const.filepath import CHARACTER_TABLE, GACHA_DATA, GACHA_TABLE, GAMEDATA_CONST
+from .const_json_loader import const_json_loader
+from .gacha_schedule import SHOP_CLIENT_TABLE, contract_shop_window, load_schedule, schedule_supported
+from .opening_mission import ITEM_TABLE, grant_mission_reward, record_opening_mission_progress
+from .opening_shop import MONTHLY_RESET_OFFSET, opening_good_remaining, opening_shop_month
+from .operator_reward import award_opening_operator
+
+
+VOUCHER_DATA = "data/opening_voucher_shop.json"
+CLASSIC_RULES = {"CLASSIC", "CLASSIC_DOUBLE"}
+POTENTIAL_TOKEN_VALUES = {
+    "TIER_1": ("4005", 1),
+    "TIER_2": ("4005", 1),
+    "TIER_3": ("4005", 5),
+    "TIER_4": ("4004", 1),
+    "TIER_5": ("4004", 5),
+    "TIER_6": ("4004", 10),
+}
+CLASSIC_TOKEN_VALUES = {"TIER_3": 1, "TIER_4": 8, "TIER_5": 80, "TIER_6": 200}
+CN_TIME = timezone(timedelta(hours=8))
+CLASSIC_TICKET_TIERS = (
+    ("classic_gacha", 1, 100),
+    ("classic_gacha", 2, 180),
+    ("classic_gacha", 5, 400),
+    ("classic_gacha_10", 1, 700),
+    ("classic_gacha_10", 2, 1200),
+)
+
+
+def voucher_shop(player_data, category):
+    shops = player_data["shop"]
+    if category not in shops:
+        shops[category] = {"info": []}
+    shop = shops[category]
+    if "info" not in shop:
+        shop["info"] = []
+    return shop
+
+
+def voucher_item(item_id, count):
+    if item_id.startswith("char_"):
+        name = const_json_loader[CHARACTER_TABLE][item_id]["name"]
+        item_type = "CHAR"
+    else:
+        item = const_json_loader[ITEM_TABLE]["items"][item_id]
+        name, item_type = item["name"], item["itemType"]
+    return name, {"id": item_id, "count": count, "type": item_type}
+
+
+def voucher_good(good_id, item_id, count, price, slot, limit=-1, start=-1, end=-1):
+    name, item = voucher_item(item_id, count)
+    return {
+        "goodId": good_id,
+        "displayName": name,
+        "originPrice": price,
+        "price": price,
+        "discount": 0,
+        "slotId": slot,
+        "availCount": limit,
+        "item": item,
+        "priority": 0,
+        "number": slot,
+        "goodStartTime": start,
+        "goodEndTime": end,
+        "disableMax": False,
+    }
+
+
+def classic_ticket_catalog(timestamp):
+    month = opening_shop_month(timestamp)
+    end = opening_shop_month(month + MONTHLY_RESET_OFFSET + 32 * 86400)
+    progress_id = f"opening_classic_{month}"
+    tiers = []
+    for order, (item_id, count, price) in enumerate(CLASSIC_TICKET_TIERS, 1):
+        name, item = voucher_item(item_id, count)
+        tiers.append({"order": order, "price": price, "displayName": name, "item": item})
+    good = {
+        "goodId": f"KS_{progress_id}",
+        "displayName": "中坚寻访凭证",
+        "goodType": "PROGRESS",
+        "progressGoodId": progress_id,
+        "originPrice": 0,
+        "price": 0,
+        "item": None,
+        "discount": 0,
+        "slotId": 3,
+        "priority": 0,
+        "number": 3,
+        "availCount": 1,
+        "goodStartTime": month,
+        "goodEndTime": end,
+        "disableMax": True,
+    }
+    return good, tiers
+
+
+def classic_goods(timestamp):
+    goods = []
+    for _, pool in const_json_loader[GACHA_TABLE]["gachaPoolClient"]:
+        if (
+            pool["gachaRuleType"] not in CLASSIC_RULES
+            or not pool["openTime"] <= timestamp <= pool["endTime"]
+            or not pool["dynMeta"]
+        ):
+            continue
+        meta = pool["dynMeta"]
+        operators = [meta["main6RarityCharId"], meta["rare5CharList"][0]]
+        goods.extend(
+            voucher_good(
+                f"KS_{pool['gachaPoolId']}_{char_id}", char_id, 1, price, slot, 1,
+                pool["openTime"], pool["endTime"],
+            )
+            for slot, (char_id, price) in enumerate(zip(operators, (1800, 450)), 1)
+        )
+    return goods
+
+
+def classic_progress(player_data, progress_id):
+    shop = voucher_shop(player_data, "CLASSIC")
+    if "progressInfo" not in shop:
+        shop["progressInfo"] = {}
+    progress = shop["progressInfo"]
+    if progress_id not in progress:
+        progress[progress_id] = {"count": 0, "order": 1}
+    return progress[progress_id]
+
+
+def opening_classic_catalog(player_data, timestamp):
+    goods = listed_voucher_goods(player_data, "CLASSIC", classic_goods(timestamp))
+    ticket, tiers = classic_ticket_catalog(timestamp)
+    progress_id = ticket["progressGoodId"]
+    state = classic_progress(player_data, progress_id)
+    ticket["availCount"] = int(state["order"] <= len(tiers))
+    return {"goodList": [*goods, ticket], "progressGoodList": {progress_id: tiers}, "newFlag": []}
+
+
+def opening_buy_classic(player_data, good_id, count, timestamp):
+    ticket, tiers = classic_ticket_catalog(timestamp)
+    if good_id != ticket["goodId"]:
+        return buy_voucher_good(
+            player_data, "CLASSIC", classic_goods(timestamp), good_id, count, timestamp,
+        )
+    if type(count) is not int or count != 1:
+        return {"result": 1, "error": "Buy one ticket tier at a time"}
+    state = classic_progress(player_data, ticket["progressGoodId"])
+    order = state["order"]
+    if order > len(tiers):
+        return {"result": 1, "error": "Good sold out"}
+    tier = tiers[order - 1]
+    status = player_data["status"]
+    if status["classicShard"] < tier["price"]:
+        return {"result": 1, "error": "Not enough currency"}
+    status["classicShard"] -= tier["price"]
+    items = []
+    grant_mission_reward(player_data, tier["item"], items)
+    state["count"] += 1
+    state["order"] = order + 1
+    record_opening_mission_progress(player_data, "BuyShopItem", 1)
+    return {"result": 0, "items": items}
+
+
+def take_excess_potential_tokens(player_data, char_inst_ids, token_field):
+    characters = const_json_loader[CHARACTER_TABLE]
+    owned = player_data["troop"]["chars"]
+    inventory = player_data["inventory"]
+    for inst_id in dict.fromkeys(map(str, char_inst_ids)):
+        if inst_id not in owned or owned[inst_id]["potentialRank"] != 5:
+            continue
+        char = characters[owned[inst_id]["charId"]]
+        item_id = char[token_field]
+        if item_id and item_id in inventory and inventory[item_id] > 0:
+            count = inventory[item_id]
+            inventory[item_id] = 0
+            yield char["rarity"], count
+
+
+def decompose_potential_tokens(player_data, char_inst_ids):
+    totals = {"4004": 0, "4005": 0}
+    for rarity, count in take_excess_potential_tokens(
+        player_data, char_inst_ids, "potentialItemId",
+    ):
+        currency_id, rate = POTENTIAL_TOKEN_VALUES[rarity]
+        totals[currency_id] += count * rate
+
+    items = []
+    for currency_id, count in totals.items():
+        if count:
+            _, item = voucher_item(currency_id, count)
+            grant_mission_reward(player_data, item, items)
+    return {"result": 0, "items": items}
+
+
+def decompose_classic_tokens(player_data, char_inst_ids):
+    total = sum(
+        count * CLASSIC_TOKEN_VALUES[rarity]
+        for rarity, count in take_excess_potential_tokens(
+            player_data, char_inst_ids, "classicPotentialItemId",
+        )
+    )
+    if not total:
+        return {"result": 0, "items": []}
+    player_data["status"]["classicShard"] += total
+    return {"result": 0, "items": [
+        {"id": "classic_normal_ticket", "type": "CLASSIC_SHD", "count": total},
+    ]}
+
+
+def contract_shop_windows():
+    schedule = load_schedule() if schedule_supported() else {}
+    for _, shop in const_json_loader[SHOP_CLIENT_TABLE]["ls"]:
+        pool_id = shop["gachaPoolId"]
+        start, end = contract_shop_window(shop, schedule.get(pool_id))
+        yield pool_id, shop["LMTGSId"], start, end
+
+
+def settle_expired_contracts(player_data, timestamp):
+    inventory = player_data["inventory"]
+    expired = [
+        currency for _, currency, _, end in contract_shop_windows()
+        if timestamp > end and currency in inventory and inventory[currency] > 0
+    ]
+    if not expired:
+        return
+    ratio = const_json_loader[GAMEDATA_CONST]["LMTGSToEPGSRatio"]
+    models = sum(inventory[currency] for currency in expired) * ratio
+    inventory["EPGS_COIN"] = (inventory["EPGS_COIN"] if "EPGS_COIN" in inventory else 0) + models
+    for currency in expired:
+        inventory[currency] = 0
+
+
+def limited_series(day):
+    if day.month in (1, 2):
+        return "festival"
+    if day.month in (7, 8):
+        return "summer"
+    return "celebration"
+
+
+def limited_prices(pool_id):
+    special_prices = const_json_loader[VOUCHER_DATA]["limitedPrices"]
+    if pool_id in special_prices:
+        return special_prices[pool_id].copy()
+    gacha = const_json_loader[GACHA_DATA]
+    if pool_id not in gacha["up_char_info"]:
+        return {}
+    featured = gacha["up_char_info"][pool_id]
+    prices = {
+        char_id: price
+        for rarity, price in (("TIER_6", 300), ("TIER_5", 75)) if rarity in featured
+        for _, char_id in featured[rarity]["char_id_lst"]
+    }
+    pools = {
+        pool["gachaPoolId"]: pool
+        for _, pool in const_json_loader[GACHA_TABLE]["gachaPoolClient"]
+        if pool["gachaRuleType"] == "LIMITED"
+    }
+    first_discounts = pools["LIMITED_50_0_1"]["openTime"]
+    opened = pools[pool_id]["openTime"]
+    date = datetime.fromtimestamp(opened, CN_TIME).date()
+    series = limited_series(date)
+    discount_age = 5 if series == "festival" else 4
+    for pool in pools.values():
+        previous = datetime.fromtimestamp(pool["openTime"], CN_TIME).date()
+        if not pool["limitParam"] or previous >= date or limited_series(previous) != series:
+            continue
+        year = date.year - previous.year - ((date.month, date.day) < (previous.month, previous.day))
+        if year >= 1:
+            char_id = pool["limitParam"]["limitedCharId"]
+            prices.setdefault(char_id, 200 if opened >= first_discounts and year >= discount_age else 300)
+    limits = gacha["limit_info"]
+    if pool_id in limits and "TIER_6" in limits[pool_id]["weight_up_char_info"]:
+        for _, char_id in limits[pool_id]["weight_up_char_info"]["TIER_6"]["char_id_lst"]:
+            prices.setdefault(char_id, 300)
+    return prices
+
+
+def contract_goods(timestamp):
+    goods = []
+    for pool_id, currency, start, end in contract_shop_windows():
+        if not start <= timestamp <= end:
+            continue
+        for slot, (char_id, price) in enumerate(limited_prices(pool_id).items(), 1):
+            good = voucher_good(f"LMTGS_{pool_id}_{char_id}", char_id, 1, price, slot, start=start, end=end)
+            good["LMTGSId"] = currency
+            goods.append(good)
+    return goods
+
+
+def model_goods():
+    return [
+        voucher_good(f"EPGS_{item_id}", item_id, count, price, slot)
+        for slot, (item_id, count, price) in enumerate(
+            const_json_loader[VOUCHER_DATA]["modelMaterials"].copy(), 1,
+        )
+    ]
+
+
+def intelligence_goods():
+    return [
+        voucher_good(f"REP_{item_id}", item_id, count, price, slot, limit)
+        for slot, (item_id, count, price, limit) in enumerate(
+            const_json_loader[VOUCHER_DATA]["intelligenceGoods"].copy(), 1,
+        )
+    ]
+
+
+def listed_voucher_goods(player_data, category, goods):
+    if category in ("CLASSIC", "REP"):
+        shop = voucher_shop(player_data, category)
+        for good in goods:
+            good["availCount"] = opening_good_remaining(shop, good)
+    return goods
+
+
+def voucher_exchange_response(goods):
+    return {
+        "goodList": [
+            {
+                "goodId": good["goodId"],
+                "startTime": good["goodStartTime"],
+                "endTime": good["goodEndTime"],
+                "availCount": good["availCount"],
+                "item": good["item"],
+                "price": (
+                    {"id": good["LMTGSId"], "type": "LMTGS_COIN", "count": good["price"]}
+                    if "LMTGSId" in good else good["price"]
+                ),
+                "sortId": good["slotId"],
+            }
+            for good in goods
+        ],
+        "newFlag": [],
+    }
+
+
+def buy_voucher_good(player_data, category, goods, good_id, count, timestamp):
+    good = next((row for row in goods if row["goodId"] == good_id), None)
+    if good is None or type(count) is not int or count <= 0:
+        return {"result": 1, "error": "Unknown shop good"}
+    if category == "CLASSIC":
+        wallet, currency = player_data["status"], "classicShard"
+    else:
+        wallet = player_data["inventory"]
+        currency = {"EPGS": "EPGS_COIN", "REP": "REP_COIN"}.get(category, good.get("LMTGSId"))
+    item = good["item"]
+    if good["availCount"] >= 0:
+        shop = voucher_shop(player_data, category)
+        remaining = opening_good_remaining(shop, good)
+        if count > remaining:
+            return {"result": 1, "error": "Good sold out"}
+    balance = wallet[currency] if currency in wallet else 0
+    price = good["price"] * count
+    if balance < price:
+        return {"result": 1, "error": "Not enough currency"}
+    wallet[currency] = balance - price
+    items = []
+    if item["type"] == "CHAR":
+        for _ in range(count):
+            reward = award_opening_operator(
+                player_data, item["id"], timestamp, classic=category == "CLASSIC",
+            )
+            items.append({**item, "charGet": reward})
+    else:
+        grant_mission_reward(player_data, item, items, count)
+    if good["availCount"] >= 0:
+        history = shop["info"].copy()
+        entry = next((row for row in history if row["id"] == good_id), None)
+        if entry is None:
+            history.append({"id": good_id, "count": count})
+        else:
+            entry["count"] += count
+        shop["info"] = history
+    record_opening_mission_progress(player_data, "BuyShopItem", count)
+    return {"result": 0, "items": items}

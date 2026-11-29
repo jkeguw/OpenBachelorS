@@ -1,0 +1,136 @@
+import os
+import json
+
+from fastapi import APIRouter
+from fastapi import Request
+from fastapi import Response
+import aiofiles
+import orjson
+
+from ..const.json_const import true, false, null
+from ..const.filepath import CONFIG_JSON, VERSION_JSON, TMP_DIRPATH
+from ..util.const_json_loader import const_json_loader
+from ..util.player_data import (
+    PlayerData,
+    is_opening_mode,
+    player_data_decorator,
+    serialize_legacy_player_request,
+    serialize_opening_player_request,
+)
+from ..util.mail_helper import get_player_mailbox
+from ..util.helper import get_username_by_token
+from ..util.faketime import faketime
+from ..util.opening_ap import refresh_expired_ap_supplies
+from ..util.opening_clue_transfer import refresh_opening_clue_flag
+from ..util.opening_guide import refresh_opening_guide_progress
+from ..util.opening_mission import refresh_opening_missions
+from ..util.opening_profile_cosmetics import grant_opening_cosmetic
+from ..util.opening_quest import refresh_player_opening_ap, unlock_opening_stages
+from ..util.opening_recharge import refresh_opening_cash_progress
+from ..util.opening_retro import refresh_opening_retro_coins
+from ..util.opening_signin import refresh_opening_daily_checkin
+from ..util.opening_social import get_opening_public_uid, refresh_opening_social_status
+from ..util.opening_voucher_shop import settle_expired_contracts
+from ..util.log_helper import IS_DEBUG
+from .bp_gacha import initialize_open_linkage_pity
+
+router = APIRouter()
+
+# The 2026 Thank-You Celebration uses a half-open window in China time.
+CELEBRATION_BACKGROUND_START = 1_793_505_600
+CELEBRATION_BACKGROUND_END = 1_795_896_000
+
+
+@router.post("/account/login")
+async def account_login(request: Request):
+    request_json = await request.json()
+    token = request_json["token"]
+    uid = get_opening_public_uid(get_username_by_token(token)) if is_opening_mode() else "123456789"
+
+    response = {
+        "result": 0,
+        "uid": uid,
+        "secret": token,
+        "serviceLicenseVersion": 0,
+        "majorVersion": "354",
+    }
+
+    return response
+
+
+@router.post("/account/syncData")
+@serialize_legacy_player_request
+@serialize_opening_player_request
+async def account_syncData(request: Request):
+    player_data = await PlayerData.create(request=request)
+
+    t = int(faketime())
+    refresh_expired_ap_supplies(player_data, t)
+    if player_data.is_opening:
+        refresh_opening_social_status(player_data)
+        refresh_opening_clue_flag(player_data, t)
+        refresh_player_opening_ap(player_data, t)
+        refresh_opening_guide_progress(player_data)
+        refresh_opening_daily_checkin(player_data, t)
+        if CELEBRATION_BACKGROUND_START <= t < CELEBRATION_BACKGROUND_END:
+            grant_opening_cosmetic(player_data, "HOME_BACKGROUND", "bg_anniversary_1", t)
+        refresh_opening_retro_coins(player_data, t)
+        refresh_opening_cash_progress(player_data)
+        settle_expired_contracts(player_data, t)
+        unlock_opening_stages(player_data)
+        refresh_opening_missions(player_data)
+        initialize_open_linkage_pity(player_data)
+    player_data["status"]["lastRefreshTs"] = t
+
+    battle_replay_lst = await player_data.battle_replay_manager.get_battle_replay_lst()
+    for stage_id in battle_replay_lst:
+        player_data["dungeon"]["stages"][stage_id]["hasBattleReplay"] = 1
+
+    mail_json_obj, pending_mail_set = get_player_mailbox(player_data)
+    player_data["pushFlags"]["hasGifts"] = int(bool(pending_mail_set))
+
+    delta_response = player_data.build_delta_response()
+    await player_data.save()
+
+    player_data_json_obj = player_data.copy()
+
+    if IS_DEBUG:
+        os.makedirs(TMP_DIRPATH, exist_ok=True)
+        async with aiofiles.open(
+            os.path.join(TMP_DIRPATH, "player_data.json"), "w", encoding="utf-8"
+        ) as f:
+            await f.write(
+                json.dumps(player_data_json_obj, ensure_ascii=False, indent=4)
+            )
+
+    response = {
+        "result": 0,
+        "ts": t,
+        "user": player_data_json_obj,
+        "playerDataDelta": {"modified": {}, "deleted": {}},
+    }
+    return Response(content=orjson.dumps(response), media_type="application/json")
+
+
+@router.post("/account/syncStatus")
+@serialize_legacy_player_request
+@player_data_decorator
+async def account_syncStatus(player_data, request: Request):
+    request_json = await request.json()
+    timestamp = int(faketime())
+    refresh_expired_ap_supplies(player_data, timestamp)
+    if player_data.is_opening:
+        refresh_player_opening_ap(player_data, timestamp)
+        refresh_opening_daily_checkin(player_data, timestamp)
+        refresh_opening_social_status(player_data)
+        refresh_opening_clue_flag(player_data, timestamp)
+    response = {"result": {}}
+    return response
+
+
+@router.post("/account/syncPushMessage")
+@player_data_decorator
+async def account_syncPushMessage(player_data, request: Request):
+    request_json = await request.json()
+    response = {}
+    return response

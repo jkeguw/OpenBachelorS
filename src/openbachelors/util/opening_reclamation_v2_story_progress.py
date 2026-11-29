@@ -1,0 +1,380 @@
+from .opening_reclamation_v2_economy import can_afford, debit, economy_error
+from .opening_reclamation_v2_progress import record_v2_decisions
+from .opening_reclamation_v2_raids import _append_raid
+from .opening_reclamation_v2_story import (
+    STORY_KEY, STORY_ORIGIN_KEY, finish_intro, intro_npc, story_raid_remaining,
+)
+from .opening_reclamation_v2_story_act1 import act1_proposal, act1_view
+from .opening_reclamation_v2_story_act2 import act2_proposal, act2_view
+from .opening_reclamation_v2_story_act3 import act3_proposal, act3_view
+
+
+_STORY_SOURCE = "opening-story"
+_DIALOG_PHASES = {"BEFORE": "0", "AFTER": "1", "REACT": "2"}
+_GATES = {
+    "n8375": ("z_1_2", "act1_gate_clear"),
+    "n2AF0": ("z_1_3", "act2_gate_clear"),
+    "nE038": ("z_1_4", "act3_gate_clear"),
+}
+_BALLOON = "act1_balloon"
+_BLOCKING_EVENTS = {"act2_notes": "n6AB0", "act3_circus": "n8667"}
+_DEFENSE_DIALOGS = {
+    "dialog_sandbox_1_main1_5_react", "dialog_sandbox_1_main2_4_react",
+    "dialog_sandbox_1_main3_5_react",
+}
+
+
+def _entries(rows):
+    return rows.items() if isinstance(rows, dict) else rows
+
+
+def _visible_nodes(main):
+    return {key for key, node in _entries(main["map"]["node"]) if node["state"] >= 2}
+
+
+def _story_view(theme, state, origin):
+    main = theme["main"]
+    step = state["step"]
+    day = main["game"]["day"]
+    if step == "intro":
+        npc = intro_npc(origin, day=day, step=step)
+        return {"npc": (npc,)} if npc else {}
+    visible = _visible_nodes(main)
+    if step.startswith("act2_"):
+        return act2_view(step, visible_nodes=visible, completed=theme["quest"]["complete"].copy())
+    mode = theme["status"]["mode"]
+    if step.startswith("act3_"):
+        return act3_view(
+            step, day=day, mode=mode, visible_nodes=visible, spawned_slots=state["raidIds"],
+            completed=theme["quest"]["complete"].copy(), craft=theme["bag"]["craft"].copy(),
+        )
+    return act1_view(step, day=day, mode=mode, visible_nodes=visible, spawned_slots=state["raidIds"])
+
+
+def _story_proposal(world, state, action):
+    step = state["step"]
+    visible = _visible_nodes(world.theme["main"])
+    if step.startswith("act2_"):
+        return act2_proposal(step, action, visible_nodes=visible, completed=world.theme["quest"]["complete"].copy())
+    day = world._game()["day"]
+    if step.startswith("act3_"):
+        return act3_proposal(
+            step, action, day=day, visible_nodes=visible,
+            completed=world.theme["quest"]["complete"].copy(), craft=world.theme["bag"]["craft"].copy(),
+        )
+    return act1_proposal(step, action, day=day, visible_nodes=visible)
+
+
+def _story_pin(row):
+    return (row.get("src") or {}).get("id") == _STORY_SOURCE
+
+
+def sync_reclamation_pins(nodes, desired, day, *, source=_STORY_SOURCE):
+    def managed(row):
+        return (row.get("src") or {}).get("id") == source
+
+    before = nodes.copy()
+    after = {
+        key: [row for row in rows if not managed(row)] for key, rows in before.items()
+    }
+    occupied_ids = {row.get("instId", 0) for rows in after.values() for row in rows}
+    next_id = 1 + max((row.get("instId", 0) for rows in before.values() for row in rows), default=0)
+    for key, row in desired:
+        previous = next(
+            (old for old in before.get(key, ()) if managed(old) and old["id"] == row["id"]),
+            None,
+        )
+        if previous and previous["instId"] not in occupied_ids:
+            instance = previous["instId"]
+        else:
+            instance = next_id
+            next_id += 1
+        occupied_ids.add(instance)
+        pin = {
+            **row, "src": {"type": 2, "id": source},
+            "day": previous["day"] if previous else day, "instId": instance,
+        }
+        after.setdefault(key, []).append(pin)
+    for key, rows in after.items():
+        if rows and rows != before.get(key):
+            nodes[key] = rows
+        elif not rows and key in before and before[key]:
+            del nodes[key]
+
+
+def _project_story_pins(main, view):
+    day = main["game"]["day"]
+    sync_reclamation_pins(main["npc"]["node"], (
+        (node, {"id": npc, "type": 1, "enable": True, "dialog": {_DIALOG_PHASES[phase]: {}}, "badge": 0})
+        for node, npc, phase in view.get("npc", ())
+    ), day)
+    sync_reclamation_pins(main["event"]["node"], (
+        (node, {"id": event, "scene": scene}) for node, event, scene in view.get("events", ())
+    ), day)
+
+
+def _refresh_story_pins(world, state):
+    main = world.theme["main"]
+    view = _story_view(world.theme, state, world.extra[STORY_ORIGIN_KEY])
+    _project_story_pins(main, view)
+
+
+def _active_story(world):
+    state = world.extra.get(STORY_KEY)
+    if state and world.extra.get(STORY_ORIGIN_KEY) in ("ready", "started") and not world._require_main_world():
+        return state
+
+
+def offer_story_intro(world):
+    origin = world.extra.get(STORY_ORIGIN_KEY)
+    game = world._game()
+    if origin not in ("ready", "started") or game["day"] != 1 or game["ap"] != game["maxAp"]:
+        return
+    state = world.extra.setdefault(STORY_KEY, {
+        "step": "intro", "raidIds": {}, "clearedGates": [], "receipts": {},
+    })
+    if state["step"] == "intro":
+        _project_story_pins(world.theme["main"], {"npc": (intro_npc(origin, day=1, step="intro"),)})
+
+
+def close_story_intro(world):
+    if world.extra.get(STORY_ORIGIN_KEY) != "ready":
+        return
+    world.extra[STORY_ORIGIN_KEY] = "closed"
+    if world.extra.pop(STORY_KEY, None) is not None:
+        _project_story_pins(world.theme["main"], {})
+
+
+def _spawn_story_raid(main, detail, state, wave):
+    slot, group_key, path = wave
+    if slot not in state["raidIds"]:
+        groups = detail["rushEnemyData"]["rushEnemyGroupConfigs"]["BOSS"]
+        group = next(row for _, row in groups if row["enemyGroupKey"] == group_key)
+        state["raidIds"][slot] = _append_raid(
+            main["enemy"]["enemyRush"], group, main["game"]["day"], list(path), slot, 2,
+        )
+
+
+def advance_story(snapshot, detail, origin):
+    state = snapshot.get(STORY_KEY)
+    if not state or origin != "started":
+        return
+    main = snapshot["main"]
+    raids = main["enemy"]["enemyRush"]
+    day = main["game"]["day"]
+    for slot, uid in state["raidIds"].items():
+        raid = raids.get(uid)
+        if (
+            raid and raid["src"]["id"] == slot and day > raid["day"] and len(raid["path"]) > 1
+            and any(count for count, _ in raid["enemy"])
+        ):
+            raid["path"] = raid["path"][1:]
+    view = _story_view(snapshot, state, origin)
+    for wave in view.get("raids", ()):
+        _spawn_story_raid(main, detail, state, wave)
+    _project_story_pins(main, view)
+
+
+def story_battle_allowed(world, node_id, raid_ids):
+    state = _active_story(world)
+    if not state or world.extra[STORY_ORIGIN_KEY] != "started":
+        return True
+    step = state["step"]
+    if node_id == _BLOCKING_EVENTS.get(step):
+        return False
+    zone = world.theme["main"]["map"]["node"][node_id]["zone"]
+    for gate, (locked_zone, clear_step) in _GATES.items():
+        if gate in state["clearedGates"]:
+            continue
+        if node_id == gate:
+            return step == clear_step or (
+                gate == "n8375" and step == "act1_gate_raid" and state["raidIds"].get(_BALLOON) in raid_ids
+            )
+        if zone == locked_zone:
+            return False
+    return True
+
+
+def bind_story_battle(world, node_id, raid_ids):
+    state = _active_story(world)
+    if not state:
+        return None, ()
+    main = world.theme["main"]
+    view = _story_view(world.theme, state, world.extra[STORY_ORIGIN_KEY])
+    npc_id, phase, npc_instance = None, None, None
+    npc_nodes = main["npc"]["node"]
+    if not raid_ids and node_id in npc_nodes:
+        pins = npc_nodes[node_id].copy()
+        for node, npc, timing in view.get("npc", ()):
+            if node != node_id:
+                continue
+            pin = next((row for row in pins if _story_pin(row) and row["id"] == npc), None)
+            if pin is not None:
+                npc_id, phase, npc_instance = npc, timing, pin["instId"]
+                break
+    raids = main["enemy"]["enemyRush"]
+    binding = {
+        "step": state["step"], "npcId": npc_id, "phase": phase, "npcInstId": npc_instance,
+        "raidSlots": {
+            uid: {"slot": slot, "groupKey": raids[uid]["groupKey"]}
+            for slot, uid in state["raidIds"].items() if uid in raid_ids
+        },
+    }
+    zone = main["map"]["node"][node_id]["zone"]
+    runes = tuple(rune for target_zone, rune in view.get("zoneRunes", ()) if target_zone == zone)
+    return binding, runes
+
+
+def _apply_story_proposal(world, state, proposal, *, battle_id=None):
+    if "craft" in proposal:
+        bag = world.theme["bag"]
+        owned = bag["craft"].copy()
+        bag["craft"] = list(dict.fromkeys([*owned, *proposal["craft"]]))
+    if "complete" in proposal:
+        quest = world.theme["quest"]
+        completed = quest["complete"].copy()
+        quest["complete"] = list(dict.fromkeys([*completed, *proposal["complete"]]))
+    if "gate" in proposal:
+        node, _ = proposal["gate"]
+        if node not in state["clearedGates"]:
+            state["clearedGates"].append(node)
+    if "step" in proposal:
+        state["step"] = proposal["step"]
+        state.pop("reactReady", None)
+    if proposal.get("reactReady"):
+        state["reactReady"] = {"step": state["step"], "battleId": battle_id}
+    elif "reactReady" in proposal:
+        state.pop("reactReady", None)
+    if "raid" in proposal:
+        _spawn_story_raid(world.theme["main"], world.detail, state, proposal["raid"])
+    _refresh_story_pins(world, state)
+
+
+def finish_story_battle(world, attempt, *, won, retreat, entities):
+    state = _active_story(world)
+    binding = attempt.get("story")
+    if not state or not binding or state["step"] != binding["step"] or attempt["raidIds"]:
+        return
+    node_id = attempt["node"]
+    if binding["npcId"] is not None:
+        pins = world.theme["main"]["npc"]["node"]
+        if node_id not in pins or not any(
+            _story_pin(row) and row["id"] == binding["npcId"]
+            and row["instId"] == binding["npcInstId"] for row in pins[node_id].copy()
+        ):
+            return
+    action = {
+        "kind": "battle", "nodeId": node_id, "stageId": attempt["stageId"],
+        "npcId": binding["npcId"], "phase": binding["phase"], "won": won, "retreat": retreat,
+        "entities": entities,
+    }
+    if state["step"] == "intro":
+        proposal = finish_intro(
+            world.extra[STORY_ORIGIN_KEY], state["step"], action, day=attempt["day"],
+        )
+        if proposal:
+            world.extra[STORY_ORIGIN_KEY] = "started"
+    else:
+        proposal = _story_proposal(world, state, action)
+    if proposal:
+        _apply_story_proposal(world, state, proposal, battle_id=attempt["id"])
+    elif not attempt["visit"] and (won or retreat):
+        _refresh_story_pins(world, state)
+
+
+def evaluate_story_raids(world, attempt, raid_map, reported, won):
+    state = _active_story(world)
+    if not state or world.extra[STORY_ORIGIN_KEY] != "started":
+        return attempt["raidIds"], []
+    bound = attempt.get("story", {})
+    captured = bound.get("raidSlots", {})
+    declared = {uid: slot for slot, uid in state["raidIds"].items()}
+    ordinary = []
+    updates = []
+    for uid in attempt["raidIds"]:
+        raid = raid_map[uid]
+        if uid not in declared:
+            ordinary.append(uid)
+            continue
+        slot = declared[uid]
+        old = raid["enemy"].copy()
+        before = tuple(count for count, _ in old)
+        same_raid = (
+            captured.get(uid) == {"slot": slot, "groupKey": raid["groupKey"]}
+            and bound["step"] == state["step"] and raid["src"]["id"] == slot
+            and raid["path"][0] == attempt["node"]
+        )
+        rows = reported.get(uid) if isinstance(reported, dict) else None
+        remaining, cleared = story_raid_remaining(before, rows, won=won and same_raid)
+        updates.append((uid, slot, old, remaining, cleared))
+    return ordinary, updates
+
+
+def commit_story_raids(world, raid_map, updates, won):
+    state = _active_story(world)
+    before_total, after_total, defeated = 0, 0, []
+    for uid, slot, old, remaining, cleared in updates:
+        before = sum(count for count, _ in old)
+        before_total += before
+        after_total += sum(remaining) if won else before
+        if not won:
+            continue
+        raid = raid_map[uid]
+        if any(count != pair[0] for count, pair in zip(remaining, old)):
+            raid["enemy"] = [[count, pair[1]] for count, pair in zip(remaining, old)]
+        if cleared:
+            raid["state"] = 1
+            defeated.append(raid["enemyRushType"])
+            proposal = _story_proposal(world, state, {"kind": "raid", "slot": slot})
+            if proposal:
+                _apply_story_proposal(world, state, proposal)
+    return [before_total, after_total], defeated
+
+
+def choose_story_event(world, request, listed_choice):
+    state = _active_story(world)
+    if not state or world.extra[STORY_ORIGIN_KEY] != "started":
+        return None
+    node, event, choice = request.get("nodeId"), request.get("eventId"), request.get("choiceId")
+    if not all(isinstance(key, str) for key in (node, event, choice)):
+        return None
+    receipt_key = "/".join((node, event, choice))
+    if receipt_key in state["receipts"]:
+        return dict(state["receipts"][receipt_key])
+
+    main = world.theme["main"]
+    game = main["game"]
+    reaction = event in _DEFENSE_DIALOGS
+    proposal = _story_proposal(world, state, {
+        "kind": "react" if reaction else "event", "nodeId": node, "eventId": event, "choiceId": choice,
+    })
+    if proposal is None:
+        return None
+    if "error" in proposal:
+        return economy_error(proposal["error"])
+    if reaction:
+        if state.get("reactReady", {}).get("step") != state["step"]:
+            return economy_error("Visit the current Reclamation story conversation first")
+    else:
+        pins = main["event"]["node"]
+        if listed_choice is None or node not in pins or not any(
+            _story_pin(row) and row["id"] == event for row in pins[node].copy()
+        ):
+            return economy_error("This Reclamation story event is unavailable")
+
+    ap = proposal.get("ap", 0)
+    costs = proposal.get("materials", {})
+    bag = world.theme["bag"]["material"]
+    if game["ap"] < ap:
+        return economy_error("Not enough Reclamation Algorithm decisions")
+    if not can_afford(bag, costs):
+        return economy_error("Not enough Reclamation materials")
+    if ap:
+        game["ap"] -= ap
+        record_v2_decisions(world, ap)
+    debit(bag, costs)
+    reply = {"success": True, "items": [], "finish": proposal["finish"]}
+    if "step" in proposal:
+        state["receipts"][receipt_key] = reply
+        _apply_story_proposal(world, state, proposal)
+    return reply

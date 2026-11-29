@@ -1,0 +1,137 @@
+{
+    "voucher_item_4pick1_5301": {
+        "voucherType": "CHAR_VOUCHER",
+        "itemType": "CHAR",
+        "itemIds": [
+            "char_128_plosis", "char_140_whitew", "char_143_ghost", "char_173_slchan"
+        ]
+    },
+    "voucher_recruitR6_pick5301": {
+        "voucherType": "CHAR_VOUCHER",
+        "itemType": "CHAR",
+        "itemIds": [
+            "char_017_huang", "char_103_angel", "char_172_svrash", "char_202_demkni",
+            "char_264_f12yin", "char_293_thorns"
+        ]
+    },
+    "voucher_item_4pick1": {
+        "voucherType": "CHAR_VOUCHER",
+        "itemType": "CHAR",
+        "itemIds": [
+            "char_108_silent", "char_107_liskam", "char_174_slbell", "char_144_red"
+        ]
+    },
+    "voucher_item_4pick1_1803": {
+        "voucherType": "CHAR_VOUCHER",
+        "itemType": "CHAR",
+        "itemIds": [
+            "char_107_liskam", "char_108_silent", "char_174_slbell", "char_144_red"
+        ],
+        "voucherBgDec": "voucher_item_4pick1"
+    },
+    "voucher_recruitR5_pick2": {
+        "voucherType": "CHAR_VOUCHER",
+        "itemType": "CHAR",
+        "itemIds": [
+            "char_155_tiger", "char_163_hpsts"
+        ]
+    },
+    "voucher_recruitR3_1": {
+        "voucherType": "CHAR_VOUCHER",
+        "itemType": "CHAR",
+        "itemIds": [
+            "char_123_fang", "char_240_wyvern", "char_192_falco", "char_208_melan",
+            "char_122_beagle", "char_124_kroos", "char_211_adnach", "char_121_lava",
+            "char_120_hibisc", "char_212_ansel", "char_210_stward", "char_278_orchid"
+        ]
+    },
+    "voucher_recruitR4_1": {
+        "voucherType": "CHAR_VOUCHER",
+        "itemType": "CHAR",
+        "itemIds": [
+            "char_141_nights", "char_109_fmout", "char_235_jesica", "char_126_shotst",
+            "char_118_yuki", "char_149_scave", "char_290_vigna", "char_130_doberm",
+            "char_289_gyuki", "char_193_frostl", "char_127_estell", "char_185_frncat",
+            "char_237_gravel", "char_236_rope", "char_117_myrrh", "char_181_flower",
+            "char_199_yak", "char_150_snakek", "char_196_sunbr", "char_183_skgoat",
+            "char_277_sqrrel"
+        ]
+    },
+    "voucher_chip": {
+        "voucherType": "MATERIAL_VOUCHER",
+        "itemType": "MATERIAL",
+        "itemIds": [
+            "3211", "3221", "3231", "3241", "3251", "3261", "3271",
+            "3281"
+        ]
+    },
+    "voucher_chipPack": {
+        "voucherType": "MATERIAL_VOUCHER",
+        "itemType": "MATERIAL",
+        "itemIds": [
+            "3212", "3222", "3232", "3242", "3252", "3262", "3272",
+            "3282"
+        ]
+    },
+    "voucher_5chipPackage": {
+        "voucherType": "MATERIAL_VOUCHER",
+        "itemType": "MATERIAL",
+        "itemIds": [
+            "3211", "3221", "3231", "3241", "3251", "3261", "3271",
+            "3281"
+        ],
+        "itemCount": 5
+    },
+    "voucher_chipPackage": {
+        "voucherType": "MATERIAL_VOUCHER",
+        "itemType": "ITEM_PACK",
+        "itemIds": [
+            "itempack_mod_7", "itempack_mod_8", "itempack_mod_9", "itempack_mod_10",
+            "itempack_mod_11", "itempack_mod_12", "itempack_mod_13", "itempack_mod_14"
+        ]
+    },
+    "advanced_material_voucher_perm": {
+        "voucherType": "MATERIAL_VOUCHER",
+        "itemType": "MATERIAL",
+        "itemIds": [
+            "30053", "30043", "30023", "30033", "30063", "30013", "30103",
+            "30093", "30083", "30073", "31013", "31023", "31033", "31043",
+            "31053", "31063", "31073", "31083", "31093", "31103", "31113"
+        ],
+        "voucherBgDec": "advanced_material_issue_voucher"
+    },
+    "advanced_material_issue_voucher": {
+        "voucherType": "MATERIAL_VOUCHER",
+        "itemType": "MATERIAL",
+        "itemIds": [
+            "30053", "30043", "30023", "30033", "30063", "30013", "30103",
+            "30093", "30083", "30073", "31013", "31023", "31033", "31043",
+            "31053", "31063", "31073", "31083", "31093", "31103", "31113"
+        ]
+    },
+    "premium_material_voucher_perm": {
+        "voucherType": "MATERIAL_VOUCHER",
+        "itemType": "MATERIAL",
+        "itemIds": [
+            "30054", "30044", "30024", "30034", "30064", "30014", "30104",
+            "30094", "30084", "30074", "31014", "31024", "31034", "31044",
+            "31054", "31064", "31074", "31084", "31094", "31104", "31114"
+        ]
+    },
+    "premium_material_issue_voucher": {
+        "voucherType": "MATERIAL_VOUCHER",
+        "itemType": "MATERIAL",
+        "itemIds": [
+            "30054", "30044", "30024", "30034", "30064", "30014", "30104",
+            "30094", "30084", "30074", "31014", "31024", "31034", "31044",
+            "31054", "31064", "31074", "31084", "31094", "31104", "31114"
+        ]
+    },
+    "precious_material_voucher_perm": {
+        "voucherType": "MATERIAL_VOUCHER",
+        "itemType": "MATERIAL",
+        "itemIds": [
+            "30115", "30125", "30135", "30145", "30155", "30165"
+        ]
+    }
+}

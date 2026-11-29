@@ -1,0 +1,600 @@
+from datetime import UTC, datetime
+import random
+from uuid import uuid4
+
+from ..const.filepath import GAMEDATA_CONST, STAGE_TABLE, ZONE_TABLE
+from .const_json_loader import const_json_loader
+from .faketime import faketime
+from .operator_reward import award_opening_operator
+from .opening_drops import (
+    grant_battle_item,
+    load_stage_drop_multiplier,
+    repeatable_battle_drops,
+    scaled_drop_count,
+)
+from .opening_profile_cosmetics import COSMETIC_TYPES
+from .opening_retro import opened_retro_stage, opened_retro_stages
+from .opening_weekly_supply import zone_is_open
+
+
+BATTLE_ATTEMPT_KEY = "opening_battle"
+FAILED = 1
+PASSED = 2
+COMPLETE = 3
+MAINLINE_ROOT_PREREQUISITES = {"main_04-01": "main_03-08"}
+WEEKLY_STAGE_UNLOCK = "main_00-10"
+CHIP_STAGE_UNLOCK = "main_02-03"
+
+
+def get_opening_stage(player_data, stage_id):
+    stages = player_data["dungeon"]["stages"]
+    stage_table = const_json_loader[STAGE_TABLE]["stages"]
+    if stage_id in stages and stage_id in stage_table:
+        if stage_table[stage_id]["stageType"] == "ACTIVITY":
+            retro_stage = opened_retro_stage(player_data, stage_id)
+            if retro_stage is not None:
+                return retro_stage
+        return stage_table[stage_id]
+
+
+def has_cleared_opening_stage(player_data, stage_id, min_state=PASSED):
+    stages = player_data["dungeon"]["stages"]
+    return stage_id in stages and stages[stage_id]["state"] >= min_state
+
+
+def opening_unlock_conditions(stage_id, config, zone_table):
+    zone_id = config["zoneId"]
+    conditions = config["unlockCondition"]
+    zones = zone_table["mainlineAdditionInfo"]
+    if zone_id in zones and config["stageType"] in ("MAIN", "SUB"):
+        if conditions:
+            return [
+                (condition["stageId"], condition["completeState"])
+                for _, condition in conditions
+            ]
+        zone = zones[zone_id]
+        predecessor = zone["preposedZoneId"]
+        if predecessor and stage_id == zone["startStageId"]:
+            return [(zones[predecessor]["endStageId"], "PASS")]
+        if stage_id in MAINLINE_ROOT_PREREQUISITES:
+            return [(MAINLINE_ROOT_PREREQUISITES[stage_id], "PASS")]
+    weekly = zone_table["weeklyAdditionInfo"]
+    if zone_id in weekly:
+        gate = (
+            CHIP_STAGE_UNLOCK if weekly[zone_id]["type"] == "EVOLVE"
+            else WEEKLY_STAGE_UNLOCK
+        )
+        return [(gate, "PASS")] + [
+            (condition["stageId"], condition["completeState"])
+            for _, condition in conditions
+        ]
+    return []
+
+
+def opening_stage_requirements(stage_id, config, stage_table, zone_table):
+    conditions = opening_unlock_conditions(stage_id, config, zone_table)
+    if not conditions:
+        return []
+    story_groups = stage_table["storyStageShowGroup"]
+    if stage_id not in story_groups:
+        return [((predecessor,), state) for predecessor, state in conditions]
+
+    display_stages = tuple(
+        row["accordingStageId"]
+        for _, row in story_groups[stage_id]
+        if row["accordingStageId"] is not None
+    )
+    requirements = []
+    for predecessor, state in conditions:
+        alternatives = (predecessor,)
+        if predecessor in display_stages:
+            for _, group in stage_table["diffGroupTable"]:
+                variants = (group["easyId"], group["normalId"], group["toughId"])
+                if predecessor in variants:
+                    alternatives = tuple(
+                        stage for stage in display_stages if stage in variants
+                    )
+                    break
+        requirements.append((alternatives, state))
+    return requirements
+
+
+def opening_milestone_gates(stage_table):
+    return {
+        milestone["unlockStageId"]: (group_id, milestone["nodePoint"])
+        for group_id, group in stage_table["sixStarMilestoneInfo"]
+        for _, milestone in group["milestoneDataList"]
+        if milestone["unlockStageId"] is not None
+    }
+
+
+def unlock_six_star_stage(player_data, stage_id):
+    records = player_data["dungeon"]["sixStar"]["stages"]
+    if stage_id not in records:
+        records[stage_id] = {"tagFinish": 0, "tagSelected": []}
+
+
+def is_mainline_progress_stage(stage_id, config):
+    return (
+        config["stageType"] in ("MAIN", "SUB")
+        and config["difficulty"] == "NORMAL"
+        and config["diffGroup"] not in ("EASY", "TOUGH")
+        and not stage_id.startswith("hard_")
+    )
+
+
+def unlock_opening_stages(player_data, cleared_stage_id=None, *, first_clear=False):
+    stages = player_data["dungeon"]["stages"]
+    stage_table = const_json_loader[STAGE_TABLE]
+    zone_table = const_json_loader[ZONE_TABLE]
+    milestone_gates = opening_milestone_gates(stage_table)
+    retro_stages = opened_retro_stages(player_data)
+    unlocked = []
+    main_progress = None
+    for stage_id, config in stage_table["stages"]:
+        if stage_id in stages:
+            continue
+        if stage_id in retro_stages:
+            config = retro_stages[stage_id]
+            conditions = [
+                ((condition["stageId"],), condition["completeState"])
+                for _, condition in config["unlockCondition"]
+            ]
+        else:
+            conditions = opening_stage_requirements(
+                stage_id, config, stage_table, zone_table
+            )
+            if not conditions:
+                continue
+        if (
+            cleared_stage_id is not None
+            and not any(
+                cleared_stage_id in predecessors for predecessors, _ in conditions
+            )
+        ):
+            continue
+        if not all(
+            any(
+                has_cleared_opening_stage(
+                    player_data, predecessor,
+                    COMPLETE if state == "COMPLETE" else PASSED,
+                )
+                for predecessor in predecessors
+            )
+            for predecessors, state in conditions
+        ):
+            continue
+        if stage_id in milestone_gates:
+            group_id, points = milestone_gates[stage_id]
+            groups = player_data["dungeon"]["sixStar"]["groups"]
+            if group_id not in groups or groups[group_id]["point"] < points:
+                continue
+        stages[stage_id] = {
+            "stageId": stage_id,
+            "completeTimes": 0,
+            "startTimes": 0,
+            "practiceTimes": 0,
+            "state": 0,
+            "hasBattleReplay": 0,
+            "noCostCnt": 0,
+        }
+        unlocked.append(stage_id)
+        if config["difficulty"] == "SIX_STAR":
+            unlock_six_star_stage(player_data, stage_id)
+        if (
+            main_progress is None
+            and config["stageType"] == "MAIN"
+            and is_mainline_progress_stage(stage_id, config)
+        ):
+            main_progress = stage_id
+    if main_progress:
+        status = player_data["status"]
+        if cleared_stage_id is None or (
+            (first_clear or status["mainStageProgress"] == cleared_stage_id)
+            and is_mainline_progress_stage(
+                cleared_stage_id, stage_table["stages"][cleared_stage_id]
+            )
+        ):
+            status["mainStageProgress"] = main_progress
+    return unlocked
+
+
+def opening_stage_start_error(player_data, stage_id, request_json):
+    all_conditions = const_json_loader[STAGE_TABLE]["stageStartConds"]
+    if stage_id not in all_conditions:
+        return None
+    condition = all_conditions[stage_id]
+    if condition["isNotPass"] and has_cleared_opening_stage(player_data, stage_id):
+        return None
+    chars = player_data["troop"]["chars"]
+    for _, required in condition["requireChars"]:
+        phase = int(required["evolvePhase"].rsplit("_", 1)[-1])
+        if not any(
+            char["charId"] == required["charId"] and char["evolvePhase"] >= phase
+            for _, char in chars
+        ):
+            return "Required operator or promotion is missing"
+
+    assist = request_json.get("assistFriend")
+    if assist:
+        slots = assist.get("assistCharList") or []
+        slot_index = assist.get("assistSlotIndex", 0)
+        if (
+            isinstance(slot_index, int)
+            and 0 <= slot_index < len(slots)
+            and slots[slot_index]
+        ):
+            char_id = slots[slot_index].get("charId")
+            if any(char_id == excluded for _, excluded in condition["excludeAssists"]):
+                return "This support operator is unavailable for this stage"
+    return None
+
+
+def edit_opening_stage_runes(player_data, stage_id, selected):
+    stage = get_opening_stage(player_data, stage_id)
+    if not stage or stage["difficulty"] != "SIX_STAR":
+        return battle_error("Rune stage is unavailable")
+    groups = [
+        {tag for _, tag in stage[field]} for field in (
+            "advancedRuneIdList1", "advancedRuneIdList2"
+        )
+    ]
+    allowed = groups[0] | groups[1]
+    if any(tag not in allowed for tag in selected) or any(
+        sum(tag in group for tag in selected) > 1 for group in groups
+    ):
+        return battle_error("Rune selection is unavailable")
+    unlock_six_star_stage(player_data, stage_id)
+    player_data["dungeon"]["sixStar"]["stages"][stage_id]["tagSelected"] = selected
+    return {}
+
+
+def is_weekly_stage_open(stage, timestamp):
+    weekly = const_json_loader[ZONE_TABLE]["weeklyAdditionInfo"]
+    zone_id = stage["zoneId"]
+    if zone_id not in weekly:
+        return True
+    if zone_is_open(zone_id, timestamp):
+        return True
+    # CN's 04:00 reset is four hours before UTC midnight.
+    game_day = datetime.fromtimestamp(timestamp + 4 * 3600, UTC).isoweekday()
+    return any(day == game_day for _, day in weekly[zone_id]["daysOfWeek"])
+
+
+def refresh_opening_ap(status, timestamp):
+    ap = status["ap"]
+    if ap >= status["maxAp"] or timestamp <= status["lastApAddTime"]:
+        return
+    interval = const_json_loader[GAMEDATA_CONST]["playerApRegenSpeed"] * 60
+    last_added = status["lastApAddTime"]
+    recovered = (timestamp - last_added) // interval
+    if recovered:
+        next_ap = min(ap + recovered, status["maxAp"])
+        status["ap"] = next_ap
+        status["lastApAddTime"] = (
+            timestamp
+            if next_ap == status["maxAp"]
+            else last_added + recovered * interval
+        )
+
+
+def _refundable_auto_deploy_ap(attempt):
+    battle_times = attempt.get("battleTimes", 1)
+    if battle_times == 1:
+        return 0
+    # Multi-deploy stores its full prepaid AP as the failure refund.
+    prepaid_ap = attempt["apFailReturn"]
+    return prepaid_ap - prepaid_ap // battle_times - attempt.get("excessApRecovery", 0)
+
+
+def refresh_player_opening_ap(player_data, timestamp):
+    status = player_data["status"]
+    before = status["ap"]
+    refresh_opening_ap(status, timestamp)
+    recovered = status["ap"] - before
+    if not recovered:
+        return status
+    attempt = player_data.extra_save.save_obj.get(BATTLE_ATTEMPT_KEY)
+    if not attempt or "completeState" in attempt:
+        return status
+    # A single-battle balance would have less room to recover while the hold is active.
+    single_ap = before + _refundable_auto_deploy_ap(attempt)
+    extra_recovery = recovered - max(0, status["maxAp"] - single_ap)
+    if extra_recovery > 0:
+        attempt["excessApRecovery"] = attempt.get("excessApRecovery", 0) + extra_recovery
+    return status
+
+
+def battle_error(message):
+    return {"result": 1, "error": message}
+
+
+def start_response(attempt):
+    return {
+        "result": 0,
+        "battleId": attempt["battleId"],
+        "apFailReturn": attempt["apFailReturn"],
+        "isApProtect": 0,
+        "inApProtectPeriod": False,
+        "notifyPowerScoreNotEnoughIfFailed": False,
+    }
+
+
+def start_opening_battle(player_data, request_json):
+    stage_id = request_json.get("stageId")
+    start_ts = request_json.get("startTs")
+    practice = request_json.get("usePracticeTicket") == 1
+    battle_times = 1
+    multiple = request_json.get("multiple")
+    if multiple is not None:
+        constants = const_json_loader[GAMEDATA_CONST]
+        battle_times = multiple.get("battleTimes") if isinstance(multiple, dict) else None
+        if type(battle_times) is not int or not (
+            constants["defaultMinMultipleBattleTimes"]
+            <= battle_times
+            <= constants["defaultMaxMultipleBattleTimes"]
+        ):
+            return battle_error("Invalid auto-deploy multiplier")
+        if battle_times > 1 and (practice or not request_json.get("isReplay")):
+            return battle_error("Multiple rewards require auto-deploy")
+
+    extra = player_data.extra_save.save_obj
+    previous = extra.get(BATTLE_ATTEMPT_KEY)
+    if (
+        previous
+        and previous["stageId"] == stage_id
+        and previous["practice"] == practice
+        and previous["startTs"] == start_ts
+        and (start_ts is not None or "completeState" not in previous)
+    ):
+        if previous.get("battleTimes", 1) != battle_times:
+            return battle_error("Battle already started with a different multiplier")
+        return start_response(previous)
+
+    previous_ts = previous["startTs"] if previous else None
+    if (
+        isinstance(start_ts, int)
+        and isinstance(previous_ts, int)
+        and start_ts < previous_ts
+    ):
+        return battle_error("A newer battle has already started")
+
+    stage = get_opening_stage(player_data, stage_id)
+    if stage is None or stage["isStoryOnly"]:
+        return battle_error("Stage is unavailable for battle")
+    stage_record = player_data["dungeon"]["stages"][stage_id]
+    if battle_times > 1 and (
+        not stage["canBattleReplay"]
+        or not stage["canMultipleBattle"]
+        or stage_record["state"] < COMPLETE
+    ):
+        return battle_error("Stage is unavailable for multiple auto-deploy rewards")
+    start_error = opening_stage_start_error(player_data, stage_id, request_json)
+    if start_error:
+        return battle_error(start_error)
+
+    timestamp = int(faketime())
+    if not is_weekly_stage_open(stage, timestamp):
+        return battle_error("Resource stage is closed")
+    practice_cost = stage["practiceTicketCost"] if practice else 0
+    if practice and not stage["canPractice"]:
+        return battle_error("Practice is unavailable for this stage")
+
+    status = refresh_player_opening_ap(player_data, timestamp)
+    cost = max(0, stage["apCost"]) * battle_times if not practice else 0
+    ap = status["ap"]
+    if previous and "completeState" not in previous:
+        ap += previous["apFailReturn"]
+    if practice and status["practiceTicket"] < practice_cost:
+        return battle_error("Not enough practice tickets")
+    if ap < cost:
+        return battle_error("Not enough sanity")
+
+    if status["ap"] != ap - cost:
+        if status["ap"] >= status["maxAp"] > ap - cost:
+            status["lastApAddTime"] = timestamp
+        status["ap"] = ap - cost
+    if practice:
+        status["practiceTicket"] -= practice_cost
+        stage_record["practiceTimes"] += 1
+    else:
+        stage_record["startTimes"] += 1
+
+    attempt = {
+        "battleId": str(uuid4()),
+        "startTs": start_ts,
+        "stageId": stage_id,
+        "practice": practice,
+        "apFailReturn": cost if battle_times > 1 else min(cost, stage["apFailReturn"]),
+        "battleTimes": battle_times,
+        "usedAssist": request_json.get("assistFriend") is not None,
+    }
+    extra[BATTLE_ATTEMPT_KEY] = attempt
+    extra["cur_stage_id"] = stage_id
+    return start_response(attempt)
+
+
+def finish_response():
+    return {
+        "result": 0,
+        "apFailReturn": 0,
+        "expScale": 1,
+        "goldScale": 1,
+        "rewards": [],
+        "firstRewards": [],
+        "unlockStages": [],
+        "unusualRewards": [],
+        "additionalRewards": [],
+        "furnitureRewards": [],
+        "overrideRewards": [],
+        "alert": [],
+        "suggestFriend": False,
+        "pryResult": [],
+        "itemReturn": [],
+        "extra": {},
+    }
+
+
+def add_battle_exp(status, gain, timestamp):
+    constants = const_json_loader[GAMEDATA_CONST]
+    exp_map = constants["playerExpMap"]
+    ap_map = constants["playerApMap"]
+    level = status["level"]
+    exp = status["exp"] + gain
+    while level < len(ap_map) and exp >= exp_map[level - 1]:
+        exp -= exp_map[level - 1]
+        level += 1
+        status["level"] = level
+        status["maxAp"] = ap_map[level - 1]
+        status["ap"] += status["maxAp"]
+        status["lastApAddTime"] = timestamp
+    status["exp"] = exp if level < len(ap_map) else 0
+
+
+def award_battle_rewards(
+    player_data, stage, complete_state, response, timestamp, battle_times
+):
+    scale = 1.2 if complete_state == COMPLETE else 1
+    response["expScale"] = response["goldScale"] = scale * battle_times
+    multiplier = load_stage_drop_multiplier()
+    status = player_data["status"]
+    if stage["expGain"]:
+        add_battle_exp(status, int(stage["expGain"] * scale) * battle_times, timestamp)
+    gold_per_battle = int(stage["goldGain"] * scale)
+    gold = sum(
+        scaled_drop_count(gold_per_battle, multiplier, random) for _ in range(battle_times)
+    )
+    if gold:
+        status["gold"] += gold
+        response["rewards"].append({"type": "GOLD", "id": "4001", "count": gold})
+    for response_key, item in repeatable_battle_drops(
+        stage, complete_state == COMPLETE, random, multiplier, battle_times
+    ):
+        if grant_battle_item(player_data, item):
+            key = "furnitureRewards" if item["type"] == "FURN" else response_key
+            response[key].append({**item, "count": 1} if item["type"] in COSMETIC_TYPES else item)
+
+
+def first_battle_rewards(stage, category):
+    drop_info = stage["stageDropInfo"]
+    rewards = []
+    if drop_info:
+        reward_key = (
+            "firstPassRewards" if category == "ONCE" else "firstCompleteRewards"
+        )
+        if reward_key in drop_info and drop_info[reward_key] is not None:
+            rewards = drop_info[reward_key].copy()
+        else:
+            rewards = [
+                {"type": reward["type"], "id": reward["id"], "count": 1}
+                for _, reward in drop_info["displayDetailRewards"] or ()
+                if reward["dropType"] == category
+            ]
+    if category == "COMPLETE" and not rewards and stage["diamondOnceDrop"]:
+        rewards = [{"type": "DIAMOND", "id": "4002", "count": stage["diamondOnceDrop"]}]
+    return rewards
+
+
+def award_first_battle_rewards(
+    player_data, rewards, response, timestamp, reward_key="firstRewards"
+):
+    for reward in rewards:
+        if reward["type"] == "CHAR":
+            response["charGet"] = award_opening_operator(
+                player_data, reward["id"], timestamp
+            )
+        elif grant_battle_item(player_data, reward):
+            response[reward_key].append(
+                {**reward, "count": 1} if reward["type"] in COSMETIC_TYPES else reward
+            )
+
+
+def settle_opening_battle(player_data, summary):
+    attempt = player_data.extra_save.save_obj.get(BATTLE_ATTEMPT_KEY)
+    if not isinstance(summary, dict) or summary.get("completeState") not in (
+        FAILED,
+        PASSED,
+        COMPLETE,
+    ):
+        return battle_error("Invalid battle result")
+    if (
+        not attempt
+        or summary.get("battleId") != attempt["battleId"]
+        or "completeState" in attempt
+    ):
+        return battle_error("Battle is no longer active")
+
+    complete_state = summary["completeState"]
+    response = finish_response()
+    attempt["completeState"] = complete_state
+    if attempt["practice"]:
+        return response
+
+    timestamp = int(faketime())
+    if complete_state == FAILED:
+        refund = attempt["apFailReturn"]
+        status = player_data.json_with_delta["status"]
+        refresh_opening_ap(status, timestamp)
+        if refund:
+            # The client applies apFailReturn itself. Store AP without resending it.
+            status["ap"] += refund
+            if status["ap"] >= status["maxAp"]:
+                status["lastApAddTime"] = timestamp
+        response["apFailReturn"] = refund
+        return response
+
+    status = player_data["status"]
+    battle_times = attempt.get("battleTimes", 1)
+    if complete_state == PASSED and battle_times > 1:
+        refund = _refundable_auto_deploy_ap(attempt)
+        if refund:
+            status["ap"] += refund
+        battle_times = 1
+    refresh_opening_ap(status, timestamp)
+
+    stage_id = attempt["stageId"]
+    stage_config = get_opening_stage(player_data, stage_id)
+    stage = player_data["dungeon"]["stages"][stage_id]
+    first_pass = stage["completeTimes"] == 0
+    first_complete = stage["state"] < COMPLETE and complete_state == COMPLETE
+    stage["state"] = max(stage["state"], complete_state)
+    stage["completeTimes"] += 1
+    attempt.update(
+        firstClear=first_pass,
+        completeTimes=stage["completeTimes"],
+        killCnt=summary.get("killCnt", 0),
+    )
+    award_battle_rewards(
+        player_data, stage_config, complete_state, response, timestamp, battle_times
+    )
+    if first_pass:
+        rewards = first_battle_rewards(stage_config, "ONCE")
+        award_first_battle_rewards(player_data, rewards, response, timestamp)
+    if first_complete:
+        rewards = first_battle_rewards(stage_config, "COMPLETE")
+        award_first_battle_rewards(player_data, rewards, response, timestamp)
+    response["unlockStages"] = unlock_opening_stages(
+        player_data, stage_id, first_clear=first_pass
+    )
+    return response
+
+
+def finish_opening_story_stage(player_data, stage_id):
+    stage_config = get_opening_stage(player_data, stage_id)
+    if stage_config is None or not stage_config["isStoryOnly"]:
+        return battle_error("Story stage is unavailable")
+
+    response = {"result": 0, "rewards": [], "unlockStages": [], "alert": []}
+    stage = player_data["dungeon"]["stages"][stage_id]
+    if stage["state"] < COMPLETE:
+        first_clear = stage["completeTimes"] == 0
+        stage["state"] = COMPLETE
+        stage["completeTimes"] += 1
+        rewards = first_battle_rewards(stage_config, "COMPLETE")
+        award_first_battle_rewards(
+            player_data, rewards, response, int(faketime()), reward_key="rewards"
+        )
+        response["unlockStages"] = unlock_opening_stages(
+            player_data, stage_id, first_clear=first_clear
+        )
+    return response

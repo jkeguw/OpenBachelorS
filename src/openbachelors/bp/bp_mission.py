@@ -1,0 +1,83 @@
+from fastapi import APIRouter, Depends, HTTPException, Request
+
+from ..util.opening_mission import (
+    MISSION_PERIODS,
+    claim_opening_main_missions,
+    claim_opening_mainline_outfit_group,
+    claim_opening_missions,
+    exchange_opening_mission_rewards,
+    refresh_opening_missions,
+)
+from ..util.player_data import is_opening_mode, player_data_decorator
+
+
+def require_opening_missions():
+    if not is_opening_mode():
+        raise HTTPException(status_code=404, detail="Not Found")
+
+
+router = APIRouter(dependencies=[Depends(require_opening_missions)])
+
+
+@router.post("/mission/confirmMission")
+@player_data_decorator
+async def mission_confirmMission(player_data, request: Request):
+    payload = await request.json()
+    items = claim_opening_missions(player_data, [payload["missionId"]])
+    return {"result": 0, "items": items}
+
+
+@router.post("/mission/confirmMissionList")
+@player_data_decorator
+async def mission_confirmMissionList(player_data, request: Request):
+    payload = await request.json()
+    mission_ids = next(
+        (
+            payload[key] for key in ("missionIds", "missionIdList", "missions")
+            if key in payload
+        ),
+        [payload["missionId"]] if "missionId" in payload else [],
+    )
+    items = claim_opening_missions(player_data, mission_ids)
+    return {"result": 0, "items": items}
+
+
+@router.post("/mission/confirmMissionGroup")
+@player_data_decorator
+async def mission_confirmMissionGroup(player_data, request: Request):
+    group_id = (await request.json())["missionGroupId"]
+    return {"items": claim_opening_mainline_outfit_group(player_data, group_id)}
+
+
+@router.post("/mission/autoConfirmMissions")
+@player_data_decorator
+async def mission_autoConfirmMissions(player_data, request: Request):
+    payload = await request.json()
+    kind = payload.get("type", "MAIN")
+    if kind == "MAIN":
+        return {"result": 0, "items": claim_opening_main_missions(player_data)}
+    refresh_opening_missions(player_data)
+    missions = player_data["mission"]["missions"]
+    ids = [mission_id for mission_id, _ in missions[kind]] if kind in missions else []
+    items = claim_opening_missions(player_data, ids)
+    if kind in MISSION_PERIODS:
+        items.extend(exchange_opening_mission_rewards(player_data, kind, []))
+    return {"result": 0, "items": items}
+
+
+@router.post("/mission/exchangeMissionRewards")
+@player_data_decorator
+async def mission_exchangeMissionRewards(player_data, request: Request):
+    payload = await request.json()
+    wanted = list(payload.get("rewardIds", [])) + list(payload.get("indexList", []))
+    wanted.extend(
+        payload[key] for key in ("targetRewardsId", "rewardId", "index") if key in payload
+    )
+    kind = payload.get("type")
+    if kind is None:
+        kind = "WEEKLY" if any(
+            isinstance(reward, str) and reward.startswith("reward_weekly_")
+            for reward in wanted
+        ) else "DAILY"
+    items = exchange_opening_mission_rewards(player_data, kind, wanted)
+    return {"result": 0, "items": items}

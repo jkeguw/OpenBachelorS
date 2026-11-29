@@ -1,0 +1,14 @@
+{
+  "permanent": [
+    {"seasonId": "crisis_v2_season_1_1", "mapId": "crisis_v2_01-01", "treasureId": "reward_1", "goodId": "good_cs_1_1_skin1", "price": 2000, "limit": 1},
+    {"seasonId": "crisis_v2_season_1_1", "mapId": "crisis_v2_01-01", "treasureId": "reward_2", "goodId": "good_cs_1_1_furniture1", "price": 1800, "limit": 1},
+    {"seasonId": "crisis_v2_season_2_1", "mapId": "crisis_v2_02-01", "treasureId": "reward_1", "goodId": "good_cs_2_1_skin1", "price": 2000, "limit": 1},
+    {"seasonId": "crisis_v2_season_2_1", "mapId": "crisis_v2_02-01", "treasureId": "reward_2", "goodId": "good_cs_2_1_furniture1", "price": 1800, "limit": 1},
+    {"seasonId": "crisis_v2_season_3_1", "mapId": "crisis_v2_03-01", "treasureId": "reward_1", "goodId": "good_cs_3_1_skin1", "price": 2000, "limit": 1},
+    {"seasonId": "crisis_v2_season_3_1", "mapId": "crisis_v2_03-01", "treasureId": "reward_2", "goodId": "good_cs_3_1_furniture1", "price": 1800, "limit": 1},
+    {"seasonId": "crisis_v2_season_4_1", "mapId": "crisis_v2_04-01", "treasureId": "reward_1", "goodId": "good_cs_4_1_skin1", "price": 2000, "limit": 1},
+    {"seasonId": "crisis_v2_season_4_1", "mapId": "crisis_v2_04-01", "treasureId": "reward_2", "goodId": "good_cs_4_1_furniture1", "price": 1800, "limit": 1},
+    {"seasonId": "crisis_v2_season_5_1", "mapId": "crisis_v2_05-01", "treasureId": "reward_1", "goodId": "good_cs_5_1_skin1", "price": 2000, "limit": 1},
+    {"seasonId": "crisis_v2_season_5_1", "mapId": "crisis_v2_05-01", "treasureId": "reward_2", "goodId": "good_cs_5_1_furniture1", "price": 1800, "limit": 1}
+  ]
+}

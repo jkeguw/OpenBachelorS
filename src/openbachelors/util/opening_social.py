@@ -1,0 +1,342 @@
+import json
+from pathlib import Path
+
+from ..const.filepath import OPENING_SAV_DIRPATH
+from .admin_players import profile_view
+from .faketime import faketime
+from .opening_base_visits import (
+    active_info_share_end,
+    award_opening_party_visit,
+    built_visit_meeting,
+    get_others_opening_message_board,
+    opening_board_snapshot,
+    record_opening_visit,
+    record_opening_visit_emoji,
+    sync_opening_credit_day,
+    visited_opening_party,
+)
+from .opening_building import building_error, opening_building_available
+from .opening_guide import opening_items
+from .opening_mission import copy_mission_state, opening_mission_day, record_opening_mission_progress
+from .opening_save import decode_opening_profile, write_opening_profile
+
+
+OPENING_SOCIAL_PATH = Path("admin_data/base_social.json")
+FIRST_OPENING_UID = 123456789
+FRIEND_VISITS = "opening_friend_visits"
+
+
+def read_opening_social():
+    try:
+        return json.loads(OPENING_SOCIAL_PATH.read_bytes())
+    except FileNotFoundError:
+        return {"uids": {}, "friends": [], "requests": []}
+
+
+def register_opening_social_profiles(state, names):
+    uids = state["uids"]
+    missing = [name for name in dict.fromkeys(names) if name not in uids]
+    if not missing:
+        return
+    next_uid = max(map(int, uids.values()), default=FIRST_OPENING_UID - 1) + 1
+    uids.update((name, str(uid)) for uid, name in enumerate(missing, next_uid))
+    # The graph and identities are published together without yielding between read and write.
+    write_opening_profile(OPENING_SOCIAL_PATH, state)
+
+
+def get_opening_public_uid(username):
+    state = read_opening_social()
+    register_opening_social_profiles(state, [username])
+    return state["uids"][username]
+
+
+def opening_social_context(player_data, *, find_existing=False):
+    state = read_opening_social()
+    username = player_data.opening_profile_path.parent.name
+    names = [username]
+    if find_existing:
+        names.extend(path.parent.name for path in sorted(Path(OPENING_SAV_DIRPATH).glob("*/profile.json")))
+    register_opening_social_profiles(state, names)
+    return state, state["uids"][username]
+
+
+def incoming_opening_requests(state, uid):
+    return [sender for sender, target in state["requests"] if target == uid]
+
+
+def refresh_opening_social_status(player_data, state=None, uid=None):
+    if state is None:
+        state, uid = opening_social_context(player_data)
+    status = player_data["status"]
+    flags = player_data["pushFlags"]
+    has_request = int(bool(incoming_opening_requests(state, uid)))
+    if status["uid"] != uid:
+        status["uid"] = uid
+    if flags["hasFriendRequest"] != has_request:
+        flags["hasFriendRequest"] = has_request
+    timestamp = int(faketime())
+    sync_opening_credit_day(player_data, timestamp)
+    if built_visit_meeting(player_data) is not None:
+        opening_board_snapshot(player_data, state, uid, timestamp)
+
+
+def opening_friend_ids(state, uid):
+    friends = [
+        second if first == uid else first
+        for first, second in state["friends"] if uid in (first, second)
+    ]
+    return sorted(friends, key=int)
+
+
+def opening_profile_by_uid(state, uid):
+    username = next((name for name, registered in state["uids"].items() if registered == uid), None)
+    if username is None:
+        return None
+    path = Path(OPENING_SAV_DIRPATH) / username / "profile.json"
+    try:
+        # Close the snapshot before yielding so a peer can replace its file on Windows.
+        data = path.read_bytes()
+    except FileNotFoundError:
+        return None
+    return profile_view(decode_opening_profile(data))
+
+
+def has_opening_visit_today(player_data, uid):
+    visits = player_data.extra_save.save_obj.get(FRIEND_VISITS, {})
+    return visits.get(uid) == opening_mission_day(int(faketime()))
+
+
+def opening_friend_card(profile, uid, recent=False, *, info_share=0, info_share_visited=0):
+    status = copy_mission_state(profile["status"])
+    social = copy_mission_state(profile["social"])
+    style = copy_mission_state(profile["nameCardStyle"])
+    return {
+        "uid": uid,
+        "nickName": status["nickName"],
+        "nickNumber": status["nickNumber"],
+        "serverName": status["serverName"],
+        "level": status["level"],
+        "lastOnlineTime": status["lastOnlineTs"],
+        "recentVisited": recent,
+        "avatar": status["avatar"],
+        "secretary": status["secretary"],
+        "secretarySkinId": status["secretarySkinId"],
+        "secretarySkinSp": status.get("secretarySkinSp", False),
+        "assistCharList": social["assistCharList"],
+        "board": [],
+        "infoShare": info_share,
+        "infoShareVisited": info_share_visited,
+        "skin": style["skin"],
+        "clueSendToMe": 0,
+        "clueReceiveFromMe": [],
+        "friendPrivate": bool(profile["setting"]["friendPrivate"]),
+        "registerTs": status["registerTs"],
+        "birthday": status["birthday"],
+        "mainStageProgress": status["mainStageProgress"],
+        "charCnt": sum(1 for _ in opening_items(profile["troop"]["chars"])),
+        "skinCnt": sum(1 for _ in opening_items(profile["skin"]["characterSkins"])),
+        "furnCnt": sum(1 for _ in opening_items(profile["building"]["furniture"])),
+        "resume": status["resume"],
+        "teamV2": copy_mission_state(profile["dexNav"]["teamV2"]),
+        "medalBoard": social["medalBoard"],
+        "nameCardStyle": style,
+        "equipStatus": {},
+        "magazineBoard": [],
+    }
+
+
+def get_opening_friend_card(player_data, uid):
+    state, own = opening_social_context(player_data)
+    profile = opening_profile_by_uid(state, uid)
+    if profile is None:
+        return None
+    now = int(faketime())
+    end = active_info_share_end(profile, now)
+    return opening_friend_card(
+        profile, uid, has_opening_visit_today(player_data, uid),
+        info_share=end, info_share_visited=int(visited_opening_party(state, uid, own, end, now)),
+    )
+
+
+def opening_sort_friends(player_data, kind, query=""):
+    state, uid = opening_social_context(player_data, find_existing=kind == 0)
+    if kind == 2:
+        return {"result": [{"uid": incoming} for incoming in incoming_opening_requests(state, uid)]}
+    query = query.strip().casefold()
+    if kind not in (0, 1) or (kind == 0 and not query):
+        return {"result": []}
+    ids = state["uids"].values() if kind == 0 else opening_friend_ids(state, uid)
+    result = []
+    now = int(faketime())
+    for other_uid in ids:
+        if uid == other_uid:
+            continue
+        profile = opening_profile_by_uid(state, other_uid)
+        if profile is None:
+            continue
+        status = profile["status"]
+        if kind == 0 and query != other_uid:
+            nickname = status["nickName"].casefold()
+            matches = query == f'{nickname}#{status["nickNumber"]}' if "#" in query else query in nickname
+            if not matches:
+                continue
+        result.append({
+            "uid": other_uid,
+            "level": status["level"],
+            "lastOnlineTime": status["lastOnlineTs"],
+            "recentVisited": has_opening_visit_today(player_data, other_uid),
+            "infoShare": (end := active_info_share_end(profile, now)),
+            "infoShareVisited": int(visited_opening_party(state, other_uid, uid, end, now)),
+            "activity": {},
+        })
+    response = {"result": result}
+    if kind == 1:
+        response["starFriendList"] = []
+    return response
+
+
+def opening_friend_details(player_data, requested, mode):
+    state, uid = opening_social_context(player_data)
+    friends = opening_friend_ids(state, uid)
+    if mode == "friends":
+        permitted = friends
+    elif mode == "requestList":
+        permitted = incoming_opening_requests(state, uid)
+    else:
+        permitted = state["uids"].values()
+
+    details, ids, statuses = [], [], []
+    now = int(faketime())
+    for other in dict.fromkeys(map(str, requested)):
+        if other not in permitted or other == uid:
+            continue
+        profile = opening_profile_by_uid(state, other)
+        if profile is None:
+            continue
+        end = active_info_share_end(profile, now)
+        details.append(opening_friend_card(
+            profile, other, has_opening_visit_today(player_data, other),
+            info_share=end, info_share_visited=int(visited_opening_party(state, other, uid, end, now)),
+        ))
+        ids.append(other)
+        if mode == "players":
+            if other in friends:
+                statuses.append(2)
+            elif [uid, other] in state["requests"]:
+                statuses.append(1)
+            else:
+                statuses.append(0)
+    result = {mode: details, "resultIdList": ids}
+    if mode == "friends":
+        result["friendAlias"] = [""] * len(ids)
+    elif mode == "players":
+        result["friendStatusList"] = statuses
+    return result
+
+
+def opening_friend_and_sent_lists(player_data):
+    state, uid = opening_social_context(player_data)
+    return {
+        "friendsList": [{"uid": friend, "friendAlias": None} for friend in opening_friend_ids(state, uid)],
+        "requestSendIdList": [target for sender, target in state["requests"] if sender == uid],
+    }
+
+
+def send_opening_friend_request(player_data, friend_id):
+    state, uid = opening_social_context(player_data)
+    if friend_id == uid:
+        return {"result": 3}
+    profile = opening_profile_by_uid(state, friend_id)
+    if profile is None or profile["setting"]["friendPrivate"]:
+        return {"result": 3}
+    if sorted((uid, friend_id)) in state["friends"]:
+        return {"result": 1}
+    if [uid, friend_id] in state["requests"] or [friend_id, uid] in state["requests"]:
+        return {"result": 2}
+    state["requests"].append([uid, friend_id])
+    write_opening_profile(OPENING_SOCIAL_PATH, state)
+    return {"result": 0}
+
+
+def process_opening_friend_request(player_data, friend_id, action):
+    state, uid = opening_social_context(player_data)
+    pending = [friend_id, uid]
+    pair = sorted((uid, friend_id))
+    if action not in (0, 1):
+        return {"result": 1}
+    if pending not in state["requests"]:
+        refresh_opening_social_status(player_data, state, uid)
+        return {"result": 0 if action == 1 and pair in state["friends"] else 1}
+    state["requests"].remove(pending)
+    if action == 1:
+        state["friends"].append(pair)
+    write_opening_profile(OPENING_SOCIAL_PATH, state)
+    refresh_opening_social_status(player_data, state, uid)
+    return {"result": 0}
+
+
+def delete_opening_friend(player_data, friend_id):
+    state, uid = opening_social_context(player_data)
+    pair = sorted((uid, friend_id))
+    if pair in state["friends"]:
+        state["friends"].remove(pair)
+        write_opening_profile(OPENING_SOCIAL_PATH, state)
+    return {}
+
+
+def view_opening_friend_message_board(player_data, friend_id):
+    state, uid = opening_social_context(player_data)
+    if friend_id not in opening_friend_ids(state, uid):
+        return building_error("The player is not a friend", "building_visit_not_friend")
+    return get_others_opening_message_board(state, friend_id, int(faketime()))
+
+
+def send_opening_friend_visit_emoji(player_data, friend_id, emoji):
+    state, uid = opening_social_context(player_data)
+    if friend_id not in opening_friend_ids(state, uid):
+        return building_error("The player is not a friend", "building_visit_not_friend")
+    response, changed = record_opening_visit_emoji(state, friend_id, uid, emoji, int(faketime()))
+    if changed:
+        write_opening_profile(OPENING_SOCIAL_PATH, state)
+    return response
+
+
+def visit_opening_friend_base(player_data, friend_id):
+    if not opening_building_available(player_data):
+        return building_error("The base is locked", "building_locked")
+    state, uid = opening_social_context(player_data)
+    if friend_id not in opening_friend_ids(state, uid):
+        return building_error("The player is not a friend", "building_visit_not_friend")
+    profile = opening_profile_by_uid(state, friend_id)
+    if profile is None or not opening_building_available(profile):
+        return building_error("The friend's base is not available", "building_visit_unavailable")
+    status = copy_mission_state(profile["status"])
+    building = profile["building"]
+    room_data = building["rooms"]
+    owner = {key: status[key] for key in ("nickName", "nickNumber", "level", "avatar", "secretary", "secretarySkinId")}
+    owner.update(uid=friend_id, secretarySkinSp=status.get("secretarySkinSp", False))
+    skin = profile["nameCardStyle"]["skin"]
+    owner["nameCardSkinId"] = skin["selected"]
+    templates = skin["tmpl"]
+    owner["nameCardSkinTmpl"] = templates[skin["selected"]] if skin["selected"] in templates else 0
+    snapshot = {
+        "owner": owner,
+        "chars": {key: {"charId": char["charId"], "skin": char["skin"]}
+                  for key, char in opening_items(profile["troop"]["chars"])},
+        "roomSlots": copy_mission_state(building["roomSlots"]),
+        "rooms": {room: copy_mission_state(room_data[room])
+                  for room in ("DORMITORY", "MEETING", "PRIVATE") if room in room_data},
+        "music": copy_mission_state(building["music"]),
+    }
+    now = int(faketime())
+    party_end = active_info_share_end(profile, now)
+    if record_opening_visit(
+        state, friend_id, uid, player_data, built_visit_meeting(profile) is not None, party_end, now
+    ):
+        write_opening_profile(OPENING_SOCIAL_PATH, state)
+    if not has_opening_visit_today(player_data, friend_id):
+        visits = player_data.extra_save.save_obj.setdefault(FRIEND_VISITS, {})
+        visits[friend_id] = opening_mission_day(now)
+        record_opening_mission_progress(player_data, "VisitBuilding")
+    rewards = award_opening_party_visit(player_data, friend_id, party_end, now)
+    return {"snapshot": snapshot, "visitorList": [], "rewards": rewards, "notice": 0}

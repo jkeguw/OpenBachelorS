@@ -1,0 +1,348 @@
+import random
+from uuid import uuid4
+
+from ..const.filepath import CAMPAIGN_TABLE, GAMEDATA_CONST, MEDAL_TABLE, STAGE_TABLE
+from .const_json_loader import const_json_loader
+from .opening_drops import load_stage_drop_multiplier, scaled_drop_count
+from .opening_equipment import add_opening_squad_trust, remember_opening_battle_squad
+from .opening_quest import add_battle_exp, has_cleared_opening_stage, refresh_player_opening_ap
+from .opening_sweep import campaign_week_start
+
+
+CAMPAIGN_ATTEMPT = "opening_campaign_battle"
+PERMANENT_CAMPAIGNS = ("camp_01", "camp_02", "camp_03")
+CAMPAIGN_MISSION_READY = 1
+CAMPAIGN_MISSION_CLAIMED = 2
+
+
+def opening_campaign_error(message):
+    return {"result": 1, "error": message}
+
+
+def active_campaign_event(config, field, timestamp):
+    return next(
+        (entry for _, entry in config[field]
+         if entry["startTs"] <= timestamp <= entry["endTs"]),
+        None,
+    )
+
+
+def refresh_opening_campaign_fee(campaign, config):
+    fee_floor = const_json_loader[GAMEDATA_CONST]["initCampaignTotalFee"]
+    stages = config["campaigns"]
+    if "instances" in campaign:
+        for stage_id, instance in campaign["instances"]:
+            if stage_id not in stages or "rewardStatus" not in instance:
+                continue
+            fee_floor += sum(
+                reward["breakFeeAdd"]
+                for (_, reward), state in zip(
+                    stages[stage_id]["breakLadders"], instance["rewardStatus"].copy()
+                )
+                if state == 1
+            )
+    if "missions" in campaign:
+        missions = campaign["missions"]
+        fee_floor += sum(
+            mission["breakFeeAdd"]
+            for mission_id, mission in config["campaignMissions"]
+            if mission_id in missions and missions[mission_id] == CAMPAIGN_MISSION_CLAIMED
+        )
+    if campaign["campaignTotalFee"] < fee_floor:
+        campaign["campaignTotalFee"] = fee_floor
+
+
+def refresh_opening_campaign(player_data, timestamp):
+    config = const_json_loader[CAMPAIGN_TABLE]
+    campaign = player_data["campaignsV2"]
+    conditions = config["campaignConstTable"]
+    if not has_cleared_opening_stage(player_data, conditions["systemPreposedStage"]):
+        return campaign
+    week = campaign_week_start(timestamp)
+    if campaign["lastRefreshTs"] != week:
+        campaign["lastRefreshTs"] = week
+        campaign["campaignCurrentFee"] = 0
+    refresh_opening_campaign_fee(campaign, config)
+
+    stages = const_json_loader[STAGE_TABLE]["stages"]
+    permanent = [
+        stage_id for stage_id in PERMANENT_CAMPAIGNS
+        if all(
+            has_cleared_opening_stage(
+                player_data, requirement["stageId"],
+                3 if requirement["completeState"] == "COMPLETE" else 2,
+            )
+            for _, requirement in stages[stage_id]["unlockCondition"]
+        )
+    ]
+    rotate = training = all_open = None
+    if has_cleared_opening_stage(player_data, conditions["rotatePreposedStage"]):
+        rotate = active_campaign_event(config, "campaignRotateStageOpenTimes", timestamp)
+        training = active_campaign_event(config, "campaignTrainingStageOpenTimes", timestamp)
+        all_open = active_campaign_event(config, "campaignTrainingAllOpenTimes", timestamp)
+    training_stages = training["stages"].copy() if training else []
+    if all_open:
+        training_stages = [
+            entry["stageId"] for _, entry in config["campaignRotateStageOpenTimes"]
+            if entry["endTs"] < timestamp
+        ]
+    campaign_open = campaign["open"]
+    for field, value in {
+        "permanent": permanent,
+        "rotate": rotate["stageId"] if rotate else None,
+        "rGroup": rotate["groupId"] if rotate else None,
+        "training": training_stages,
+        "tGroup": training["groupId"] if training else None,
+        "tAllOpen": all_open["groupId"] if all_open else None,
+    }.items():
+        previous = campaign_open[field]
+        if isinstance(value, list):
+            previous = previous.copy()
+        if previous != value:
+            campaign_open[field] = value
+
+    # The client needs both records to open a stage before its first battle.
+    visible = [*permanent, *training_stages]
+    if rotate:
+        visible.append(rotate["stageId"])
+    dungeon = player_data["dungeon"]["stages"]
+    campaign_stages = config["campaigns"]
+    for stage_id in dict.fromkeys(visible):
+        if stage_id not in campaign_stages or stage_id not in stages:
+            continue
+        ensure_opening_campaign_instance(campaign, stage_id, campaign_stages[stage_id])
+        if stage_id not in dungeon:
+            dungeon[stage_id] = _opening_campaign_stage_record(stage_id)
+    return campaign
+
+
+def opening_campaign_kind(campaign, stage_id):
+    campaign_open = campaign["open"]
+    if stage_id in campaign_open["permanent"].copy():
+        return "PERMANENT"
+    if stage_id == campaign_open["rotate"]:
+        return "ROTATE"
+    if stage_id in campaign_open["training"].copy():
+        return "TRAINING"
+    return None
+
+
+def opening_campaign_start(player_data, payload, timestamp):
+    stage_id = payload["stageId"]
+    start_ts = payload.get("startTs")
+    extra = player_data.extra_save.save_obj
+    prior = extra.get(CAMPAIGN_ATTEMPT)
+    if (
+        prior
+        and prior["stageId"] == stage_id
+        and prior["startTs"] == start_ts
+        and (start_ts is not None or not prior["settled"])
+    ):
+        return {"result": 0, "battleId": prior["battleId"]}
+    if (
+        prior
+        and isinstance(start_ts, int)
+        and isinstance(prior["startTs"], int)
+        and start_ts < prior["startTs"]
+    ):
+        return opening_campaign_error("A newer annihilation battle has already started")
+
+    campaign = refresh_opening_campaign(player_data, timestamp)
+    kind = opening_campaign_kind(campaign, stage_id)
+    stages = const_json_loader[STAGE_TABLE]["stages"]
+    if not kind or stage_id not in stages:
+        return opening_campaign_error("Campaign stage is locked")
+    status = refresh_player_opening_ap(player_data, timestamp)
+    available_ap = status["ap"]
+    if prior and not prior["settled"]:
+        old_stage = const_json_loader[CAMPAIGN_TABLE]["campaigns"][prior["stageId"]]
+        zero_kills = old_stage["dropGains"][prior["kind"]]["gainLadders"][0]
+        available_ap += min(prior["cost"], zero_kills["apFailReturn"])
+    cost = stages[stage_id]["apCost"]
+    if available_ap < cost:
+        return opening_campaign_error("Not enough sanity")
+    if available_ap >= status["maxAp"] > available_ap - cost:
+        status["lastApAddTime"] = timestamp
+    status["ap"] = available_ap - cost
+    battle_id = str(uuid4())
+    attempt = {
+        "stageId": stage_id,
+        "battleId": battle_id,
+        "startTs": start_ts,
+        "kind": kind,
+        "cost": cost,
+        "usedAssist": payload.get("assistFriend") is not None,
+        "settled": False,
+    }
+    remember_opening_battle_squad(player_data, attempt, payload.get("squad"), payload.get("squadId"))
+    extra[CAMPAIGN_ATTEMPT] = attempt
+    return {"result": 0, "battleId": battle_id}
+
+
+def _opening_campaign_stage_record(stage_id, *, state=0):
+    return {
+        "stageId": stage_id, "state": state, "completeTimes": 0, "startTimes": 0,
+        "practiceTimes": 0, "hasBattleReplay": 0, "noCostCnt": 0,
+    }
+
+
+def ensure_opening_campaign_instance(campaign, stage_id, config):
+    if "instances" not in campaign:
+        campaign["instances"] = {}
+    instances = campaign["instances"]
+    if stage_id not in instances:
+        instances[stage_id] = {"maxKills": 0, "rewardStatus": [0] * len(config["breakLadders"])}
+    return instances[stage_id]
+
+
+def record_opening_campaign_missions(campaign, stage, kills):
+    missions = campaign["missions"].copy() if "missions" in campaign else {}
+    size_index = 1 if stage["isSmallScale"] else 0
+    reached = {
+        mission_id: CAMPAIGN_MISSION_READY
+        for mission_id, mission in const_json_loader[CAMPAIGN_TABLE]["campaignMissions"]
+        if not missions.get(mission_id) and kills >= int(mission["param"][size_index])
+    }
+    if reached:
+        campaign["missions"] = {**missions, **reached}
+
+
+def award_opening_campaign_medal(player_data, stage_id, instance, milestones, timestamp):
+    if instance["maxKills"] < milestones[-1]["killCnt"]:
+        return
+    progress = instance["rewardStatus"].copy()
+    if len(progress) != len(milestones) or not all(state == 1 for state in progress):
+        return
+
+    for _, definition in const_json_loader[MEDAL_TABLE]["medalList"]:
+        if definition["template"] == "CampaignsComplete" and definition["unlockParam"].copy() == [stage_id]:
+            medals = player_data["medal"]["medals"]
+            medal_id = definition["medalId"]
+            if medal_id not in medals:
+                medals[medal_id] = {"id": medal_id, "val": [], "fts": timestamp, "rts": timestamp}
+            return
+
+
+def settle_opening_campaign(player_data, battle_data, timestamp):
+    prior = player_data.extra_save.save_obj.get(CAMPAIGN_ATTEMPT)
+    if not prior or prior["settled"] or not isinstance(battle_data, dict):
+        return opening_campaign_error("Campaign battle is not active")
+    stage_id = prior["stageId"]
+    if (
+        battle_data.get("battleId") != prior["battleId"]
+        or battle_data.get("stageId", stage_id) != stage_id
+        or battle_data.get("completeState") not in (1, 2, 3)
+    ):
+        return opening_campaign_error("Campaign battle result does not match")
+    kills = battle_data.get("killCnt", 0)
+    config = const_json_loader[CAMPAIGN_TABLE]["campaigns"][stage_id]
+    ladder = config["dropGains"][prior["kind"]]["gainLadders"]
+    if not ladder or not 0 <= kills <= ladder[len(ladder) - 1]["killCnt"]:
+        return opening_campaign_error("Campaign kill count is out of range")
+    tier = next(row for _, row in reversed(list(ladder)) if kills >= row["killCnt"])
+    campaign = refresh_opening_campaign(player_data, timestamp)
+    instance = ensure_opening_campaign_instance(campaign, stage_id, config)
+    if kills > instance["maxKills"]:
+        instance["maxKills"] = kills
+    if not prior["usedAssist"] and prior["kind"] != "TRAINING":
+        sweep = campaign["sweepMaxKills"]
+        if stage_id not in sweep or kills > sweep[stage_id]:
+            sweep[stage_id] = kills
+
+    status = refresh_player_opening_ap(player_data, timestamp)
+    refund = min(prior["cost"], tier["apFailReturn"])
+    if refund:
+        status["ap"] += refund
+    net_cost = prior["cost"] - refund
+    squad = prior.get("moduleSquad")
+    if net_cost and squad:
+        add_opening_squad_trust(player_data["troop"], squad, net_cost)
+    add_battle_exp(status, tier["expGain"], timestamp)
+    multiplier = load_stage_drop_multiplier()
+    rewards = []
+    gold = scaled_drop_count(tier["goldGain"], multiplier, random)
+    if gold:
+        status["gold"] += gold
+        rewards.append({"type": "GOLD", "id": "4001", "count": gold})
+    before = campaign["campaignCurrentFee"]
+    shards = min(
+        scaled_drop_count(tier["displayDiamondShdNum"], multiplier, random),
+        max(0, campaign["campaignTotalFee"] - before),
+    )
+    diamond = []
+    if shards:
+        status["diamondShard"] += shards
+        diamond.append({"id": "4003", "type": "DIAMOND_SHD", "count": shards})
+        campaign["campaignCurrentFee"] = before + shards
+    if battle_data["completeState"] >= 2:
+        stages = player_data["dungeon"]["stages"]
+        if stage_id not in stages:
+            stages[stage_id] = _opening_campaign_stage_record(stage_id, state=2)
+        elif stages[stage_id]["state"] < 2:
+            stages[stage_id]["state"] = 2
+    if prior["kind"] == "ROTATE":
+        record_opening_campaign_missions(campaign, config, kills)
+    award_opening_campaign_medal(player_data, stage_id, instance, config["breakLadders"], timestamp)
+    prior["settled"] = True
+    prior_stages = campaign["open"]["permanent"].copy()
+    refresh_opening_campaign(player_data, timestamp)
+    return {
+        "result": 0,
+        "apFailReturn": refund,
+        "rewards": rewards,
+        "unusualRewards": [],
+        "additionalRewards": [],
+        "diamondMaterialRewards": diamond,
+        "furnitureRewards": [],
+        "currentFeeBefore": before,
+        "currentFeeAfter": before + shards,
+        "unlockStages": [
+            row for row in campaign["open"]["permanent"].copy() if row not in prior_stages
+        ],
+    }
+
+
+def claim_opening_campaign_break(player_data, payload, timestamp):
+    campaign = refresh_opening_campaign(player_data, timestamp)
+    stage_id = payload["stageId"]
+    if stage_id not in campaign["instances"]:
+        return {"result": 0, "feeAdd": 0, "items": []}
+    instance = campaign["instances"][stage_id]
+    config = const_json_loader[CAMPAIGN_TABLE]
+    milestones = config["campaigns"][stage_id]["breakLadders"]
+    progress = instance["rewardStatus"].copy()
+    fee_before = campaign["campaignTotalFee"]
+    items = []
+    claimed = False
+    for index in payload["indexList"]:
+        if not 0 <= index < len(progress) or progress[index]:
+            continue
+        reward = milestones[index]
+        if instance["maxKills"] < reward["killCnt"]:
+            continue
+        items.extend(reward["rewards"].copy())
+        progress[index] = 1
+        claimed = True
+    if claimed:
+        instance["rewardStatus"] = progress
+        refresh_opening_campaign_fee(campaign, config)
+    award_opening_campaign_medal(player_data, stage_id, instance, milestones, timestamp)
+    return {"result": 0, "feeAdd": campaign["campaignTotalFee"] - fee_before, "items": items}
+
+
+def claim_opening_campaign_mission(player_data, payload, timestamp):
+    mission_id = payload.get("id") if isinstance(payload, dict) else None
+    config = const_json_loader[CAMPAIGN_TABLE]
+    if not isinstance(mission_id, str) or mission_id not in config["campaignMissions"]:
+        return opening_campaign_error("Campaign mission is unavailable")
+
+    campaign = player_data["campaignsV2"]
+    if "missions" not in campaign:
+        return opening_campaign_error("Campaign mission reward is unavailable")
+    missions = campaign["missions"]
+    if mission_id not in missions or missions[mission_id] != CAMPAIGN_MISSION_READY:
+        return opening_campaign_error("Campaign mission reward is unavailable")
+
+    missions[mission_id] = CAMPAIGN_MISSION_CLAIMED
+    refresh_opening_campaign(player_data, timestamp)
+    return {}

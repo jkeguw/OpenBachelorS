@@ -1,0 +1,120 @@
+from fastapi import APIRouter
+from fastapi import Request
+
+from ..const.filepath import STORY_REVIEW_META_TABLE, STORY_REVIEW_TABLE
+from ..util.const_json_loader import const_json_loader
+from ..util.faketime import faketime
+from ..util.opening_guide import refresh_opening_guide_progress
+from ..util.opening_mission import grant_mission_reward
+from ..util.player_data import player_data_decorator
+from ..util.skin_reward import grant_opening_skin
+
+router = APIRouter()
+
+
+def story_review_entry(story_id):
+    for group_id, group in const_json_loader[STORY_REVIEW_TABLE]:
+        for _, story in group["infoUnlockDatas"]:
+            if story["storyId"] == story_id:
+                return group_id, story
+    return None, None
+
+
+@router.post("/storyreview/unlockStoryByCoin")
+@player_data_decorator
+async def storyreview_unlockStoryByCoin(player_data, request: Request):
+    if not player_data.is_opening:
+        return {"unlockTs": 0}
+    story_id = (await request.json()).get("storyId")
+    group_id, story = story_review_entry(story_id)
+    if story is None or story["unLockType"] != "USE_ITEM":
+        return {"unlockTs": 0}
+    groups = player_data["storyreview"]["groups"]
+    stories = groups[group_id]["stories"].copy() if group_id in groups else []
+    unlocked = next((entry for entry in stories if entry["id"] == story_id), None)
+    if unlocked is not None and unlocked["uts"] > 0:
+        return {"unlockTs": unlocked["uts"]}
+    inventory = player_data["inventory"]
+    item_id, cost = story["costItemId"], story["costItemCount"]
+    if item_id not in inventory or inventory[item_id] < cost:
+        return {"unlockTs": 0}
+    inventory[item_id] -= cost
+    now = int(faketime())
+    if unlocked is None:
+        stories.append({"id": story_id, "uts": now, "rc": 0})
+    else:
+        unlocked["uts"] = now
+    if group_id not in groups:
+        groups[group_id] = {"rts": -1, "stories": [], "trailRewards": []}
+    groups[group_id]["stories"] = stories
+    return {"unlockTs": now}
+
+
+@router.post("/storyreview/readStory")
+@player_data_decorator
+async def storyreview_readStory(player_data, request: Request):
+    story_id = (await request.json()).get("storyId")
+    if player_data.is_opening:
+        group_id, _ = story_review_entry(story_id)
+        groups = player_data["storyreview"]["groups"]
+        if group_id in groups:
+            group = groups[group_id]
+            stories = group["stories"].copy()
+            for entry in stories:
+                if entry["id"] == story_id and entry["uts"] > 0:
+                    entry["rc"] = max(1, entry["rc"])
+                    group["stories"] = stories
+                    return {"readCount": entry["rc"]}
+    return {"readCount": 0}
+
+
+@router.post("/storyreview/trailReward")
+@player_data_decorator
+async def storyreview_trailReward(player_data, request: Request):
+    if not player_data.is_opening:
+        return {"items": []}
+    payload = await request.json()
+    group_id = payload.get("groupId")
+    trial_groups = const_json_loader[STORY_REVIEW_META_TABLE]["miniActTrialData"]["miniActTrialDataMap"]
+    groups = player_data["storyreview"]["groups"]
+    now = int(faketime())
+    if group_id not in groups or group_id not in trial_groups:
+        return {"items": []}
+    trial = trial_groups[group_id]
+    if now < trial["rewardStartTime"]:
+        return {"items": []}
+    group = groups[group_id]
+    unlocked = {entry["id"] for _, entry in group["stories"] if entry["uts"] > 0}
+    reward_ids = set(payload["rewardIdList"])
+    claimed = group["trailRewards"].copy()
+    items = []
+    for _, reward in trial["rewardList"]:
+        reward_id = reward["trialRewardId"]
+        item = reward["item"]
+        if (
+            item["type"] in ("CHAR_SKIN", "PLAYER_AVATAR")
+            and reward_id in reward_ids and reward_id not in claimed
+            and len(unlocked) >= reward["targetStoryCount"]
+        ):
+            if item["type"] == "PLAYER_AVATAR":
+                grant_mission_reward(player_data, item, items)
+            elif grant_opening_skin(player_data, item["id"], now):
+                items.append(item.copy())
+            claimed.append(reward_id)
+    group["trailRewards"] = claimed
+    return {"items": items}
+
+
+@router.post("/story/finishStory")
+@player_data_decorator
+async def story_finishStory(player_data, request: Request):
+    request_json = await request.json()
+
+    story_id = request_json["storyId"]
+
+    player_data["status"]["flags"][story_id] = 1
+    if player_data.is_opening:
+        refresh_opening_guide_progress(player_data)
+
+    response = {"items": []}
+    return response

@@ -1,0 +1,893 @@
+"use strict";
+
+const el = (id) => document.getElementById(id);
+const gifts = [];
+const kinds = {
+  item: "道具",
+  operator: "干员",
+  skin: "皮肤",
+  avatar: "头像",
+  background: "首页场景",
+  theme: "首页主题",
+  namecard: "名片主题",
+};
+const mailForm = el("mail-form");
+const player = el("player");
+const identityPlayer = el("identity-player");
+const identityName = el("identity-name");
+const identityNumber = el("identity-number");
+const rosterSearch = el("roster-search");
+const bundlePlayer = el("bundle-player");
+const bundleProduct = el("bundle-product");
+const poolSelect = el("pool");
+const gachaHistoryPlayer = el("gacha-history-player");
+const stageDropForm = el("stage-drop-form");
+const stageDropMultiplier = el("stage-drop-multiplier");
+const weeklySupplySwitch = el("weekly-supply-enabled");
+let sending = false;
+let historyRequest = 0;
+let identityRequest = 0;
+let rosterRequest = 0;
+let rosterRows = [];
+let bundleRequest = 0;
+let gachaHistoryRequest = 0;
+let bundleRows = [];
+let resettingBundle = false;
+let poolReady = false;
+let chosenPool = null;
+let poolRows = [];
+let savingPool = false;
+let poolSelection = 0;
+let schedulePools = [];
+let savingSchedule = false;
+let scheduleRequest = 0;
+let stageDropsReady = false;
+let stageDropsBusy = false;
+let weeklySupplyBusy = false;
+let weeklySupplySettings = null;
+
+function node(tag, text, className) {
+  const element = document.createElement(tag);
+  if (text) element.textContent = text;
+  if (className) element.className = className;
+  return element;
+}
+
+function note(id, message = "", error = false) {
+  el(id).textContent = message;
+  el(id).dataset.error = String(error);
+}
+
+async function api(path, method = "GET", data) {
+  const options = { method, cache: "no-store" };
+  if (data !== undefined) {
+    options.headers = { "Content-Type": "application/json" };
+    options.body = JSON.stringify(data);
+  }
+  const response = await fetch("/admin/api/" + path, options);
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const detail = payload.detail;
+    const message = Array.isArray(detail) ? detail[0]?.msg : detail;
+    throw new Error(message || ("请求失败，HTTP " + response.status));
+  }
+  return payload;
+}
+
+function itemLabel(entry) {
+  return entry.name ? entry.name + " · " + entry.id : entry.id;
+}
+
+function playerLabel(entry) {
+  const display = entry.name + (entry.number ? "#" + entry.number : "");
+  return itemLabel({ ...entry, name: display });
+}
+
+function makeCatalog(inputId, resultId, noteId, kind, minRarity = 0) {
+  const input = el(inputId);
+  const result = el(resultId);
+  let items = [];
+  let timer;
+  let request = 0;
+
+  async function search() {
+    const attempt = ++request;
+    items = [];
+    result.replaceChildren(new Option("正在搜索…", ""));
+    try {
+      const query = new URLSearchParams({ kind: kind(), q: input.value.trim(), min_rarity: minRarity });
+      const data = await api("catalog?" + query);
+      if (attempt !== request) return;
+      items = data.items;
+      result.replaceChildren(new Option(items.length ? "请选择" : "没有匹配项", ""));
+      for (const entry of items) result.append(new Option(itemLabel(entry), entry.id));
+      note(noteId, items.length === 30 ? "显示前 30 项，可继续输入缩小范围。" : "");
+    } catch (error) {
+      if (attempt !== request) return;
+      result.replaceChildren(new Option("搜索失败", ""));
+      note(noteId, error.message, true);
+    }
+  }
+
+  input.addEventListener("input", () => {
+    clearTimeout(timer);
+    timer = setTimeout(search, 170);
+  });
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      clearTimeout(timer);
+      search();
+    }
+  });
+  return { search, chosen: () => items.find((item) => item.id === result.value) };
+}
+
+function rowTitle(title, secondary = "") {
+  const label = node("div", title, "row-label");
+  if (secondary) label.append(node("small", secondary));
+  return label;
+}
+
+function removeButton(name, remove) {
+  const button = node("button", "移除");
+  button.type = "button";
+  button.setAttribute("aria-label", "移除 " + name);
+  button.addEventListener("click", remove);
+  return button;
+}
+
+function updateSend() {
+  el("send-mail").disabled = sending || !player.value || gifts.length === 0;
+}
+
+const giftKind = el("gift-kind");
+const giftSearch = makeCatalog("gift-search", "gift-result", "gift-search-note", () => giftKind.value);
+el("gift-count").addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    el("add-gift").click();
+  }
+});
+giftKind.addEventListener("change", () => {
+  el("gift-count").disabled = giftKind.value !== "item";
+  el("gift-count").value = 1;
+  giftSearch.search();
+});
+
+function drawGifts() {
+  const list = el("gift-list");
+  list.replaceChildren();
+  for (const [index, gift] of gifts.entries()) {
+    const row = node("li");
+    row.append(rowTitle(itemLabel(gift), kinds[gift.kind] + " × " + gift.count),
+      removeButton(gift.name || gift.id, () => {
+        gifts.splice(index, 1);
+        drawGifts();
+      }));
+    list.append(row);
+  }
+  updateSend();
+}
+
+el("add-gift").addEventListener("click", () => {
+  const chosen = giftSearch.chosen();
+  if (!chosen) {
+    note("mail-status", "请先选择附件。", true);
+    return;
+  }
+  const kind = giftKind.value;
+  const count = kind === "item" ? Number(el("gift-count").value) : 1;
+  if (!Number.isSafeInteger(count) || count < 1) {
+    note("mail-status", "数量需为正整数。", true);
+    return;
+  }
+  if (gifts.some((entry) => entry.kind === kind && entry.id === chosen.id)) {
+    note("mail-status", "该附件已添加。", true);
+    return;
+  }
+  gifts.push({ id: chosen.id, name: chosen.name, kind, count });
+  note("mail-status");
+  drawGifts();
+});
+
+async function loadHistory() {
+  const attempt = ++historyRequest;
+  const target = player.value;
+  const history = el("mail-history");
+  history.replaceChildren();
+  note("history-note", target ? "正在读取…" : "选择收件玩家后查看。");
+  if (!target) return;
+  try {
+    const data = await api("players/" + encodeURIComponent(target) + "/mail");
+    if (attempt !== historyRequest) return;
+    note("history-note", data.mail.length ? "" : "暂无发送记录。");
+    for (const mail of data.mail) {
+      const row = node("li");
+      const time = new Date(mail.createdAt * 1000).toLocaleString("zh-CN");
+      const attachments = mail.attachments.map((gift) => gift.id + " × " + gift.count);
+      row.append(rowTitle(mail.subject, [time, mail.claimed ? "已领取" : "待领取", ...attachments].join(" · ")));
+      history.append(row);
+    }
+  } catch (error) {
+    if (attempt === historyRequest) note("history-note", error.message, true);
+  }
+}
+
+player.addEventListener("change", () => {
+  updateSend();
+  loadHistory();
+});
+el("refresh-mail").addEventListener("click", loadHistory);
+mailForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const target = player.value;
+  if (sending || !target || !gifts.length) return;
+  sending = true;
+  updateSend();
+  note("mail-status", "正在发送…");
+  try {
+    await api("players/" + encodeURIComponent(target) + "/mail", "POST", {
+      subject: el("subject").value.trim(),
+      content: el("content").value,
+      attachments: gifts.map(({ id, kind, count }) => ({ id, kind, count })),
+    });
+    if (target === player.value) {
+      el("subject").value = "";
+      el("content").value = "";
+      gifts.length = 0;
+      drawGifts();
+      loadHistory();
+    }
+    note("mail-status", "邮件已发送。");
+  } catch (error) {
+    note("mail-status", error.message, true);
+  } finally {
+    sending = false;
+    updateSend();
+  }
+});
+
+async function loadPlayers() {
+  try {
+    const { players } = await api("players");
+    for (const select of [player, identityPlayer, bundlePlayer, gachaHistoryPlayer]) {
+      select.replaceChildren(new Option(players.length ? "请选择玩家" : "暂无开荒存档", ""));
+      for (const entry of players) select.append(new Option(playerLabel(entry), entry.id));
+    }
+  } catch (error) {
+    player.replaceChildren(new Option("读取玩家失败", ""));
+    identityPlayer.replaceChildren(new Option("读取玩家失败", ""));
+    bundlePlayer.replaceChildren(new Option("读取玩家失败", ""));
+    gachaHistoryPlayer.replaceChildren(new Option("读取玩家失败", ""));
+    note("mail-status", error.message, true);
+    note("identity-status", error.message, true);
+    note("bundle-status", error.message, true);
+    note("gacha-history-status", error.message, true);
+  }
+}
+
+function enableIdentity(enabled) {
+  identityName.disabled = !enabled;
+  identityNumber.disabled = !enabled;
+  el("save-identity").disabled = !enabled;
+  el("skip-tutorial").disabled = !enabled;
+  el("graduate-player").disabled = !enabled;
+}
+
+function identityPath(target) {
+  return "players/" + encodeURIComponent(target) + "/identity";
+}
+
+function drawRoster() {
+  const query = rosterSearch.value.trim().toLowerCase();
+  const operators = rosterRows.filter((entry) =>
+    [entry.name, entry.id, entry.profession].some((value) => value.toLowerCase().includes(query)));
+  el("roster-rows").replaceChildren(...operators.map((entry) => {
+    const row = node("tr");
+    const name = node("th", entry.name);
+    name.scope = "row";
+    if (entry.profession) name.append(node("small", entry.profession));
+    row.append(name, node("td", entry.rarity === null ? "—" : entry.rarity + "★"),
+      node("td", String(entry.phase)), node("td", String(entry.level)), node("td", String(entry.potential)));
+    return row;
+  }));
+  el("roster-table").hidden = !operators.length;
+  const total = "已拥有 " + rosterRows.length + " 名";
+  note("roster-status", query ? "找到 " + operators.length + " 名 · " + total : total);
+}
+
+async function loadRoster() {
+  const request = ++rosterRequest;
+  const target = identityPlayer.value;
+  rosterRows = [];
+  rosterSearch.disabled = true;
+  el("refresh-roster").disabled = true;
+  el("roster-table").hidden = true;
+  el("roster-rows").replaceChildren();
+  note("roster-status", target ? "正在读取干员…" : "请先选择玩家。");
+  if (!target) return;
+  try {
+    const { operators } = await api("players/" + encodeURIComponent(target) + "/operators");
+    if (request !== rosterRequest) return;
+    rosterRows = operators;
+    rosterSearch.disabled = !operators.length;
+    drawRoster();
+  } catch (error) {
+    if (request === rosterRequest) note("roster-status", error.message, true);
+  } finally {
+    if (request === rosterRequest) el("refresh-roster").disabled = false;
+  }
+}
+
+rosterSearch.addEventListener("input", drawRoster);
+el("refresh-roster").addEventListener("click", loadRoster);
+
+identityPlayer.addEventListener("change", async () => {
+  const request = ++identityRequest;
+  const target = identityPlayer.value;
+  rosterSearch.value = "";
+  loadRoster();
+  identityName.value = identityNumber.value = "";
+  enableIdentity(false);
+  note("identity-status", target ? "正在读取…" : "");
+  if (!target) return;
+  try {
+    const { player: entry } = await api(identityPath(target));
+    if (request !== identityRequest) return;
+    identityName.value = entry.name;
+    identityNumber.value = entry.number;
+    enableIdentity(true);
+    note("identity-status");
+  } catch (error) {
+    if (request === identityRequest) note("identity-status", error.message, true);
+  }
+});
+
+el("identity-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const target = identityPlayer.value;
+  if (!target || identityPlayer.disabled || identityName.disabled) return;
+  const fields = { name: identityName.value.trim(), number: identityNumber.value };
+  identityPlayer.disabled = true;
+  enableIdentity(false);
+  note("identity-status", "正在保存…");
+  try {
+    const { player: entry } = await api(identityPath(target), "PUT", fields);
+    identityName.value = entry.name;
+    identityNumber.value = entry.number;
+    for (const select of [player, identityPlayer, bundlePlayer, gachaHistoryPlayer]) {
+      const option = Array.from(select.options).find((item) => item.value === target);
+      if (option) option.text = playerLabel(entry);
+    }
+    note("identity-status", "玩家资料已保存。");
+  } catch (error) {
+    note("identity-status", error.message, true);
+  } finally {
+    identityPlayer.disabled = false;
+    enableIdentity(true);
+  }
+});
+
+el("skip-tutorial").addEventListener("click", async () => {
+  const target = identityPlayer.value;
+  if (!target || identityPlayer.disabled || identityName.disabled) return;
+  const label = identityPlayer.selectedOptions[0].text;
+  if (!window.confirm("为「" + label + "」跳过新手教程？操作前会备份存档，保留关卡、干员和资源。")) return;
+  identityPlayer.disabled = true;
+  enableIdentity(false);
+  note("identity-status", "正在备份并跳过新手教程…");
+  try {
+    const { backup } = await api("players/" + encodeURIComponent(target) + "/skip-tutorial", "POST");
+    note("identity-status", backup
+      ? "已跳过新手教程。请重新登录游戏。原存档备份 " + backup
+      : "新手教程已跳过。请重新登录游戏。");
+  } catch (error) {
+    note("identity-status", error.message, true);
+  } finally {
+    identityPlayer.disabled = false;
+    enableIdentity(true);
+  }
+});
+
+el("graduate-player").addEventListener("click", async () => {
+  const target = identityPlayer.value;
+  if (!target || identityPlayer.disabled || identityName.disabled) return;
+  const label = identityPlayer.selectedOptions[0].text;
+  if (!window.confirm("为「" + label + "」加载完全体存档？此操作会备份原存档并覆盖当前游戏进度。")) return;
+  identityPlayer.disabled = true;
+  enableIdentity(false);
+  note("identity-status", "正在备份并加载完全体存档…");
+  try {
+    const { backup } = await api("players/" + encodeURIComponent(target) + "/graduate", "POST");
+    note("identity-status", "完全体存档已载入。请重新登录游戏。原存档备份 " + backup);
+    loadRoster();
+  } catch (error) {
+    note("identity-status", error.message, true);
+  } finally {
+    identityPlayer.disabled = false;
+    enableIdentity(true);
+  }
+});
+
+function selectedBundle() {
+  return bundleRows.find((row) => row.id === bundleProduct.value);
+}
+
+function showBundleLimit() {
+  const row = selectedBundle();
+  bundleProduct.disabled = resettingBundle || !bundleRows.length;
+  el("reset-bundle").disabled = resettingBundle || !row || row.remaining === row.limit;
+  el("refresh-bundle").disabled = resettingBundle || !bundlePlayer.value;
+  note("bundle-count", row
+    ? "已购 " + (row.limit - row.remaining) + " / " + row.limit
+      + " 次，剩余 " + row.remaining + " 次" + (row.onSale ? "" : " · 当前未上架")
+    : "");
+}
+
+function bundlePath(playerId) {
+  return "players/" + encodeURIComponent(playerId) + "/shop-bundle-limits";
+}
+
+async function loadBundleLimits(previous = "") {
+  const request = ++bundleRequest;
+  const target = bundlePlayer.value;
+  bundleRows = [];
+  bundleProduct.replaceChildren(new Option(target ? "正在读取礼包…" : "请先选择玩家", ""));
+  showBundleLimit();
+  note("bundle-status");
+  if (!target) return;
+  try {
+    const { bundles } = await api(bundlePath(target));
+    if (request !== bundleRequest) return;
+    bundleRows = bundles;
+    bundleProduct.replaceChildren(new Option("请选择礼包", ""));
+    for (const row of bundles) {
+      bundleProduct.append(new Option(itemLabel(row), row.id));
+    }
+    if (bundles.some((row) => row.id === previous)) bundleProduct.value = previous;
+    showBundleLimit();
+  } catch (error) {
+    if (request !== bundleRequest) return;
+    bundleProduct.replaceChildren(new Option("读取礼包失败", ""));
+    note("bundle-status", error.message, true);
+  }
+}
+
+bundlePlayer.addEventListener("change", () => loadBundleLimits());
+el("refresh-bundle").addEventListener("click", () => loadBundleLimits(bundleProduct.value));
+
+bundleProduct.addEventListener("change", () => {
+  note("bundle-status");
+  showBundleLimit();
+});
+
+el("reset-bundle").addEventListener("click", async () => {
+  const target = bundlePlayer.value;
+  const row = selectedBundle();
+  if (!target || !row || resettingBundle || row.remaining === row.limit) return;
+  const label = bundlePlayer.selectedOptions[0].text;
+  if (!window.confirm("为「" + label + "」重置「" + row.name + "」的购买次数？已获奖励会保留。")) return;
+  resettingBundle = bundlePlayer.disabled = true;
+  showBundleLimit();
+  note("bundle-status", "正在重置…");
+  try {
+    const { bundle } = await api(bundlePath(target) + "/" + encodeURIComponent(row.id), "DELETE");
+    bundleRows[bundleRows.indexOf(row)] = bundle;
+    note("bundle-status", "已重置。请在游戏中重新打开商店。");
+  } catch (error) {
+    note("bundle-status", error.message, true);
+  } finally {
+    resettingBundle = bundlePlayer.disabled = false;
+    showBundleLimit();
+  }
+});
+
+const operators = makeCatalog("operator-search", "operator-result", "operator-search-note", () => "operator", 3);
+const poolTotal = () => poolRows.reduce((total, entry) => total + (entry.weight ?? 0), 0);
+const scheduleDate = new Intl.DateTimeFormat("zh-CN", {
+  timeZone: "Asia/Shanghai", month: "numeric", day: "numeric",
+});
+
+function drawSchedule() {
+  const limited = el("schedule-limited");
+  const regular = el("schedule-regular");
+  limited.replaceChildren();
+  regular.replaceChildren();
+  el("pool-schedule-groups").hidden = !schedulePools.length;
+  el("pool-schedule-actions").hidden = !schedulePools.length;
+  for (const pool of schedulePools) {
+    const row = node("li");
+    const label = node("div", "", "row-label");
+    label.append(node("strong", pool.name), node("small", pool.id));
+    const details = [pool.active ? "开放中" : "未开放", ...pool.limited];
+    label.append(node("div", details.join(" · "), "hint"));
+    const original = [pool.originalStart, pool.originalEnd].map((time) => scheduleDate.format(time * 1000));
+    label.append(node("div", "原档期 " + original.join(" – "), "hint"));
+    const mode = node("select");
+    mode.setAttribute("aria-label", pool.id + " 的开放档期");
+    mode.replaceChildren(
+      new Option("跟随原档期", "default"),
+      new Option("手动开启", "open"),
+      new Option("手动关闭", "closed")
+    );
+    mode.value = pool.mode;
+    mode.addEventListener("change", () => saveSchedule(mode.value, pool.id));
+    row.append(label, mode);
+    (pool.limited.length ? limited : regular).append(row);
+  }
+  updateScheduleControls();
+}
+
+function updateScheduleControls() {
+  el("open-all-pools").disabled = savingSchedule;
+  el("restore-all-pools").disabled = savingSchedule;
+  for (const control of el("pool-schedule-groups").querySelectorAll("select")) {
+    control.disabled = savingSchedule;
+  }
+}
+
+function updateScheduledOptions() {
+  const availability = new Map(schedulePools.map((pool) => [pool.id, pool.active]));
+  const [live, others] = poolSelect.querySelectorAll("optgroup");
+  const selection = poolSelect.value;
+  for (const option of Array.from(poolSelect.options)) {
+    if (!availability.has(option.value)) continue;
+    const active = availability.get(option.value);
+    option.dataset.active = String(active);
+    const group = active ? live : others;
+    if (option.parentElement !== group) group.append(option);
+  }
+  poolSelect.value = selection;
+  if (chosenPool && availability.has(chosenPool.id)) {
+    chosenPool.active = availability.get(chosenPool.id);
+    updatePoolNote();
+  }
+}
+
+async function loadSchedule() {
+  if (savingSchedule) return;
+  const attempt = ++scheduleRequest;
+  try {
+    const { pools } = await api("pool-schedules");
+    if (attempt !== scheduleRequest) return;
+    schedulePools = pools;
+    updateScheduledOptions();
+    drawSchedule();
+    note("schedule-status", pools.length ? "" : "当前服务端资源配置不支持调整寻访档期。");
+  } catch (error) {
+    if (attempt === scheduleRequest) note("schedule-status", error.message, true);
+  }
+}
+
+async function saveSchedule(mode, poolId) {
+  if (savingSchedule) return;
+  ++scheduleRequest;
+  savingSchedule = true;
+  updateScheduleControls();
+  note("schedule-status", "正在发布卡池档期…");
+  try {
+    const path = poolId ? "pool-schedules/" + encodeURIComponent(poolId) : "pool-schedules";
+    const { pools } = await api(path, "PUT", { mode });
+    schedulePools = pools;
+    updateScheduledOptions();
+    note("schedule-status", "档期已发布，请重启游戏同步。");
+  } catch (error) {
+    note("schedule-status", error.message, true);
+  } finally {
+    savingSchedule = false;
+    drawSchedule();
+  }
+}
+
+el("open-all-pools").addEventListener("click", () => saveSchedule("open"));
+el("restore-all-pools").addEventListener("click", () => saveSchedule("default"));
+
+function updatePoolNote() {
+  note("pool-note", [chosenPool.active ? "开放中" : "当前未开放",
+    chosenPool.customized ? "使用自定义配置" : "使用默认配置"].join(" · "));
+}
+
+function updatePoolTotal() {
+  const total = poolTotal();
+  const valid = total === 10000 && poolRows.every((entry) => entry.weight > 0);
+  el("pool-total").textContent = "合计 " + (total / 100).toFixed(2) + "%";
+  el("pool-total").dataset.state = valid ? "ok" : (poolRows.length ? "error" : "");
+  el("save-pool").disabled = savingPool || !chosenPool || !valid;
+  el("reset-pool").disabled = savingPool || !chosenPool?.customized;
+  el("add-operator").disabled = savingPool || !chosenPool;
+}
+
+function drawPool() {
+  const list = el("pool-rows");
+  list.replaceChildren();
+  for (const [index, entry] of poolRows.entries()) {
+    const row = node("li");
+    const control = node("input", "", "row-control");
+    control.type = "number";
+    control.min = "0.01";
+    control.max = "100";
+    control.step = "0.01";
+    control.value = entry.weight === null ? "" : (entry.weight / 100).toFixed(2);
+    control.setAttribute("aria-label", (entry.name || entry.id) + " 的概率百分比");
+    control.addEventListener("input", () => {
+      const match = /^(\d{1,3})(?:\.(\d{1,2}))?$/.exec(control.value);
+      entry.weight = match ? Number(match[1]) * 100 + Number((match[2] || "").padEnd(2, "0")) : null;
+      updatePoolTotal();
+    });
+    row.append(rowTitle(itemLabel(entry)), control, node("span", "%"),
+      removeButton(entry.name || entry.id, () => {
+        poolRows.splice(index, 1);
+        drawPool();
+      }));
+    list.append(row);
+  }
+  updatePoolTotal();
+}
+
+async function selectPool() {
+  const attempt = ++poolSelection;
+  const option = poolSelect.selectedOptions[0];
+  chosenPool = null;
+  poolRows = [];
+  drawPool();
+  note("pool-status");
+  note("pool-note", option.value ? "正在读取卡池…" : "");
+  if (!option.value) return;
+  try {
+    const state = await api("pools/" + encodeURIComponent(option.value));
+    if (attempt !== poolSelection) return;
+    chosenPool = { id: option.value, active: option.dataset.active === "true", customized: state.rows !== null };
+    poolRows = (state.rows || []).map((row) => ({ ...row, name: state.names[row.id] }));
+    updatePoolNote();
+    drawPool();
+  } catch (error) {
+    if (attempt === poolSelection) note("pool-note", error.message, true);
+  }
+}
+
+async function loadPools() {
+  if (poolReady) return;
+  try {
+    const { pools } = await api("pools");
+    const live = node("optgroup");
+    live.label = "开放中";
+    const others = node("optgroup");
+    others.label = "其他档期";
+    for (const pool of pools) {
+      const option = new Option(itemLabel(pool), pool.id);
+      option.dataset.active = String(pool.active);
+      (pool.active ? live : others).append(option);
+    }
+    poolSelect.replaceChildren(new Option("请选择卡池", ""), live, others);
+    updateScheduledOptions();
+    if (live.children.length) {
+      poolSelect.value = live.children[0].value;
+      selectPool();
+    }
+    poolReady = true;
+  } catch (error) {
+    note("pool-note", error.message, true);
+  }
+}
+
+poolSelect.addEventListener("change", selectPool);
+el("add-operator").addEventListener("click", () => {
+  const chosen = operators.chosen();
+  if (!chosen) {
+    note("pool-status", "请先选择干员。", true);
+    return;
+  }
+  if (poolRows.some((entry) => entry.id === chosen.id)) {
+    note("pool-status", "该干员已在卡池中。", true);
+    return;
+  }
+  poolRows.push({ ...chosen, weight: Math.max(0, 10000 - poolTotal()) });
+  note("pool-status");
+  drawPool();
+});
+
+async function submitPool(method, rows) {
+  if (!chosenPool || savingPool) return;
+  savingPool = poolSelect.disabled = true;
+  updatePoolTotal();
+  note("pool-status", "正在保存…");
+  try {
+    await api("pools/" + encodeURIComponent(chosenPool.id), method, rows);
+    await selectPool();
+    if (!savingSchedule) await loadSchedule();
+    note("pool-status", method === "PUT" ? "自定义卡池已保存。" : "已恢复默认卡池。");
+  } catch (error) {
+    note("pool-status", error.message, true);
+  } finally {
+    savingPool = poolSelect.disabled = false;
+    updatePoolTotal();
+  }
+}
+
+el("pool-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (!el("save-pool").disabled) {
+    submitPool("PUT", { rows: poolRows.map(({ id, weight }) => ({ id, weight })) });
+  }
+});
+el("reset-pool").addEventListener("click", async () => {
+  if (window.confirm("恢复这个卡池的默认配置？")) await submitPool("DELETE");
+});
+
+const drawTime = new Intl.DateTimeFormat("zh-CN", { dateStyle: "short", timeStyle: "medium" });
+const drawRate = new Intl.NumberFormat("zh-CN", { style: "percent", maximumFractionDigits: 1 });
+
+function renderDrawTotals(title, { pullCount, rarities, sixStarRate }) {
+  const card = node("div", "", "draw-total");
+  card.append(node("strong", title), node("p", pullCount + " 抽", "total"));
+  if (pullCount) {
+    const stars = ["6", "5", "4", "3", "2", "1", "unknown"]
+      .filter((star) => Number(star) >= 3 || rarities[star])
+      .map((star) => (star === "unknown" ? "未知" : star + "★") + " " + (rarities[star] || 0));
+    card.append(
+      node("div", stars.join(" · "), "hint"),
+      node("small", "六星占比 " + drawRate.format(sixStarRate)),
+    );
+  }
+  return card;
+}
+
+function drawSummary(tag, name, noteText, countText, className) {
+  const line = node(tag, "", className);
+  const label = node("span", "", "draw-label");
+  label.append(node("strong", name), node("small", noteText));
+  line.append(label, node("span", countText, "draw-count"));
+  return line;
+}
+
+function renderDrawSegment({ otherPulls, sixStar, partial, pullCount, createdAt }) {
+  const summary = drawSummary(
+    otherPulls.length ? "summary" : "div",
+    sixStar ? "6★ " + sixStar.name : "本段尚未出六星",
+    drawTime.format(createdAt * 1000),
+    (partial ? "至少 " : "") + pullCount + " 抽",
+    "draw-line",
+  );
+  const segment = node(otherPulls.length ? "details" : "div", "", "draw-segment");
+  if (sixStar) segment.classList.add("draw-six-star");
+  segment.append(summary);
+  if (otherPulls.length) {
+    const pulls = node("ol", "", "draw-pulls");
+    for (const { name, rarity, createdAt } of otherPulls) {
+      const row = node("li");
+      const label = node("span", name, "draw-operator");
+      label.append(node("span", rarity ? rarity + "★" : "星级未知", "draw-rarity"));
+      row.append(label, node("small", drawTime.format(createdAt * 1000)));
+      pulls.append(row);
+    }
+    segment.append(pulls);
+  }
+  return segment;
+}
+
+async function loadGachaHistory() {
+  const attempt = ++gachaHistoryRequest;
+  const target = gachaHistoryPlayer.value;
+  const list = el("gacha-history-rows");
+  const overview = el("gacha-history-totals");
+  el("refresh-gacha-history").disabled = !target;
+  overview.replaceChildren();
+  list.replaceChildren();
+  note("gacha-history-status", target ? "正在读取…" : "选择玩家后查看。");
+  if (!target) return;
+  try {
+    const { pools, totals, limit, atLimit } = await api(
+      "players/" + encodeURIComponent(target) + "/gacha-history?grouped=true",
+    );
+    if (attempt !== gachaHistoryRequest) return;
+    note("gacha-history-status", pools.length
+      ? "按单个卡池的已保存记录计数。" +
+        (atLimit ? "已达 " + limit + " 批保留上限，各池最早一段可能还有更早的抽数。" : "")
+      : "暂无抽卡记录。");
+    if (pools.length) {
+      overview.append(
+        renderDrawTotals("全部寻访", totals.all),
+        renderDrawTotals("标准寻访（Common）", totals.standard),
+      );
+    }
+    for (const { poolId, poolName, segments, pullCount, sixStarCount } of pools) {
+      const pool = node("details", "", "draw-pool");
+      pool.open = !list.childElementCount;
+      pool.append(drawSummary(
+        "summary", poolName, poolName === poolId ? "" : poolId,
+        pullCount + " 抽 · " + sixStarCount + " 个六星", "draw-line",
+      ));
+      const rows = node("div", "", "draw-segments");
+      rows.append(...segments.map(renderDrawSegment));
+      pool.append(rows);
+      list.append(pool);
+    }
+  } catch (error) {
+    if (attempt === gachaHistoryRequest) note("gacha-history-status", error.message, true);
+  }
+}
+
+gachaHistoryPlayer.addEventListener("change", loadGachaHistory);
+el("refresh-gacha-history").addEventListener("click", loadGachaHistory);
+
+async function updateStageDrops(multiplier) {
+  if (stageDropsBusy) return;
+  stageDropsBusy = true;
+  const saving = multiplier !== undefined;
+  for (const control of stageDropForm.elements) control.disabled = true;
+  note("stage-drop-status", saving ? "保存中…" : "读取中…");
+  try {
+    const settings = saving
+      ? await api("stage-drops", "PUT", { multiplier })
+      : await api("stage-drops");
+    stageDropMultiplier.value = settings.multiplier;
+    stageDropsReady = true;
+    note("stage-drop-status", saving ? "已保存，下次结算生效。" : "");
+  } catch (error) {
+    note("stage-drop-status", error.message, true);
+  } finally {
+    stageDropsBusy = false;
+    for (const control of stageDropForm.elements) control.disabled = !stageDropsReady;
+  }
+}
+
+stageDropForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  updateStageDrops(stageDropMultiplier.valueAsNumber);
+});
+el("reset-stage-drops").addEventListener("click", () => updateStageDrops(1));
+
+async function updateWeeklySupply(enabled) {
+  if (weeklySupplyBusy) return;
+  weeklySupplyBusy = true;
+  weeklySupplySwitch.disabled = true;
+  const saving = enabled !== undefined;
+  note("weekly-supply-status", saving ? "保存中…" : "读取中…");
+  try {
+    weeklySupplySettings = saving
+      ? await api("weekly-supply", "PUT", { enabled })
+      : await api("weekly-supply");
+    const reason = weeklySupplySettings.unavailableReason;
+    if (saving) note("weekly-supply-status", "已保存，请重新启动游戏。");
+    else if (reason) note("weekly-supply-status", reason, true);
+    else if (weeklySupplySettings.enabled && !weeklySupplySettings.active) {
+      note("weekly-supply-status", "资源未就绪，请重新开启全周开放。", true);
+    } else note("weekly-supply-status");
+  } catch (error) {
+    note("weekly-supply-status", error.message, true);
+  } finally {
+    weeklySupplyBusy = false;
+    weeklySupplySwitch.checked = weeklySupplySettings?.enabled ?? false;
+    weeklySupplySwitch.disabled = !weeklySupplySettings
+      || (Boolean(weeklySupplySettings.unavailableReason) && !weeklySupplySettings.enabled);
+  }
+}
+
+weeklySupplySwitch.addEventListener("change", () => updateWeeklySupply(weeklySupplySwitch.checked));
+
+for (const button of document.querySelectorAll("nav button")) {
+  button.addEventListener("click", () => {
+    for (const tab of document.querySelectorAll("nav button")) {
+      if (tab === button) tab.setAttribute("aria-current", "page");
+      else tab.removeAttribute("aria-current");
+      el(tab.dataset.panel).hidden = tab !== button;
+    }
+    if (button.dataset.panel === "pools") {
+      loadSchedule();
+      if (!poolReady) {
+        loadPools();
+        operators.search();
+      }
+    }
+    if (button.dataset.panel === "stage-drops") {
+      updateStageDrops();
+      updateWeeklySupply();
+    }
+  });
+}
+
+updateSend();
+updatePoolTotal();
+loadPlayers();
+giftSearch.search();
