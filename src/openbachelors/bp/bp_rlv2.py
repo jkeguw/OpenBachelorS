@@ -5097,7 +5097,35 @@ class Rlv2Theme6BasicManager(Rlv2BasicManager):
             return "STORY"
         return super().node_type_name(node)
 
+    def enter_starting_shop(self):
+        start = {"x": 0, "y": 0}
+        if self.request_json["to"] != start or self.procedural_seed() is None:
+            return False
+        current = self.player_data["rlv2"]["current"]
+        game, player = current["game"], current["player"]
+        cursor = player["cursor"]
+        if (
+            game["mode"] != "NORMAL" or game["predefined"] is not None
+            or player["state"] != "WAIT_MOVE" or len(player["pending"])
+            or cursor["zone"] != self.get_zone_idx(0) or cursor["position"] is None
+            or cursor["position"].copy() != start
+            or self.player_data.extra_save.save_obj[RUN_PROGRESS].get("awaiting_battle")
+        ):
+            return False
+        node = self.get_current_node()
+        zone = current["map"]["zones"][str(cursor["zone"])]
+        grid = current["module"]["gridZone"]["zones"][zone["id"]]
+        if (
+            node["type"] != self.get_node_type_int(self.theme_id, self.NodeType.SHOP)
+            or "stage" in node or "zone_end" in node or grid["nodes"][node["index"]]["state"] != 0
+        ):
+            return False
+        self.move_to_shop()
+        return True
+
     def rlv2_moveTo(self):
+        if self.enter_starting_shop():
+            return
         super().rlv2_moveTo()
         if (
             not self.has_blackflow_route() or self.replay_delta is not None
