@@ -68,6 +68,7 @@ from .util.helper import get_httpx_client, is_android, is_app_frozen
 from .util.opening_startup import clear_embedded_startup, prepare_embedded_startup
 from .util.player_data import migrate_opening_profiles
 from .util.request_diagnostics import add_request_diagnostics
+from .util.runtime_announcement import close_runtime_announcement
 
 
 @asynccontextmanager
@@ -90,6 +91,7 @@ async def lifespan(app: FastAPI):
         if embedded:
             clear_embedded_startup(app)
         try:
+            await close_runtime_announcement(app)
             await httpx_client.aclose()
         finally:
             get_httpx_client.cache_clear()

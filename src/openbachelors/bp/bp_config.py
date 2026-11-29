@@ -1,18 +1,23 @@
 import json
+from datetime import datetime
 from uuid import uuid4
 
 from fastapi import APIRouter
 from fastapi import HTTPException, Request
+from fastapi.responses import HTMLResponse, JSONResponse
 
 from ..const.json_const import true, false, null
 from ..const.filepath import CONFIG_JSON, VERSION_JSON, VERSION_WINDOWS_JSON
 from ..util.const_json_loader import const_json_loader
 from ..util import gacha_bundle, gacha_schedule, opening_crisis_assets, opening_weekly_supply, runtime_assets
+from ..util.runtime_announcement import BRANCH, CHINA_TIME, format_china_time, read_runtime_announcement
 from ..util.server_url import get_server_url
 from . import bp_assetbundle
 
 
 router = APIRouter()
+RUNTIME_ANNOUNCEMENT_ID = "900001"
+RUNTIME_ANNOUNCEMENT_PATH = "/announce/Android/announcement/local-runtime.html"
 
 
 @router.get("/config/prod/official/network_config")
@@ -104,6 +109,69 @@ async def config_prod_official_Windows_version(request: Request):
         dst_res_version = f"{src_res_version_prefix}-{uuid4().hex[:6]}"
         version["resVersion"] = dst_res_version
     return version
+
+
+@router.get("/config/prod/announce_meta/Android/announcement.meta.json")
+async def config_prod_announce_meta_Android_announcement_meta_json(request: Request):
+    commit = read_runtime_announcement(request.app)
+    title = "本地服版本"
+    if commit is None:
+        when = datetime.now(CHINA_TIME)
+    else:
+        title += f"\n{commit.sha[:7]}"
+        when = commit.committed_at.astimezone(CHINA_TIME)
+
+    if const_json_loader[CONFIG_JSON]["adaptive"]:
+        url = str(request.url_for("local_runtime_announcement"))
+    else:
+        url = get_server_url(request) + RUNTIME_ANNOUNCEMENT_PATH
+
+    return JSONResponse({
+        "focusAnnounceId": null,
+        "announceList": [{
+            "announceId": RUNTIME_ANNOUNCEMENT_ID,
+            "title": title,
+            "isWebUrl": true,
+            "webUrl": url,
+            "day": when.day,
+            "month": when.month,
+            "group": "SYSTEM",
+        }],
+        "extra": {"enable": false, "name": "额外活动"},
+    }, headers={"Cache-Control": "no-store"})
+
+
+@router.get(RUNTIME_ANNOUNCEMENT_PATH)
+async def local_runtime_announcement(request: Request):
+    commit = read_runtime_announcement(request.app)
+    if commit is None:
+        detail = "<p>暂未查到发布分支的提交。查询完成后可刷新公告。</p>"
+    else:
+        detail = f"""<dl>
+<dt>最近查到的提交</dt><dd><code>{commit.sha}</code></dd>
+<dt>提交时间</dt><dd>{format_china_time(commit.committed_at)}</dd>
+<dt>上次成功检查</dt><dd>{format_china_time(commit.checked_at)}</dd>
+</dl>"""
+    content = f"""<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>本地服版本</title>
+<style>
+body {{ font-family: sans-serif; line-height: 1.6; margin: 1.5rem; }}
+dd {{ margin: 0 0 0.75rem; }}
+code {{ overflow-wrap: anywhere; }}
+</style>
+</head>
+<body>
+<h1>本地服版本</h1>
+<p>发布分支 <code>{BRANCH}</code></p>
+{detail}
+<p><a href="{RUNTIME_ANNOUNCEMENT_PATH}">刷新公告</a></p>
+</body>
+</html>"""
+    return HTMLResponse(content, headers={"Cache-Control": "no-store"})
 
 
 @router.get("/config/prod/announce_meta/Android/preannouncement.meta.json")
