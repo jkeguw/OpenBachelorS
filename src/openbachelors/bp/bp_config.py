@@ -168,11 +168,36 @@ code {{ overflow-wrap: anywhere; }}
 <body>
 <h1>本地服版本</h1>
 <p>发布分支 <code>{BRANCH}</code></p>
-{detail}
-<p><a href="{request.url.path}">刷新公告</a></p>
+<div id="runtime-announcement-detail">{detail}</div>
+<p><a id="runtime-announcement-refresh" href="{request.url.path}">刷新公告</a>
+<span id="runtime-announcement-status" role="status"></span></p>
 <script>
 if (window.__JSBridge__ && typeof window.__JSBridge__.postMessage === "function") {{
     window.__JSBridge__.postMessage(JSON.stringify({{type: "ready"}}));
+    const refresh = document.getElementById("runtime-announcement-refresh");
+    const status = document.getElementById("runtime-announcement-status");
+    let refreshing = false;
+    refresh.addEventListener("click", async event => {{
+        event.preventDefault();
+        if (refreshing) return;
+        refreshing = true;
+        status.textContent = "正在刷新…";
+        try {{
+            const response = await fetch(refresh.getAttribute("href"), {{
+                method: "GET", mode: "same-origin", cache: "no-store"
+            }});
+            if (!response.ok) throw new Error("Announcement request failed");
+            const page = new DOMParser().parseFromString(await response.text(), "text/html");
+            const next = page.getElementById("runtime-announcement-detail");
+            if (!next) throw new Error("Announcement detail is missing");
+            document.getElementById("runtime-announcement-detail").replaceWith(next);
+            status.textContent = "";
+        }} catch (error) {{
+            status.textContent = "刷新失败，可点击重试。";
+        }} finally {{
+            refreshing = false;
+        }}
+    }});
 }}
 </script>
 </body>
