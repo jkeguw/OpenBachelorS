@@ -170,6 +170,11 @@ code {{ overflow-wrap: anywhere; }}
 <p>发布分支 <code>{BRANCH}</code></p>
 {detail}
 <p><a href="{request.url.path}">刷新公告</a></p>
+<script>
+if (window.__JSBridge__ && typeof window.__JSBridge__.postMessage === "function") {{
+    window.__JSBridge__.postMessage(JSON.stringify({{type: "ready"}}));
+}}
+</script>
 </body>
 </html>"""
     return HTMLResponse(content, headers={"Cache-Control": "no-store"})
