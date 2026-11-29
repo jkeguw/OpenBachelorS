@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from ipaddress import ip_address
 from pathlib import Path
 from typing import Literal
-from zipfile import BadZipFile
+from zipfile import BadZipFile, ZipFile
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -15,13 +15,14 @@ from pydantic import BaseModel, Field, FiniteFloat, StrictBool, StrictInt
 from ..const.filepath import CHARACTER_TABLE
 from ..util import admin_backup, admin_gacha, admin_graduation, admin_mail, admin_players, admin_shop_bundles
 from ..util import gacha_bundle, gacha_history, gacha_linkage_asset, gacha_schedule, gacha_shop_bundle
-from ..util import opening_weekly_supply
+from ..util import opening_weekly_supply, runtime_assets
 from ..util.const_json_loader import const_json_loader
-from ..util.helper import get_asset_filename
+from ..util.helper import get_asset_filename, is_valid_asset_filename
 from ..util.opening_draw_history import DRAW_HISTORY_LIMIT, group_draw_history, list_draw_history
 from ..util.opening_drops import STAGE_DROPS_PATH, load_stage_drop_multiplier
 from ..util.player_data import is_opening_mode
 from .bp_assetbundle import DownloadAssetResult, HOT_UPDATE_LIST_JSON, download_asset
+from .bp_config import prepare_android_assets
 
 
 WEB_ROOT = Path(__file__).resolve().parents[1] / "web" / "admin"
@@ -300,10 +301,10 @@ def pool_schedule_response(schedule):
 
 @router.get("/api/pool-schedules")
 async def pool_schedules():
-    return pool_schedule_response(gacha_schedule.load_schedule())
+    return pool_schedule_response(gacha_schedule.load_configured_schedule())
 
 
-async def prepare_historical_pools(version, pools):
+async def prepare_historical_pools(version, pools, *, local_only=False):
     stock = (gacha_schedule.BASE_VERSION, gacha_history.BASE_INDEX)
     sources = {}
     requested = {stock: None}
@@ -327,8 +328,11 @@ async def prepare_historical_pools(version, pools):
     }
     for dependency in dependencies.values():
         requested[dependency] = None
+    options = {"force_local": True}
+    if local_only:
+        options["local_only"] = True
     files = await asyncio.gather(*(
-        download_asset(asset_version, get_asset_filename(name), "Android", force_local=True)
+        download_asset(asset_version, get_asset_filename(name), "Android", **options)
         for asset_version, name in requested
     ))
     if not all(isinstance(asset, DownloadAssetResult.SendFile) for asset in files):
@@ -356,16 +360,62 @@ def require_pool_schedule():
         raise HTTPException(status_code=409, detail="目前仅支持 2.7.91 安卓指定资源版本的卡池档期。")
 
 
-async def publish_pool_schedule(schedule):
+async def verify_local_android_manifest(version):
+    result = await download_asset(
+        version, HOT_UPDATE_LIST_JSON, "Android", force_local=True, local_only=True,
+    )
+    match result:
+        case DownloadAssetResult.SendFile(file_path=path):
+            manifest = json.loads(Path(path).read_bytes())
+        case DownloadAssetResult.Response(response=manifest):
+            pass
+        case _:
+            raise ValueError("The selected asset manifest is not available offline")
+    if (
+        not isinstance(manifest, dict)
+        or manifest.get("versionId") != version
+        or not isinstance(manifest.get("abInfos"), list)
+    ):
+        raise ValueError("The selected local manifest does not match its resource version")
+    index_name = manifest.get("manifestName")
+    if (
+        not isinstance(index_name, str)
+        or Path(index_name).suffix != ".idx"
+        or not is_valid_asset_filename(index_name)
+        or not any(isinstance(entry, dict) and entry.get("name") == index_name for entry in manifest["abInfos"])
+    ):
+        raise ValueError("The selected local manifest does not identify a native index")
+    index = await download_asset(
+        version, get_asset_filename(index_name), "Android", force_local=True, local_only=True,
+    )
+    if not isinstance(index, DownloadAssetResult.SendFile):
+        raise ValueError("The selected native index is not available offline")
+    with ZipFile(index.file_path) as archive:
+        try:
+            index_data = archive.read(index_name)
+        except (KeyError, RuntimeError) as error:
+            raise ValueError("The selected native index archive is unreadable") from error
+    if not index_data:
+        raise ValueError("The selected native index is empty")
+
+    publication = runtime_assets.publication(version)
+    if publication is not None and not all(Path(path).is_file() for path in publication.files.values()):
+        raise ValueError("The selected local publication is incomplete")
+
+
+async def publish_pool_schedule(schedule, *, local_only=False, save_settings=True):
     try:
         if schedule:
+            options = {"force_local": True}
+            if local_only:
+                options["local_only"] = True
             version = gacha_schedule.resource_version(schedule)
             windows = gacha_schedule.open_contract_shop_windows(schedule)
             prepare_shop = windows and not gacha_bundle.is_published_version(version, require_shop=True)
             if prepare_shop:
                 gacha_shop_bundle.mark_publication(version, ready=False)
             base_version = gacha_schedule.BASE_VERSION
-            manifest = await download_asset(base_version, HOT_UPDATE_LIST_JSON, "Android", force_local=True)
+            manifest = await download_asset(base_version, HOT_UPDATE_LIST_JSON, "Android", **options)
             if not isinstance(manifest, DownloadAssetResult.SendFile):
                 raise ValueError("未取得原始热更新清单。")
             stock_manifest = gacha_bundle.load_stock_manifest(manifest.file_path)
@@ -373,13 +423,13 @@ async def publish_pool_schedule(schedule):
                 entry["name"] == gacha_linkage_asset.ENTRY_NAME for entry in stock_manifest["abInfos"]
             ):
                 raise ValueError("原始热更新清单缺少寻访脚本资源。")
-            source = await download_asset(base_version, gacha_bundle.ASSET_NAME, "Android", force_local=True)
+            source = await download_asset(base_version, gacha_bundle.ASSET_NAME, "Android", **options)
             if not isinstance(source, DownloadAssetResult.SendFile):
                 raise ValueError("未取得原始卡池资源。")
             if prepare_shop:
                 if not any(entry["name"] == gacha_shop_bundle.ENTRY_NAME for entry in stock_manifest["abInfos"]):
                     raise ValueError("原始热更新清单缺少寻访数据契约交换所资源。")
-                shop_source = await download_asset(base_version, gacha_shop_bundle.ASSET_NAME, "Android", force_local=True)
+                shop_source = await download_asset(base_version, gacha_shop_bundle.ASSET_NAME, "Android", **options)
                 if not isinstance(shop_source, DownloadAssetResult.SendFile):
                     raise ValueError("未取得原始寻访数据契约交换所资源。")
                 await asyncio.to_thread(gacha_shop_bundle.publish_shop_bundle, shop_source.file_path, version, windows)
@@ -389,11 +439,22 @@ async def publish_pool_schedule(schedule):
                 if mode == "open" and key in historical
             }
             if opened:
-                await prepare_historical_pools(version, opened)
+                if local_only:
+                    await prepare_historical_pools(version, opened, local_only=True)
+                else:
+                    await prepare_historical_pools(version, opened)
             gacha_bundle.publish_asset(source.file_path, schedule, stock_manifest)
             if prepare_shop:
                 gacha_shop_bundle.mark_publication(version, ready=True)
-        gacha_schedule.write_atomic(gacha_schedule.SCHEDULE_PATH, json.dumps(schedule).encode())
+        if save_settings:
+            if runtime_assets.active_roots().generated is not None:
+                # Prepare the selected manifest without changing any other request's effective schedule.
+                with gacha_schedule.preparing_schedule(schedule):
+                    runtime_assets.validate_activation()
+                    version = (await prepare_android_assets())["resVersion"]
+                    await verify_local_android_manifest(version)
+            gacha_schedule.write_atomic(gacha_schedule.SCHEDULE_PATH, json.dumps(schedule).encode())
+            gacha_schedule.set_effective_schedule(None)
     except (BadZipFile, httpx.HTTPError, OSError, ValueError) as error:
         logger.warning("Could not publish gacha pool schedule: %s", error)
         raise HTTPException(status_code=503, detail="卡池热更新生成失败，原档期已保留。") from error
@@ -403,7 +464,7 @@ async def migrate_pool_schedules():
     if not gacha_schedule.schedule_supported():
         return
     async with pool_schedule_lock:
-        active = gacha_schedule.load_schedule()
+        active = gacha_schedule.load_configured_schedule()
         schedule = gacha_schedule.without_retired_pools(active)
         if schedule != active or schedule_needs_publish(schedule):
             try:
@@ -425,7 +486,11 @@ async def save_all_pool_schedules(draft: BulkPoolScheduleDraft):
     require_pool_schedule()
     async with pool_schedule_lock:
         schedule = {pool_id: "open" for pool_id in gacha_schedule.schedule_pools()} if draft.mode == "open" else {}
-        if schedule != gacha_schedule.load_schedule() or schedule_needs_publish(schedule):
+        if (
+            schedule != gacha_schedule.load_configured_schedule()
+            or schedule != gacha_schedule.load_schedule()
+            or schedule_needs_publish(schedule)
+        ):
             await publish_pool_schedule(schedule)
     return pool_schedule_response(schedule)
 
@@ -436,13 +501,13 @@ async def save_pool_schedule(pool_id: str, draft: PoolScheduleDraft):
     if pool_id not in gacha_schedule.schedule_pools():
         raise HTTPException(status_code=404, detail="找不到可调整档期的卡池。")
     async with pool_schedule_lock:
-        active = gacha_schedule.load_schedule()
+        active = gacha_schedule.load_configured_schedule()
         schedule = gacha_schedule.without_retired_pools(active)
         if draft.mode == "default":
             schedule.pop(pool_id, None)
         else:
             schedule[pool_id] = draft.mode
-        if schedule != active or schedule_needs_publish(schedule):
+        if schedule != active or schedule != gacha_schedule.load_schedule() or schedule_needs_publish(schedule):
             await publish_pool_schedule(schedule)
     return pool_schedule_response(schedule)
 

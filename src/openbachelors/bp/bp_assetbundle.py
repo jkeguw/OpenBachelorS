@@ -2,7 +2,10 @@ import os
 import json
 from typing import Any
 from dataclasses import dataclass
+from collections import defaultdict
+from pathlib import Path
 import asyncio
+import re
 
 from fastapi import APIRouter
 from fastapi import Request, Response
@@ -21,7 +24,7 @@ from ..const.filepath import (
 from ..util.const_json_loader import const_json_loader
 from ..util import (
     gacha_bundle, gacha_history, gacha_linkage_asset, gacha_schedule, gacha_shop_bundle,
-    opening_crisis_assets, opening_weekly_supply,
+    opening_crisis_assets, opening_weekly_supply, runtime_assets,
 )
 from ..util.mod_loader import mod_loader, mod_windows_loader
 from ..util.helper import (
@@ -40,7 +43,8 @@ from ..const.region import GAME_REGION, GameRegion
 router = APIRouter()
 
 
-HOT_UPDATE_LIST_JSON = "hot_update_list.json"
+HOT_UPDATE_LIST_JSON = runtime_assets.MANIFEST_NAME
+publication_locks = defaultdict(asyncio.Lock)
 ORIG_ASSET_URL_PREFIX_CN = "https://ak.hycdn.cn"
 ORIG_ASSET_URL_PREFIX_EN = "https://ark-us-static-online.yo-star.com"
 
@@ -121,24 +125,33 @@ async def try_mod_result(res_version, asset_filename, src_res_version, platform_
     return None
 
 
-async def download_crisis_asset(res_version, source_version, asset_filename, *, force_local):
+async def download_crisis_asset(res_version, source_version, asset_filename, *, force_local, local_only, prepare):
     cached = opening_crisis_assets.asset_path(res_version, asset_filename)
     if cached.is_file():
         return DownloadAssetResult.SendFile(file_path=cached)
     if asset_filename == HOT_UPDATE_LIST_JSON:
-        source = await download_asset(source_version, HOT_UPDATE_LIST_JSON, "Android")
+        source = await download_asset(
+            source_version, HOT_UPDATE_LIST_JSON, "Android", local_only=local_only, prepare=prepare,
+        )
         match source:
             case DownloadAssetResult.SendFile(file_path=file_path):
-                manifest = gacha_bundle.load_stock_manifest(file_path)
+                if source_version == gacha_schedule.BASE_VERSION:
+                    manifest = gacha_bundle.load_stock_manifest(file_path)
+                else:
+                    manifest = json.loads(Path(file_path).read_bytes())
             case DownloadAssetResult.Response(response=manifest):
                 pass
             case _:
                 return source
         index, scripts = await asyncio.gather(
             download_asset(
-                source_version, get_asset_filename(manifest["manifestName"]), "Android", force_local=True,
+                source_version, get_asset_filename(manifest["manifestName"]), "Android",
+                force_local=True, local_only=local_only, prepare=prepare,
             ),
-            download_asset(source_version, gacha_linkage_asset.ASSET_NAME, "Android", force_local=True),
+            download_asset(
+                source_version, gacha_linkage_asset.ASSET_NAME, "Android",
+                force_local=True, local_only=local_only, prepare=prepare,
+            ),
         )
         if not isinstance(index, DownloadAssetResult.SendFile):
             return index
@@ -152,19 +165,25 @@ async def download_crisis_asset(res_version, source_version, asset_filename, *, 
     archived = opening_crisis_assets.archive_asset(asset_filename)
     if archived is not None and archived.is_file():
         return DownloadAssetResult.SendFile(file_path=archived)
-    return await download_asset(source_version, asset_filename, "Android", force_local=force_local)
+    return await download_asset(
+        source_version, asset_filename, "Android", force_local=force_local, local_only=local_only,
+    )
 
 
-async def download_weekly_supply_asset(res_version, source_version, asset_filename, *, force_local):
+async def download_weekly_supply_asset(res_version, source_version, asset_filename, *, force_local, local_only, prepare):
     path = opening_weekly_supply.asset_path()
     if asset_filename not in (HOT_UPDATE_LIST_JSON, opening_weekly_supply.ASSET_NAME):
-        return await download_asset(source_version, asset_filename, "Android", force_local=force_local)
+        return await download_asset(
+            source_version, asset_filename, "Android", force_local=force_local, local_only=local_only,
+        )
     if not path.is_file():
         return DownloadAssetResult.HttpStatusCode(status_code=503)
     if asset_filename == opening_weekly_supply.ASSET_NAME:
         return DownloadAssetResult.SendFile(file_path=path)
 
-    source = await download_asset(source_version, HOT_UPDATE_LIST_JSON, "Android")
+    source = await download_asset(
+        source_version, HOT_UPDATE_LIST_JSON, "Android", local_only=local_only, prepare=prepare,
+    )
     match source:
         case DownloadAssetResult.SendFile(file_path=file_path):
             async with aiofiles.open(file_path, encoding="utf-8") as f:
@@ -182,22 +201,128 @@ async def download_weekly_supply_asset(res_version, source_version, asset_filena
     return DownloadAssetResult.Response(response=manifest)
 
 
-async def download_asset(res_version, asset_filename, platform_name, *, force_local=False):
+def managed_generated_version(res_version):
+    suffix = res_version.removeprefix(opening_crisis_assets.VERSION_PREFIX)
+    return (
+        runtime_assets.active_roots().generated is not None
+        and suffix != res_version
+        and res_version != gacha_schedule.BASE_VERSION
+        and re.fullmatch("[abcdef][0-9a-f]{7}", suffix) is not None
+    )
+
+
+def publication_files(res_version):
+    weekly_source = opening_weekly_supply.source_version(res_version)
+    crisis_source = opening_crisis_assets.source_version(res_version)
+    parent = weekly_source or crisis_source
+    inherited = runtime_assets.publication(parent) if parent is not None else None
+    files = dict(inherited.files) if inherited else {}
+    if weekly_source:
+        files[opening_weekly_supply.ASSET_NAME] = opening_weekly_supply.asset_path()
+        return files
+
+    files.update(
+        (path.name, path) for path in runtime_assets.generated_path(res_version).glob("*.dat")
+    )
+    if crisis_source:
+        for name in opening_crisis_assets.ART_ENTRIES:
+            filename = get_asset_filename(name)
+            files[filename] = opening_crisis_assets.archive_asset(filename)
+    elif history := gacha_history.revision_history(res_version):
+        entries = [history["index"], *history.get("dependencies", ())]
+        entries.extend(banner["entry"] for banner in history["banners"])
+        for entry in entries:
+            filename = get_asset_filename(entry["name"])
+            files[filename] = gacha_history.history_asset(res_version, filename)
+    return files
+
+
+async def serve_publication(publication, filename, *, force_local, local_only, prepare=False):
+    if prepare and publication.roots.generated != runtime_assets.active_roots().generated:
+        return DownloadAssetResult.HttpStatusCode(status_code=503)
+    if filename == HOT_UPDATE_LIST_JSON:
+        path = publication.manifest
+    elif filename in publication.files:
+        path = Path(publication.files[filename])
+    else:
+        return await download_stock_asset(
+            publication.source_version, filename, "Android",
+            force_local=force_local, local_only=local_only, roots=publication.roots,
+        )
+    if path.is_file():
+        return DownloadAssetResult.SendFile(file_path=path)
+    return DownloadAssetResult.HttpStatusCode(status_code=404)
+
+
+async def prepare_managed_publication(res_version):
+    async with publication_locks[res_version]:
+        if publication := runtime_assets.publication(res_version):
+            return await serve_publication(
+                publication, HOT_UPDATE_LIST_JSON, force_local=True, local_only=True, prepare=True,
+            )
+        result = await download_asset_overlay(
+            res_version, HOT_UPDATE_LIST_JSON, "Android", force_local=True, local_only=True, prepare=True,
+        )
+        match result:
+            case DownloadAssetResult.Response(response=manifest):
+                data = json.dumps(manifest, ensure_ascii=False, separators=(",", ":")).encode()
+            case DownloadAssetResult.SendFile(file_path=file_path):
+                data = Path(file_path).read_bytes()
+            case _:
+                return result
+        if json.loads(data).get("versionId") != res_version:
+            return DownloadAssetResult.HttpStatusCode(status_code=503)
+        files = publication_files(res_version)
+        if not all(path is not None and Path(path).is_file() for path in files.values()):
+            return DownloadAssetResult.HttpStatusCode(status_code=503)
+        path = runtime_assets.freeze_publication(res_version, data, gacha_schedule.BASE_VERSION, files)
+        return DownloadAssetResult.SendFile(file_path=path)
+
+
+async def download_asset(res_version, asset_filename, platform_name, *, force_local=False, local_only=False, prepare=False):
     if not is_valid_res_version(res_version) or not is_valid_asset_filename(
         asset_filename
     ):
         return DownloadAssetResult.HttpStatusCode(status_code=400)
 
+    if platform_name == "Android":
+        if publication := runtime_assets.publication(res_version):
+            return await serve_publication(
+                publication, asset_filename, force_local=force_local, local_only=local_only, prepare=prepare,
+            )
+        if roots := runtime_assets.explicit_roots(res_version):
+            if res_version != const_json_loader[VERSION_JSON]["version"]["resVersion"]:
+                path = runtime_assets.explicit_version_path(roots, res_version, asset_filename)
+                if path is not None:
+                    return DownloadAssetResult.SendFile(file_path=path)
+                return DownloadAssetResult.HttpStatusCode(status_code=404)
+        if managed_generated_version(res_version):
+            if prepare and asset_filename == HOT_UPDATE_LIST_JSON:
+                return await prepare_managed_publication(res_version)
+            # Older installations may have an exact file still in the shared cache.
+            legacy = Path(ASSET_DIRPATH) / res_version / asset_filename
+            if legacy.is_file():
+                return DownloadAssetResult.SendFile(file_path=legacy)
+            return DownloadAssetResult.HttpStatusCode(status_code=404)
+
+    return await download_asset_overlay(
+        res_version, asset_filename, platform_name, force_local=force_local, local_only=local_only, prepare=prepare,
+    )
+
+
+async def download_asset_overlay(res_version, asset_filename, platform_name, *, force_local, local_only, prepare):
     match platform_name:
         case "Android":
             if gacha_schedule.schedule_supported():
                 if weekly_source := opening_weekly_supply.source_version(res_version):
                     return await download_weekly_supply_asset(
-                        res_version, weekly_source, asset_filename, force_local=force_local,
+                        res_version, weekly_source, asset_filename,
+                        force_local=force_local, local_only=local_only, prepare=prepare,
                     )
             if crisis_source := opening_crisis_assets.source_version(res_version):
                 return await download_crisis_asset(
-                    res_version, crisis_source, asset_filename, force_local=force_local,
+                    res_version, crisis_source, asset_filename,
+                    force_local=force_local, local_only=local_only, prepare=prepare,
                 )
             src_res_version = const_json_loader[VERSION_JSON]["version"]["resVersion"]
         case "Windows":
@@ -220,7 +345,7 @@ async def download_asset(res_version, asset_filename, platform_name, *, force_lo
         if historical is not None:
             return DownloadAssetResult.SendFile(file_path=historical)
         if asset_filename == HOT_UPDATE_LIST_JSON:
-            base = await download_asset(src_res_version, HOT_UPDATE_LIST_JSON, platform_name)
+            base = await download_asset(src_res_version, HOT_UPDATE_LIST_JSON, platform_name, local_only=local_only)
             if isinstance(base, DownloadAssetResult.SendFile):
                 manifest = gacha_bundle.load_stock_manifest(base.file_path)
                 return DownloadAssetResult.Response(
@@ -240,17 +365,34 @@ async def download_asset(res_version, asset_filename, platform_name, *, force_lo
         # not found in mod, fall back to src res version
         res_version = src_res_version
 
-    asset_dirpath = os.path.join(ASSET_DIRPATH, res_version)
-    asset_filepath = os.path.join(asset_dirpath, asset_filename)
-    asset_abs_filepath = os.path.abspath(asset_filepath)
+    return await download_stock_asset(
+        res_version, asset_filename, platform_name, force_local=force_local, local_only=local_only,
+    )
 
+
+async def download_stock_asset(res_version, asset_filename, platform_name, *, force_local, local_only, roots=None):
+    if platform_name == "Android":
+        cached = runtime_assets.source_path(res_version, asset_filename, roots)
+        destination = runtime_assets.download_path(res_version, asset_filename)
+    else:
+        cached = destination = Path(ASSET_DIRPATH) / res_version / asset_filename
+    if cached.is_file():
+        return DownloadAssetResult.SendFile(file_path=cached.absolute())
+    # Serve old client requests without making a new publication depend on retired roots.
+    if platform_name == "Android" and roots is None and not force_local and not local_only:
+        for retained in runtime_assets.read_roots()[1:]:
+            path = runtime_assets.source_path(res_version, asset_filename, retained)
+            if path.is_file():
+                return DownloadAssetResult.SendFile(file_path=path.absolute())
+    if local_only:
+        return DownloadAssetResult.HttpStatusCode(status_code=404)
     url = f"{ORIG_ASSET_URL_PREFIX}/assetbundle/official/{platform_name}/assets/{res_version}/{asset_filename}"
 
     while not try_get_filelock(url):
         await asyncio.sleep(10)
 
     try:
-        if not os.path.isfile(asset_filepath):
+        if not destination.is_file():
             if (
                 const_json_loader[CONFIG_JSON]["redirect_asset"]
                 and asset_filename != HOT_UPDATE_LIST_JSON
@@ -265,11 +407,11 @@ async def download_asset(res_version, asset_filename, platform_name, *, force_lo
                 return DownloadAssetResult.HttpStatusCode(status_code=404)
 
             if force_local:
-                await download_file_with_httpx(url, asset_filename, asset_dirpath)
+                await download_file_with_httpx(url, asset_filename, str(destination.parent))
             else:
-                await download_file(url, asset_filename, asset_dirpath)
+                await download_file(url, asset_filename, str(destination.parent))
 
-        return DownloadAssetResult.SendFile(file_path=asset_abs_filepath)
+        return DownloadAssetResult.SendFile(file_path=destination.absolute())
     finally:
         release_filelock(url)
 

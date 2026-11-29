@@ -1,0 +1,97 @@
+import logging
+from zipfile import BadZipFile
+
+from fastapi import HTTPException
+
+from ..bp import bp_admin, bp_config
+from . import gacha_schedule, runtime_assets
+from .opening_state_epoch import OPENING_STATE_EPOCH, read_opening_state_epoch
+from .player_data import migrate_opening_profiles
+
+
+logger = logging.getLogger(__name__)
+
+
+async def _prepare_android_version(*, managed, check_schedule_manifest=False):
+    if managed:
+        roots = runtime_assets.active_roots()
+        if roots.release is None or roots.generated is None:
+            raise ValueError("Managed asset roots are missing")
+        runtime_assets.validate_activation()
+    version = (await bp_config.prepare_android_assets())["resVersion"]
+    if managed or check_schedule_manifest:
+        await bp_admin.verify_local_android_manifest(version)
+    return version
+
+
+async def _prepare_embedded_assets(*, managed):
+    configured = gacha_schedule.load_configured_schedule()
+    if not isinstance(configured, dict) or any(mode not in ("open", "closed") for mode in configured.values()):
+        raise ValueError("Invalid configured gacha schedule")
+    if not gacha_schedule.schedule_supported():
+        version = await _prepare_android_version(managed=managed)
+        return {"resVersion": version, "poolSchedulePending": False}
+
+    schedule = gacha_schedule.without_retired_pools(configured)
+    pending = False
+    async with bp_admin.pool_schedule_lock:
+        if schedule:
+            try:
+                if bp_admin.schedule_needs_publish(schedule):
+                    await bp_admin.publish_pool_schedule(schedule, local_only=True, save_settings=False)
+                with gacha_schedule.preparing_schedule(schedule):
+                    version = await _prepare_android_version(managed=managed, check_schedule_manifest=True)
+            except (BadZipFile, HTTPException, OSError, ValueError, KeyError, TypeError):
+                logger.warning("Optional gacha schedule preparation deferred", exc_info=True)
+                schedule = {}
+                pending = True
+        if not schedule:
+            with gacha_schedule.preparing_schedule(schedule):
+                version = await _prepare_android_version(managed=managed)
+        gacha_schedule.set_effective_schedule(schedule if schedule != configured else None)
+    return {"resVersion": version, "poolSchedulePending": pending}
+
+
+def clear_embedded_startup(app):
+    app.state.obc_startup_result = None
+    gacha_schedule.set_effective_schedule(None)
+
+
+async def prepare_embedded_startup(app):
+    clear_embedded_startup(app)
+    delivery = getattr(app.state, "obc_delivery", None)
+    if delivery is None:
+        await _prepare_embedded_assets(managed=False)
+        await migrate_opening_profiles()
+        return
+
+    result = {"strictReady": False, "stateEpoch": None, "transactionGeneration": None}
+    app.state.obc_startup_result = result
+    stage = "delivery"
+    try:
+        if not isinstance(delivery, dict) or type(delivery.get("trial")) is not bool or any(
+            type(delivery.get(key)) is not int or delivery[key] < 0
+            for key in ("stateEpoch", "transactionGeneration")
+        ):
+            raise ValueError("Invalid launcher delivery context")
+        result["transactionGeneration"] = delivery["transactionGeneration"]
+
+        stage = "state"
+        epoch = read_opening_state_epoch()
+        result["stateEpoch"] = epoch
+        if epoch != OPENING_STATE_EPOCH or epoch != delivery["stateEpoch"]:
+            raise ValueError("The selected state epoch does not match this runtime")
+
+        stage = "profiles"
+        migrations = await migrate_opening_profiles(strict=True)
+        result["profiles"] = migrations
+        if migrations["failures"]:
+            result["failedStage"] = stage
+            return
+
+        stage = "assets"
+        result["resources"] = await _prepare_embedded_assets(managed=True)
+        result["strictReady"] = True
+    except Exception:
+        logger.exception("Managed opening startup was rejected during %s", stage)
+        result["failedStage"] = stage

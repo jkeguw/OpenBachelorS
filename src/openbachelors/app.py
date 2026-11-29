@@ -65,6 +65,7 @@ from .const.filepath import CONFIG_JSON
 from .util.const_json_loader import const_json_loader
 from .util.db_manager import get_db_conn_or_pool, IS_DB_READY, clear_db_pool
 from .util.helper import get_httpx_client, is_android, is_app_frozen
+from .util.opening_startup import clear_embedded_startup, prepare_embedded_startup
 from .util.player_data import migrate_opening_profiles
 from .util.request_diagnostics import add_request_diagnostics
 
@@ -77,11 +78,17 @@ async def lifespan(app: FastAPI):
 
     httpx_client = get_httpx_client()
 
+    embedded = getattr(app.state, "obc_embedded_runtime", False)
     try:
-        await bp_admin.migrate_pool_schedules()
-        await migrate_opening_profiles()
+        if embedded:
+            await prepare_embedded_startup(app)
+        else:
+            await bp_admin.migrate_pool_schedules()
+            await migrate_opening_profiles()
         yield
     finally:
+        if embedded:
+            clear_embedded_startup(app)
         try:
             await httpx_client.aclose()
         finally:

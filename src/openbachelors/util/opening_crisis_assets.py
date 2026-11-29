@@ -1,16 +1,16 @@
 import json
 from hashlib import md5
 from io import BytesIO
-from pathlib import Path
 from struct import pack_into, unpack_from
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from ..const.filepath import ASSET_DIRPATH, VERSION_JSON
+from ..const.filepath import VERSION_JSON
 from . import gacha_bundle, gacha_history, gacha_linkage_asset, gacha_schedule
 from . import opening_crisis_entry_hub as entry_hub
 from .const_json_loader import const_json_loader
 from .helper import get_asset_filename
 from .opening_crisis import LOCAL_CATALOG_REWARD_END, LOCAL_CATALOG_START
+from .runtime_assets import generated_path, source_path, version_key
 
 
 SEASON = "crisis_v2_season_5_1"
@@ -49,37 +49,49 @@ SEASON_ASSETS = (
 
 
 def asset_path(res_version, filename):
-    return Path(ASSET_DIRPATH) / res_version / filename
+    return generated_path(res_version, filename)
 
 
-def active_resource_version(res_version):
-    if not supported():
-        return res_version
-    files = [asset_path(ARCHIVE_VERSION, get_asset_filename(name)) for name in ART_ENTRIES]
-    files.extend(asset_path(STOCK_VERSION, filename) for filename in (
+def local_version():
+    key = version_key("crisis")
+    return VERSION_PREFIX + "c" + key if key else LOCAL_VERSION
+
+
+def stock_overlay_available(roots=None):
+    if not gacha_schedule.stock_schedule_supported() or not active_season():
+        return False
+    files = [source_path(ARCHIVE_VERSION, get_asset_filename(name), roots) for name in ART_ENTRIES]
+    files.extend(source_path(STOCK_VERSION, filename, roots) for filename in (
         get_asset_filename(gacha_history.BASE_INDEX), gacha_linkage_asset.ASSET_NAME,
         get_asset_filename(TABLE_BUNDLE), get_asset_filename(entry_hub.ENTRY_NAME),
     ))
-    if not all(path.is_file() for path in files):
+    return all(path.is_file() for path in files)
+
+
+def active_resource_version(res_version):
+    if not supported() or not stock_overlay_available():
         return res_version
     if res_version == STOCK_VERSION:
-        return LOCAL_VERSION
+        return local_version()
     return VERSION_PREFIX + GACHA_VERSION_MARKER + res_version[-7:]
 
 
-def supported():
+def active_season():
     version = const_json_loader[VERSION_JSON]
     return (
-        gacha_schedule.schedule_supported()
-        and "crisis_v2_season" in version
+        "crisis_v2_season" in version
         and version["crisis_v2_season"] == SEASON
     )
+
+
+def supported():
+    return gacha_schedule.schedule_supported() and active_season()
 
 
 def source_version(res_version):
     if not supported():
         return None
-    if res_version == LOCAL_VERSION:
+    if res_version == local_version():
         return STOCK_VERSION
     if res_version.startswith(VERSION_PREFIX + GACHA_VERSION_MARKER) and len(res_version) == len(STOCK_VERSION):
         return VERSION_PREFIX + "b" + res_version[-7:]
@@ -88,7 +100,7 @@ def source_version(res_version):
 
 def archive_asset(filename):
     if any(filename == get_asset_filename(name) for name in ART_ENTRIES):
-        return asset_path(ARCHIVE_VERSION, filename)
+        return source_path(ARCHIVE_VERSION, filename)
     return None
 
 
@@ -124,7 +136,7 @@ def read_bundle(path, entry):
 
 def build_season_table():
     filename = get_asset_filename(TABLE_BUNDLE)
-    bundle = gacha_history.read_member(asset_path(STOCK_VERSION, filename), TABLE_BUNDLE, TABLE_SHA256)
+    bundle = gacha_history.read_member(source_path(STOCK_VERSION, filename), TABLE_BUNDLE, TABLE_SHA256)
     header, directory, data = gacha_bundle.read_bundle(bundle)
     # Keep the client DB's active window consistent with the local server season.
     if unpack_from("<qq", data, TABLE_WINDOW_OFFSET) != OFFICIAL_WINDOW:
@@ -151,7 +163,7 @@ def publish_manifest(res_version, manifest, index_path, scripts_path):
     season_table = build_season_table()
     hub_filename = get_asset_filename(entry_hub.ENTRY_NAME)
     hub = entry_hub.build_asset(
-        asset_path(STOCK_VERSION, hub_filename), SEASON, f"{SEASON_DIR}/entry/img_home",
+        source_path(STOCK_VERSION, hub_filename), SEASON, f"{SEASON_DIR}/entry/img_home",
     )
     replace_asset_entry(entries[TABLE_BUNDLE], season_table)
     hub_entry = entries[entry_hub.ENTRY_NAME]

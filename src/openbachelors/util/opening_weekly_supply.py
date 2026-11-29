@@ -3,9 +3,9 @@ from pathlib import Path
 from struct import pack_into, unpack_from
 from zipfile import BadZipFile
 
-from ..const.filepath import ASSET_DIRPATH
 from . import gacha_bundle, gacha_history, gacha_schedule
 from .helper import get_asset_filename
+from .runtime_assets import active_roots, generated_path, source_path as stock_path, version_key
 
 
 SETTINGS_PATH = Path("admin_data/weekly_supply.json")
@@ -29,18 +29,22 @@ def configured():
 
 
 def source_path():
-    return Path(ASSET_DIRPATH) / STOCK_VERSION / ASSET_NAME
+    return stock_path(STOCK_VERSION, ASSET_NAME)
+
+
+def local_stock_version():
+    key = version_key("weekly")
+    return VERSION_PREFIX + "a" + key if key else LOCAL_STOCK_VERSION
 
 
 def asset_path():
-    return Path(ASSET_DIRPATH) / LOCAL_STOCK_VERSION / ASSET_NAME
+    return generated_path(local_stock_version(), ASSET_NAME)
 
 
 def unavailable_reason():
     if not gacha_schedule.schedule_supported():
         return "资源关全周开放需要开荒模式和国服 Android 2.7.91 的受支持资源版本。"
-    source = source_path()
-    if not source.is_file() or not source.with_name("hot_update_list.json").is_file():
+    if not source_path().is_file() or not stock_path(STOCK_VERSION, "hot_update_list.json").is_file():
         return "缺少原版关卡表或热更新清单，请安装带完整资源的启动器。"
     return None
 
@@ -54,14 +58,19 @@ def zone_is_open(zone_id, timestamp):
     return zone_id in WEEKLY_ZONES and start <= timestamp <= end and enabled()
 
 
+def prepare_asset():
+    if reason := unavailable_reason():
+        raise ValueError(reason)
+    manifest = gacha_bundle.load_stock_manifest(stock_path(STOCK_VERSION, "hot_update_list.json"))
+    if not any(row["name"] == ENTRY_NAME for row in manifest["abInfos"]):
+        raise ValueError("原始热更新清单缺少关卡表。")
+    if active_roots().generated is None or not asset_path().is_file():
+        gacha_schedule.write_atomic(asset_path(), build_asset(source_path()))
+
+
 def save_settings(value):
     if value:
-        if reason := unavailable_reason():
-            raise ValueError(reason)
-        manifest = gacha_bundle.load_stock_manifest(source_path().with_name("hot_update_list.json"))
-        if not any(row["name"] == ENTRY_NAME for row in manifest["abInfos"]):
-            raise ValueError("原始热更新清单缺少关卡表。")
-        gacha_schedule.write_atomic(asset_path(), build_asset(source_path()))
+        prepare_asset()
     gacha_schedule.write_atomic(SETTINGS_PATH, json.dumps({"enabled": value}).encode())
 
 
@@ -92,7 +101,7 @@ def active_resource_version(res_version):
     if not enabled():
         return res_version
     if res_version == STOCK_VERSION:
-        return LOCAL_STOCK_VERSION
+        return local_stock_version()
     suffix = res_version.removeprefix(VERSION_PREFIX)
     # The outer marker preserves whether the source contains CC and/or a gacha schedule.
     marker = {"b": "d", "c": "a", "f": "e"}[suffix[0]]
@@ -100,7 +109,7 @@ def active_resource_version(res_version):
 
 
 def source_version(res_version):
-    if res_version == LOCAL_STOCK_VERSION:
+    if res_version == local_stock_version():
         return STOCK_VERSION
     suffix = res_version.removeprefix(VERSION_PREFIX)
     if suffix != res_version and len(suffix) == 8:

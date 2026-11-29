@@ -1,5 +1,7 @@
 import json
 import os
+from contextlib import contextmanager
+from contextvars import ContextVar
 from hashlib import sha256
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -8,6 +10,7 @@ from ..const.filepath import CHARACTER_TABLE, CONFIG_JSON, GACHA_DATA, GACHA_TAB
 from ..const.region import GAME_REGION, GameRegion
 from .const_json_loader import const_json_loader
 from .faketime import faketime
+from .runtime_assets import active_version, version_key
 
 
 SCHEDULE_PATH = Path("admin_data/gacha_schedule.json")
@@ -17,6 +20,8 @@ BASE_VERSION = "26-11-13-06-37-23-89286612"
 CLIENT_VERSION = "2.7.91"
 OPEN_WINDOW = (1546300800, 2145916799)
 CLOSED_WINDOW = (2145916798, 2145916799)
+_effective_schedule = None
+_preparing_schedule = ContextVar("preparing_gacha_schedule", default=None)
 
 # The later reruns carry the same limited operators.
 RETIRED_POOLS = {"LINKAGE_17_0_1", "LINKAGE_36_0_1"}
@@ -45,7 +50,7 @@ def pool_fields(pool_id):
     return catalog[pool_id]["fields"] if pool_id in catalog else None
 
 
-def schedule_supported():
+def stock_schedule_supported():
     config = const_json_loader[CONFIG_JSON]
     version = const_json_loader[VERSION_JSON]["version"]
     return (
@@ -58,11 +63,50 @@ def schedule_supported():
     )
 
 
-def load_schedule():
+def schedule_supported():
+    return stock_schedule_supported() and active_version() in (None, BASE_VERSION)
+
+
+def load_configured_schedule():
     try:
         return json.loads(SCHEDULE_PATH.read_bytes())
     except FileNotFoundError:
         return {}
+
+
+def load_schedule():
+    preparing = _preparing_schedule.get()
+    if preparing is not None:
+        return preparing.copy()
+    if _effective_schedule is not None:
+        return _effective_schedule.copy()
+    return load_configured_schedule()
+
+
+def load_schedule_for_settlement():
+    schedule = load_schedule()
+    if _effective_schedule is not None:
+        # A deferred publication must not convert contracts that the saved schedule would keep active.
+        desired = without_retired_pools(load_configured_schedule())
+        schedule.update(
+            (pool_id, "open") for pool_id, mode in desired.items()
+            if mode == "open" and pool_fields(pool_id) is not None
+        )
+    return schedule
+
+
+def set_effective_schedule(schedule):
+    global _effective_schedule
+    _effective_schedule = schedule.copy() if schedule is not None else None
+
+
+@contextmanager
+def preparing_schedule(schedule):
+    token = _preparing_schedule.set(schedule)
+    try:
+        yield
+    finally:
+        _preparing_schedule.reset(token)
 
 
 def without_retired_pools(schedule):
@@ -107,6 +151,8 @@ def resource_versions(schedule):
     if not schedule:
         return (BASE_VERSION,)
     serialized = json.dumps(schedule, sort_keys=True)
+    if namespace := version_key("gacha"):
+        serialized += ":" + namespace
     generations = [1]
     if needs_linkage_script_asset(schedule):
         generations.append(2)
@@ -168,6 +214,7 @@ def list_schedule_pools(schedule, overrides):
                 limited_ids.update(char_id for _, char_id in rate["char_id_lst"])
     characters = const_json_loader[CHARACTER_TABLE]
     rows = []
+    effective = schedule if _effective_schedule is None else _effective_schedule
     for pool_id, pool in schedule_pools().items():
         limited = {pool["limitParam"]["limitedCharId"]} if pool["limitParam"] else set()
         if pool_id in limited_data:
@@ -188,7 +235,7 @@ def list_schedule_pools(schedule, overrides):
             "id": pool_id,
             "name": display_name,
             "limited": sorted(characters[char_id]["name"] for char_id in limited),
-            "active": pool_is_live(pool, mode),
+            "active": pool_is_live(pool, effective.get(pool_id, "default")),
             "mode": mode,
             "originalStart": pool["openTime"],
             "originalEnd": pool["endTime"],

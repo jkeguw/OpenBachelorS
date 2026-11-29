@@ -5,7 +5,6 @@ from pathlib import Path
 from struct import pack, pack_into, unpack_from
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from ..const.filepath import ASSET_DIRPATH
 from . import gacha_shop_bundle
 from .gacha_history import BASE_INDEX, revision_history
 from .gacha_schedule import (
@@ -13,6 +12,7 @@ from .gacha_schedule import (
     resource_versions, schedule_pools, write_atomic,
 )
 from .helper import get_asset_filename
+from .runtime_assets import generated_path
 
 
 ENTRY_NAME = "anon/963487daff049a09bf3100e4a18a3474.bin"
@@ -124,7 +124,7 @@ def pack_asset(name, header, directory, data):
 
 
 def asset_path(res_version):
-    return Path(ASSET_DIRPATH) / res_version / ASSET_NAME
+    return generated_path(res_version, ASSET_NAME)
 
 
 def publish_asset(source, schedule, stock_manifest):

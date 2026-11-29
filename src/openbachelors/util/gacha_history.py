@@ -10,6 +10,7 @@ from zlib import error as ZlibError
 from ..const.filepath import ASSET_DIRPATH
 from .gacha_schedule import write_atomic
 from .helper import get_asset_filename
+from .runtime_assets import active_roots, generated_path, source_path
 
 
 BASE_INDEX = "2a7d87762a96cd779cd81028335beed3.idx"
@@ -75,7 +76,7 @@ def preferred_index(pool_id, spec):
     if digest is None:
         return spec, None
     name = compact_index_name(pool_id, digest)
-    path = Path(ASSET_DIRPATH) / spec["version"] / get_asset_filename(name)
+    path = source_path(spec["version"], get_asset_filename(name))
     try:
         read_member(path, name, digest)
     except (OSError, BadZipFile, ValueError, ZlibError):
@@ -251,10 +252,15 @@ def extend_index(base_index, raw_count, base_bundles, base_assets, additions):
     return base_index[:PAYLOAD_OFFSET] + prefix.data + base
 
 
+def index_cache_path(legacy=False):
+    directory = LEGACY_INDEX_CACHE if legacy else INDEX_CACHE
+    return generated_path(directory.name) if active_roots().generated is not None else directory
+
+
 def wrap_archive_dependency(name, source_path):
     spec = UNITY2017_DEPENDENCIES[name]
     content = read_member(source_path, spec.member, spec.sha256)
-    path = INDEX_CACHE / get_asset_filename(name)
+    path = index_cache_path() / get_asset_filename(name)
     if not path.is_file():
         wrapped = io.BytesIO()
         with ZipFile(wrapped, "w", ZIP_DEFLATED) as archive:
@@ -297,10 +303,11 @@ def prepare_history(base_path, sources, dependency_paths=None):
         }
     cache_inputs = json.dumps(cache_fields, sort_keys=True, separators=(",", ":"))
     key = sha256(cache_inputs.encode()).hexdigest()
-    metadata_path = INDEX_CACHE / f"{key}.json"
+    index_cache = index_cache_path()
+    metadata_path = index_cache / f"{key}.json"
     if metadata_path.is_file():
         metadata = json.loads(metadata_path.read_bytes())
-        if (INDEX_CACHE / get_asset_filename(metadata["index"]["name"])).is_file():
+        if (index_cache / get_asset_filename(metadata["index"]["name"])).is_file():
             return dict(metadata, banners=banners, dependencies=shared_entries)
     combined = merge_index(
         read_member(base_path, BASE_INDEX, STOCK_INDEX_SHA256),
@@ -324,13 +331,13 @@ def prepare_history(base_path, sources, dependency_paths=None):
         "banners": banners,
         "dependencies": shared_entries,
     }
-    write_atomic(INDEX_CACHE / get_asset_filename(name), saved.getvalue())
+    write_atomic(index_cache / get_asset_filename(name), saved.getvalue())
     write_atomic(metadata_path, json.dumps(metadata).encode())
     return metadata
 
 
 def revision_history(res_version):
-    path = Path(ASSET_DIRPATH) / res_version / "gacha_history.json"
+    path = generated_path(res_version, "gacha_history.json")
     if not path.is_file():
         return None
     history = json.loads(path.read_bytes())
@@ -344,15 +351,14 @@ def history_asset(res_version, filename):
     if history is None:
         return None
     if filename == get_asset_filename(history["index"]["name"]):
-        cache = LEGACY_INDEX_CACHE if "banner" in history else INDEX_CACHE
-        return cache / filename
+        return index_cache_path(legacy="banner" in history) / filename
     replacement = history.get("linkageScripts")
     if replacement and filename == get_asset_filename(replacement["name"]):
-        return Path(ASSET_DIRPATH) / res_version / filename
+        return generated_path(res_version, filename)
     for banner in history["banners"]:
         if filename == get_asset_filename(banner["entry"]["name"]):
-            return Path(ASSET_DIRPATH) / banner["version"] / filename
+            return source_path(banner["version"], filename)
     for dependency in history.get("dependencies", ()):
         if filename == get_asset_filename(dependency["name"]):
-            return INDEX_CACHE / filename
+            return index_cache_path() / filename
     return None

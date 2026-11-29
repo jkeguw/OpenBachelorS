@@ -8,6 +8,7 @@ import asyncio
 import logging
 import time
 from pathlib import Path
+from stat import S_ISDIR, S_ISLNK, S_ISREG
 
 from fastapi import Response
 import orjson
@@ -1331,25 +1332,128 @@ class PlayerData(OverlayJson, SavableThing):
         return {"modified": hg_modifed_dict, "deleted": hg_deleted_dict}
 
 
-async def migrate_opening_profiles():
-    if not is_opening_mode():
+def _strict_opening_profile_paths(root, failures):
+    try:
+        entries = sorted(root.iterdir())
+    except OSError as error:
+        logger.exception("Could not scan opening profile directory %s", root)
+        failures.append({"stage": "scan", "profile": None, "error": type(error).__name__})
         return
 
-    for path in Path(OPENING_SAV_DIRPATH).glob("*/profile.json"):
-        async with get_opening_profile_lock(path):
+    for index, entry in enumerate(entries, start=1):
+        try:
+            mode = entry.lstat().st_mode
+            if S_ISLNK(mode):
+                raise ValueError("Opening profile directory is a symlink")
+            if not S_ISDIR(mode):
+                continue
+            path = entry / "profile.json"
             try:
+                profile_mode = path.lstat().st_mode
+            except FileNotFoundError:
+                entry.lstat()
+                continue
+            if not S_ISREG(profile_mode):
+                raise ValueError("Opening profile is not a regular file")
+        except (OSError, ValueError) as error:
+            logger.exception("Could not scan opening profile entry %s", entry)
+            failures.append({"stage": "scan", "profile": index, "error": type(error).__name__})
+            continue
+        yield index, path
+
+
+def _validate_opening_profile_structure(profile):
+    if type(profile["template_version"]) is not int:
+        raise ValueError("Invalid opening profile template version")
+    if not isinstance(profile["template"], dict) or not isinstance(profile["extra"], dict):
+        raise ValueError("Invalid opening profile template or metadata")
+    core_sections = ("status", "dungeon", "inventory", "consumable")
+    for name in core_sections:
+        if not isinstance(profile["template"].get(name), dict):
+            raise ValueError(f"Invalid opening profile template section: {name}")
+    for name in ("delta", "pending_delta"):
+        delta = profile[name]
+        if not isinstance(delta, dict) or not all(
+            isinstance(delta.get(key), dict) for key in ("modified", "deleted")
+        ):
+            raise ValueError(f"Invalid opening profile delta: {name}")
+        modified = delta["modified"]
+        if any(
+            section in modified and not isinstance(modified[section], dict)
+            for section in core_sections
+        ):
+            raise ValueError(f"Invalid opening profile delta section: {name}")
+
+
+def _validate_opening_login_status(player_data):
+    # Materialize only the login's AP state without altering either saved delta.
+    section = "status"
+    view = player_data.json_with_delta.const_json_like
+    for delta in (player_data.sav_delta_json, player_data.sav_pending_delta_json):
+        modified = {section: deepcopy(delta.modified_dict[section])} if section in delta.modified_dict else {}
+        deleted = {section: deepcopy(delta.deleted_dict[section])} if section in delta.deleted_dict else {}
+        recursive_collapse_deleted_dict(deleted)
+        view = OverlayJson(view, DeltaJson(modified, deleted))
+    status = view[section].copy()
+    for key in ("ap", "maxAp", "lastApAddTime"):
+        if type(status.get(key)) is not int:
+            raise ValueError(f"Invalid opening login status: {key}")
+
+
+async def migrate_opening_profiles(*, strict=False):
+    report = {"verified": 0, "migrated": 0, "failures": []} if strict else None
+    if not is_opening_mode():
+        if strict:
+            report["failures"].append(
+                {"stage": "configuration", "profile": None, "error": "OpeningModeRequired"}
+            )
+        return report
+
+    root = Path(OPENING_SAV_DIRPATH)
+    paths = (
+        _strict_opening_profile_paths(root, report["failures"])
+        if strict else enumerate(root.glob("*/profile.json"), start=1)
+    )
+    for index, path in paths:
+        stage = "read"
+        try:
+            async with get_opening_profile_lock(path):
                 profile = await load_opening_profile(path)
                 if profile is None:
+                    if strict:
+                        raise FileNotFoundError(path)
                     continue
+                if strict:
+                    _validate_opening_profile_structure(profile)
+                stage = "migrate"
                 timestamp = int(faketime())
                 player_data = PlayerData._from_opening_profile(path, profile, timestamp)
-                if apply_opening_migrations(player_data, timestamp):
-                    # Keep pending player changes available to the next response.
-                    recursive_collapse_deleted_dict(player_data.sav_delta_json.deleted_dict)
-                    recursive_collapse_deleted_dict(player_data.sav_pending_delta_json.deleted_dict)
-                    await player_data.save()
-            except (OSError, TypeError, ValueError, KeyError):
-                logger.exception("Could not migrate opening profile %s", path)
+                changed = apply_opening_migrations(player_data, timestamp)
+                if strict:
+                    stage = "verify"
+                    _validate_opening_login_status(player_data)
+                    if not S_ISREG(path.lstat().st_mode):
+                        raise ValueError("Opening profile is not a regular file")
+                if not changed:
+                    if strict:
+                        report["verified"] += 1
+                    continue
+                # Keep pending player changes available to the next response.
+                recursive_collapse_deleted_dict(player_data.sav_delta_json.deleted_dict)
+                recursive_collapse_deleted_dict(player_data.sav_pending_delta_json.deleted_dict)
+                stage = "write"
+                await player_data.save()
+                if strict:
+                    report["migrated"] += 1
+        except Exception as error:
+            if not strict and not isinstance(error, (OSError, TypeError, ValueError, KeyError)):
+                raise
+            logger.exception("Could not migrate opening profile %s", path)
+            if strict:
+                report["failures"].append(
+                    {"stage": stage, "profile": index, "error": type(error).__name__}
+                )
+    return report
 
 
 MESSAGE_COOLDOWN = 60

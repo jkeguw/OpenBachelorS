@@ -2,7 +2,10 @@ from datetime import datetime, timedelta, timezone
 
 from ..const.filepath import CHARACTER_TABLE, GACHA_DATA, GACHA_TABLE, GAMEDATA_CONST
 from .const_json_loader import const_json_loader
-from .gacha_schedule import SHOP_CLIENT_TABLE, contract_shop_window, load_schedule, schedule_supported
+from .gacha_schedule import (
+    SHOP_CLIENT_TABLE, contract_shop_window, load_schedule, load_schedule_for_settlement,
+    schedule_supported,
+)
 from .opening_mission import ITEM_TABLE, grant_mission_reward, record_opening_mission_progress
 from .opening_shop import MONTHLY_RESET_OFFSET, opening_good_remaining, opening_shop_month
 from .operator_reward import award_opening_operator
@@ -207,8 +210,10 @@ def decompose_classic_tokens(player_data, char_inst_ids):
     ]}
 
 
-def contract_shop_windows():
-    schedule = load_schedule() if schedule_supported() else {}
+def contract_shop_windows(*, settling=False):
+    schedule = {}
+    if schedule_supported():
+        schedule = load_schedule_for_settlement() if settling else load_schedule()
     for _, shop in const_json_loader[SHOP_CLIENT_TABLE]["ls"]:
         pool_id = shop["gachaPoolId"]
         start, end = contract_shop_window(shop, schedule.get(pool_id))
@@ -218,7 +223,7 @@ def contract_shop_windows():
 def settle_expired_contracts(player_data, timestamp):
     inventory = player_data["inventory"]
     expired = [
-        currency for _, currency, _, end in contract_shop_windows()
+        currency for _, currency, _, end in contract_shop_windows(settling=True)
         if timestamp > end and currency in inventory and inventory[currency] > 0
     ]
     if not expired:

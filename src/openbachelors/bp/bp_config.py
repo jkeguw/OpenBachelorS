@@ -2,13 +2,14 @@ import json
 from uuid import uuid4
 
 from fastapi import APIRouter
-from fastapi import Request
+from fastapi import HTTPException, Request
 
 from ..const.json_const import true, false, null
 from ..const.filepath import CONFIG_JSON, VERSION_JSON, VERSION_WINDOWS_JSON
 from ..util.const_json_loader import const_json_loader
-from ..util import gacha_bundle, gacha_schedule, opening_crisis_assets, opening_weekly_supply
+from ..util import gacha_bundle, gacha_schedule, opening_crisis_assets, opening_weekly_supply, runtime_assets
 from ..util.server_url import get_server_url
+from . import bp_assetbundle
 
 
 router = APIRouter()
@@ -62,13 +63,24 @@ async def config_prod_official_remote_config(request: Request):
     return {}
 
 
-@router.get("/config/prod/official/Android/version")
-async def config_prod_official_Android_version(request: Request):
+async def prepare_android_assets():
     version = const_json_loader[VERSION_JSON]["version"].copy()
+    if explicit := runtime_assets.active_version():
+        version["resVersion"] = explicit
     if gacha_schedule.schedule_supported():
         version["resVersion"] = gacha_bundle.active_resource_version(gacha_schedule.load_schedule())
         version["resVersion"] = opening_crisis_assets.active_resource_version(version["resVersion"])
         version["resVersion"] = opening_weekly_supply.active_resource_version(version["resVersion"])
+    if version["resVersion"] != explicit and bp_assetbundle.managed_generated_version(version["resVersion"]):
+        result = await bp_assetbundle.prepare_managed_publication(version["resVersion"])
+        if not isinstance(result, bp_assetbundle.DownloadAssetResult.SendFile):
+            raise HTTPException(status_code=503, detail="Managed asset publication is incomplete")
+    return version
+
+
+@router.get("/config/prod/official/Android/version")
+async def config_prod_official_Android_version(request: Request):
+    version = await prepare_android_assets()
     if const_json_loader[CONFIG_JSON]["mod"]:
         src_res_version = version["resVersion"]
         if "_" in src_res_version:

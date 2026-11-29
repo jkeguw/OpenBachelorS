@@ -1,12 +1,11 @@
 from hashlib import sha256
-from pathlib import Path
 from struct import pack, pack_into
 from zipfile import ZipFile
 
-from ..const.filepath import ASSET_DIRPATH
 from .const_json_loader import const_json_loader
 from .gacha_schedule import SHOP_CLIENT_TABLE, write_atomic
 from .helper import get_asset_filename
+from .runtime_assets import generated_path
 
 
 ENTRY_NAME = "anon/af470c33885c747e5762f1c016a7b60c.bin"
@@ -52,7 +51,7 @@ def patch_shop_bundle(source, windows):
 
 
 def asset_path(res_version):
-    return Path(ASSET_DIRPATH) / res_version / ASSET_NAME
+    return generated_path(res_version, ASSET_NAME)
 
 
 def publication_path(res_version):
