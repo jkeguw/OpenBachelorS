@@ -121,6 +121,23 @@ def buy_opening_labor(player_data, cost_ap, timestamp):
     return {}
 
 
+def ensure_opening_furniture_stock(furniture, item_id, minimum):
+    if item_id not in furniture:
+        furniture[item_id] = {"count": minimum, "inUse": 0}
+    elif furniture[item_id]["count"] < minimum:
+        furniture[item_id]["count"] = minimum
+    else:
+        return False
+    return True
+
+
+def grant_opening_meeting_furniture(building):
+    custom = const_json_loader[BUILDING_DATA]["customData"]
+    furniture = building["furniture"]
+    for _, item_id in custom["themes"]["furniM_set_basicRoom"]["furnitures"]:
+        ensure_opening_furniture_stock(furniture, item_id, custom["furnitures"][item_id]["quantity"])
+
+
 def get_room_initial_data(room_id, timestamp):
     if room_id == "RECYCLE":
         config = const_json_loader[BUILDING_DATA]
@@ -184,6 +201,8 @@ def set_built_opening_room(building, slot_id, room_id, phase, timestamp):
     if room_id not in rooms:
         rooms[room_id] = {}
     rooms[room_id][slot_id] = get_room_initial_data(room_id, timestamp)
+    if room_id == "MEETING":
+        grant_opening_meeting_furniture(building)
 
 
 def resync_opening_room(player_data, slot_id, material_ids, timestamp):
@@ -588,6 +607,9 @@ def sync_opening_building(player_data, timestamp):
     if not opening_building_available(player_data):
         return building_error("The base is locked", "building_locked")
     grant_building_tutorial_kit(player_data)
+    building = player_data["building"]
+    if any(slot["roomId"] == "MEETING" and slot["level"] > 0 for _, slot in building["roomSlots"]):
+        grant_opening_meeting_furniture(building)
     sync_opening_base_clock(player_data, timestamp)
     return {"ts": timestamp}
 

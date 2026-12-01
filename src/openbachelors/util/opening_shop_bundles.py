@@ -2,9 +2,11 @@ from functools import cache
 from typing import NamedTuple
 
 from .const_json_loader import const_json_loader
+from .opening_building import ensure_opening_furniture_stock
 from .opening_gift_package_tickets import gift_package_ticket_ids
 from .opening_mission import (
     CONSUMABLE_REWARDS,
+    ITEM_TABLE,
     STATUS_REWARDS,
     grant_mission_reward,
     record_opening_mission_progress,
@@ -158,6 +160,13 @@ def bundle_receipt_items(items):
     ]
 
 
+def bundle_furniture_items(reward):
+    if reward["type"] == "FURN":
+        return (reward,)
+    contents = const_json_loader[ITEM_TABLE]["uniCollectionInfo"][reward["id"]]["uniqueItem"]
+    return (item for _, item in contents)
+
+
 def buy_opening_bundle(player_data, good_id, currency, timestamp):
     entry = ("monthlySub", _monthly_card_good()) if good_id == MONTHLY_CARD_GOOD_ID else bundle_goods().get(good_id)
     if entry is None or entry[1]["currencyUnit"] != currency:
@@ -197,6 +206,13 @@ def buy_opening_bundle(player_data, good_id, currency, timestamp):
         if good_id == NEWCOMER_MONTHLY_CARD_GOOD_ID and reward["type"] == "MCARD_VOUCHER":
             for upfront in _monthly_card_good()["items"]:
                 grant_mission_reward(player_data, upfront, items)
+        elif reward["type"] in ("UNI_COLLECTION", "FURN"):
+            building = player_data["building"]
+            for item in bundle_furniture_items(reward):
+                item_id = item["id"]
+                if ensure_opening_furniture_stock(building["furniture"], item_id, item["count"]):
+                    building["solution"]["furnitureTs"][item_id] = timestamp
+            items.append(reward)
         else:
             grant_mission_reward(player_data, reward, items)
     if group == "monthlySub" or good_id == NEWCOMER_MONTHLY_CARD_GOOD_ID:
@@ -239,6 +255,16 @@ def refresh_bundle_receipt(player_data, order, timestamp):
             consumable = player_data["consumable"]
             if item_id in consumable:
                 consumable[item_id] = consumable[item_id].copy()
+        elif kind in ("UNI_COLLECTION", "FURN"):
+            building = player_data["building"]
+            furniture = building["furniture"]
+            furniture_timestamps = building["solution"]["furnitureTs"]
+            for reward in bundle_furniture_items(item):
+                furniture_id = reward["id"]
+                if furniture_id in furniture:
+                    furniture[furniture_id] = furniture[furniture_id].copy()
+                if furniture_id in furniture_timestamps:
+                    furniture_timestamps[furniture_id] = furniture_timestamps[furniture_id]
         else:
             inventory = player_data["inventory"]
             if item_id in inventory:

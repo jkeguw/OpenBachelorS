@@ -281,6 +281,119 @@
     ],
     "oneTimeGP": [
         {
+            "goodId": "GP_Once_315",
+            "giftPackageId": "Once_315",
+            "priority": 101,
+            "displayName": "祭典太鼓娱乐室",
+            "currencyUnit": "CASH",
+            "currencyAvailableList": [
+                "CASH"
+            ],
+            "price": 12,
+            "originPrice": 12,
+            "discount": 0,
+            "availCount": 1,
+            "startDateTime": -1,
+            "endDateTime": -1,
+            "items": [
+                {
+                    "id": "uni_set_taiko",
+                    "count": 1,
+                    "type": "UNI_COLLECTION"
+                },
+                {
+                    "id": "furniM_taiko_musicPlayer_01",
+                    "count": 1,
+                    "type": "FURN"
+                },
+                {
+                    "id": "furniM_taiko_messageBoard_01",
+                    "count": 1,
+                    "type": "FURN"
+                }
+            ],
+            "specialItemInfos": {},
+            "tab": [
+                "Tab_permPackage_24"
+            ],
+            "storeId": 5682
+        },
+        {
+            "goodId": "GP_Once_380",
+            "giftPackageId": "Once_380",
+            "priority": 102,
+            "displayName": "阿米娅的寰宇记忆",
+            "currencyUnit": "DIAMOND",
+            "currencyAvailableList": [
+                "DIAMOND"
+            ],
+            "price": 0,
+            "originPrice": 0,
+            "discount": 0,
+            "availCount": 1,
+            "startDateTime": -1,
+            "endDateTime": -1,
+            "items": [
+                {
+                    "id": "uni_set_amiya",
+                    "count": 1,
+                    "type": "UNI_COLLECTION"
+                },
+                {
+                    "id": "furniM_amiya_musicPlayer_01",
+                    "count": 1,
+                    "type": "FURN"
+                },
+                {
+                    "id": "furniM_amiya_messageBoard_01",
+                    "count": 1,
+                    "type": "FURN"
+                }
+            ],
+            "specialItemInfos": {},
+            "tab": [
+                "Tab_permPackage_24"
+            ]
+        },
+        {
+            "goodId": "GP_Once_483",
+            "giftPackageId": "Once_483",
+            "priority": 103,
+            "displayName": "蓝丝绒房间",
+            "currencyUnit": "CASH",
+            "currencyAvailableList": [
+                "CASH"
+            ],
+            "price": 12,
+            "originPrice": 12,
+            "discount": 0,
+            "availCount": 1,
+            "startDateTime": -1,
+            "endDateTime": -1,
+            "items": [
+                {
+                    "id": "uni_set_velvet",
+                    "count": 1,
+                    "type": "UNI_COLLECTION"
+                },
+                {
+                    "id": "furniM_velvet_musicPlayer_01",
+                    "count": 1,
+                    "type": "FURN"
+                },
+                {
+                    "id": "furniM_velvet_messageBoard_01",
+                    "count": 1,
+                    "type": "FURN"
+                }
+            ],
+            "specialItemInfos": {},
+            "tab": [
+                "Tab_permPackage_24"
+            ],
+            "storeId": 7491
+        },
+        {
             "goodId": "GP_Once_206",
             "giftPackageId": "Once_206",
             "priority": 98,
