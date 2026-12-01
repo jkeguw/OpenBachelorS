@@ -18,7 +18,7 @@ FACT_AMOUNTS = {
 THEME_ACTIONS = {
     "UseTotem": ("rogue_3", "totem_use"),
     "UseAlchemy": ("rogue_4", "alchemy"),
-    "CopperDraw": ("rogue_5", "yan_copper_draw"),
+    "CopperDraw": ("rogue_5", ("yan_copper_draw", "yan_copper_redraw")),
     "CandleCharacter": ("rogue_5", "yan_candle"),
     "MoveByScrap": ("rogue_6", "scrap_move"),
 }
@@ -240,8 +240,9 @@ def _delta(row, facts, detail, brief, result):
         kind, amount = FACT_AMOUNTS[template]
         return sum(fact[amount] for fact in facts if fact["kind"] == kind)
     if template in THEME_ACTIONS:
-        kind = THEME_ACTIONS[template][1]
-        return sum(fact["kind"] == kind for fact in facts)
+        kinds = THEME_ACTIONS[template][1]
+        kinds = (kinds,) if isinstance(kinds, str) else kinds
+        return sum(fact["kind"] in kinds for fact in facts)
     if template == "PassEnding":
         return int(bool(brief["success"] and brief["ending"]))
     if template == "SaveGold":

@@ -10,6 +10,7 @@ from .opening_campaign import refresh_opening_campaign
 from .opening_crisis import refresh_opening_crisis
 from .opening_quest import has_cleared_opening_stage
 from .opening_reclamation import refresh_opening_reclamation
+from .opening_roguelike_band_unlock import refresh_opening_roguelike_bands
 from .opening_roguelike_meta import (
     initialize_opening_roguelike_meta,
     refresh_opening_roguelike_shop_bank,
@@ -72,6 +73,7 @@ def initialize_opening_roguelike(player_data):
             refresh_opening_roguelike_mode_progress(detail, progress)
             refresh_opening_month_teams(theme, detail, progress, timestamp)
             initialize_opening_roguelike_meta(theme, progress)
+            refresh_opening_roguelike_bands(player_data, theme, detail)
     refresh_opening_roguelike_shop_bank(player_data)
 
 

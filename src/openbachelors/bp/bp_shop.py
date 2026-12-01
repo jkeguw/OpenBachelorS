@@ -37,7 +37,7 @@ from ..util.opening_voucher_shop import (
     model_goods,
     opening_buy_classic,
     opening_classic_catalog,
-    settle_expired_contracts,
+    refresh_contract_wallet,
     voucher_exchange_response,
 )
 from ..util.skin_reward import grant_opening_skin, player_owns_skin
@@ -706,7 +706,7 @@ async def shop_buyExtraGood(player_data, request: Request):
 async def shop_getEPGSGoodList(player_data, request: Request):
     if not player_data.is_opening:
         return {"goodList": []}
-    settle_expired_contracts(player_data, int(faketime()))
+    refresh_contract_wallet(player_data, int(faketime()))
     return voucher_exchange_response(model_goods())
 
 
@@ -717,7 +717,7 @@ async def shop_buyEPGSGood(player_data, request: Request):
         raise HTTPException(status_code=404)
     payload = await request.json()
     now = int(faketime())
-    settle_expired_contracts(player_data, now)
+    refresh_contract_wallet(player_data, now)
     return buy_voucher_good(
         player_data, "EPGS", model_goods(), payload["goodId"], payload.get("count", 1), now,
     )
@@ -833,7 +833,7 @@ async def shop_getLMTGSGoodList(player_data, request: Request):
     if not player_data.is_opening:
         return {"goodList": []}
     now = int(faketime())
-    settle_expired_contracts(player_data, now)
+    refresh_contract_wallet(player_data, now)
     return voucher_exchange_response(contract_goods(now))
 
 
@@ -844,7 +844,7 @@ async def shop_buyLMTGSGood(player_data, request: Request):
         raise HTTPException(status_code=404)
     payload = await request.json()
     now = int(faketime())
-    settle_expired_contracts(player_data, now)
+    refresh_contract_wallet(player_data, now)
     return buy_voucher_good(
         player_data, "LMTGS", contract_goods(now), payload["goodId"], payload.get("count", 1), now,
     )

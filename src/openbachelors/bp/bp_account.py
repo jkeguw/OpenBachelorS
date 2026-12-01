@@ -28,11 +28,18 @@ from ..util.opening_profile_cosmetics import grant_opening_cosmetic
 from ..util.opening_quest import refresh_player_opening_ap, unlock_opening_stages
 from ..util.opening_recharge import refresh_opening_cash_progress
 from ..util.opening_retro import refresh_opening_retro_coins
+from ..util.opening_roguelike_recruit import refresh_opening_recruit_quotes
 from ..util.opening_signin import refresh_opening_daily_checkin
 from ..util.opening_social import get_opening_public_uid, refresh_opening_social_status
-from ..util.opening_voucher_shop import settle_expired_contracts
+from ..util.opening_voucher_shop import refresh_contract_wallet
 from ..util.log_helper import IS_DEBUG
 from .bp_gacha import initialize_open_linkage_pity
+from .bp_rlv2 import (
+    clear_opening_replay_seqs,
+    refresh_opening_blackflow_trade_shop,
+    restore_opening_sarkaz_fragment,
+    restore_opening_yan_pending,
+)
 
 router = APIRouter()
 
@@ -76,10 +83,15 @@ async def account_syncData(request: Request):
             grant_opening_cosmetic(player_data, "HOME_BACKGROUND", "bg_anniversary_1", t)
         refresh_opening_retro_coins(player_data, t)
         refresh_opening_cash_progress(player_data)
-        settle_expired_contracts(player_data, t)
+        refresh_contract_wallet(player_data, t)
         unlock_opening_stages(player_data)
         refresh_opening_missions(player_data)
         initialize_open_linkage_pity(player_data)
+        refresh_opening_recruit_quotes(player_data)
+        refresh_opening_blackflow_trade_shop(player_data)
+        restore_opening_sarkaz_fragment(player_data)
+        restore_opening_yan_pending(player_data)
+        clear_opening_replay_seqs(player_data)
     player_data["status"]["lastRefreshTs"] = t
 
     battle_replay_lst = await player_data.battle_replay_manager.get_battle_replay_lst()

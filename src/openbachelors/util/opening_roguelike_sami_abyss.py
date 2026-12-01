@@ -97,25 +97,3 @@ def sami_abyss_after_urgent(
 
 def sami_abyss_ready(route, relic_ids) -> bool:
     return _phase(route) == "claimed" and _GIFT in relic_ids
-
-
-def sami_abyss_reduce_chaos(chaos, *, band_sizes) -> dict | None:
-    if len(chaos["chaosList"]):
-        return None
-
-    before = level = chaos["level"]
-    band_begin = sum(band_sizes[:level])
-    total = band_begin + chaos["value"]
-    remaining = max(0, total - _CHAOS_CHANGE)
-    while level and remaining < band_begin:
-        level -= 1
-        band_begin -= band_sizes[level]
-
-    return {
-        "level": level,
-        "value": remaining - band_begin,
-        "curMaxValue": band_sizes[level],
-        "deltaChaos": {
-            "dValue": remaining - total, "preLevel": before, "afterLevel": level, "dChaos": [],
-        },
-    }

@@ -103,12 +103,19 @@ def add_blackflow_scout(zone, node_index):
     origin["next"].append(position)
 
 
+def client_choice_preview(pending):
+    """Stored reward previews use the client's reward type ITEM, which its parser needs; costs keep the item-table type."""
+    for additional in pending["content"]["scene"]["choiceAdditional"].values():
+        additional["rewards"] = [{**row, "type": "ITEM"} for row in additional["rewards"]]
+    return pending
+
+
 def blackflow_choice_pending(scene_id):
     choices = BLACKFLOW_SCENES[scene_id]
     additional = {choice: {"costs": [], "rewards": []} for choice in choices}
     if BLACKFLOW_SCOUT_REST in additional:
-        additional[BLACKFLOW_SCOUT_REST]["rewards"] = [{"id": "rogue_6_population", "count": 2, "type": "POPULATION"}]
-    return {
+        additional[BLACKFLOW_SCOUT_REST]["rewards"] = [{"id": "rogue_6_population", "count": 2}]
+    return client_choice_preview({
         "index": "e_7",
         "type": "SCENE",
         "content": {"scene": {
@@ -116,4 +123,4 @@ def blackflow_choice_pending(scene_id):
             "choices": dict.fromkeys(choices, 1),
             "choiceAdditional": additional,
         }},
-    }
+    })

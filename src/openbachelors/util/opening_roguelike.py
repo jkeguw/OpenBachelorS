@@ -10,8 +10,10 @@ from .const_json_loader import const_json_loader
 from .faketime import faketime
 from .helper import decode_battle_log
 from .opening_drops import grant_battle_item
+from .opening_roguelike_shop_event import is_shop_event
 from .opening_mission import grant_mission_reward
 from .opening_profile_cosmetics import CosmeticGrantResult, grant_opening_cosmetic
+from .opening_roguelike_band_unlock import settle_opening_roguelike_bands
 from .opening_roguelike_blackflow_endings import BLACKFLOW_ENDING_FLOOR, blackflow_ending_destination
 from .opening_roguelike_challenge import (
     SAMI_MERCHANT,
@@ -184,7 +186,9 @@ def opening_roguelike_pending(current, kind):
     if player is None:
         return None
     pending = player["pending"]
-    return pending[0] if len(pending) and pending[0]["type"] == kind else None
+    if not len(pending):
+        return None
+    return pending[0] if pending[0]["type"] == kind or (kind == "SHOP" and is_shop_event(pending[0])) else None
 
 
 def queue_opening_roguelike_settlement(player_data, ending=None):
@@ -204,6 +208,8 @@ def queue_opening_roguelike_settlement(player_data, ending=None):
     portal = sarkaz_angel_portal_context(progress.get(SARKAZ_ANGEL), zone_index=zone)
     if game["theme"] == "rogue_4" and portal is not None:
         level, end_zone_id = portal["floor"], portal["zoneId"]
+    elif game["theme"] == "rogue_4" and progress.get("portalTrip", {}).get("zone") == zone:
+        level, end_zone_id = progress["portalTrip"]["floor"], current["map"]["zones"][str(zone)]["id"]
     elif game["theme"] == "rogue_4" and (
         level == 6 and progress.get(SARKAZ_LOTUS, {}).get("phase") == "finale"
         or level in (6, 7) and progress.get(SARKAZ_IMPECCABLE, {}).get("phase") == "finale"
@@ -337,6 +343,7 @@ def settle_opening_roguelike(player_data):
         started=started,
     )
     theme_id = brief["theme"]
+    settle_opening_roguelike_bands(player_data, theme_id, theme, brief, record, current, started=started)
     if brief["mode"] == "NORMAL" and settled_ending is not None and (
         theme_id == "rogue_4" or (
             theme_id == "rogue_3" and settled_ending in (

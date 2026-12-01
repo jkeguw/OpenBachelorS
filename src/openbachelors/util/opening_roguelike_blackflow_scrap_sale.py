@@ -1,4 +1,27 @@
-from .opening_roguelike_blackflow_scrap import BLACKFLOW_WHEEL, scrap_catalogue
+from .opening_roguelike_blackflow_scrap import (
+    BLACKFLOW_MOSS,
+    BLACKFLOW_MOSS_BALL,
+    BLACKFLOW_TRAVEL_FLUFF,
+    BLACKFLOW_WHEEL,
+    remaining_scrap_uses,
+    scrap_catalogue,
+)
+
+
+def blackflow_scrap_sale_price(item):
+    item_id = item["id"]
+    if item_id in (BLACKFLOW_MOSS, BLACKFLOW_MOSS_BALL, BLACKFLOW_TRAVEL_FLUFF):
+        return item["value"]
+    if item_id == BLACKFLOW_WHEEL:
+        wheel = scrap_catalogue()["moveScrapData"][BLACKFLOW_WHEEL]
+        if remaining_scrap_uses(item) > 0:
+            return wheel["sellPrice"]
+
+
+def blackflow_trade_bonus(receipts, zone, node_id, sold):
+    before = sum(len(receipt["instIds"]) for receipt in receipts
+                 if receipt["zone"] == zone and receipt["nodeId"] == node_id)
+    return 8 if before < 3 <= before + sold else 0
 
 
 def quote_blackflow_scrap_sale(scrap, recycle):
@@ -11,22 +34,18 @@ def quote_blackflow_scrap_sale(scrap, recycle):
         return None
 
     inventory = scrap["inventory"]
-    wheel = scrap_catalogue()["moveScrapData"][BLACKFLOW_WHEEL]
-    price = wheel["sellPrice"]
     items = []
     for inst_id in recycle:
         if inst_id not in inventory:
             return None
         item = inventory[inst_id]
-        if (
-            "instId" not in item or item["instId"] != inst_id
-            or item["id"] != BLACKFLOW_WHEEL or item["useCnt"] >= wheel["count"]
-        ):
+        price = blackflow_scrap_sale_price(item)
+        if "instId" not in item or item["instId"] != inst_id or price is None:
             return None
-        items.append({"instId": inst_id, "itemId": BLACKFLOW_WHEEL, "gold": price})
+        items.append({"instId": inst_id, "itemId": item["id"], "gold": price})
 
     active = scrap["activeVehicle"] if "activeVehicle" in scrap else {}
     clears_active = (
         "instId" in active and not active["isWalk"] and active["instId"] in selected
     )
-    return {"items": items, "gold": price * len(items), "clearsActiveVehicle": clears_active}
+    return {"items": items, "gold": sum(item["gold"] for item in items), "clearsActiveVehicle": clears_active}

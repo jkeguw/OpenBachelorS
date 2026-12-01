@@ -110,12 +110,12 @@ def guide_target_met(player_data, rule, stages, counters):
     if jump_type == "MAIN_STAGE":
         if "突袭" in description:
             table = const_json_loader[STAGE_TABLE]["stages"]
+            zone_id = table[stage_id]["zoneId"]
             return any(
-                key.startswith("main_00-")
+                stage["state"] >= STAGE_STATES["PASS"]
                 and key in table
-                and table[key]["mainStageId"] != key
+                and table[key]["zoneId"] == zone_id
                 and table[key]["difficulty"] == "FOUR_STAR"
-                and stage["state"] >= 2
                 for key, stage in stages.items()
             )
         return stages.get(stage_id, {}).get("state", 0) >= 2

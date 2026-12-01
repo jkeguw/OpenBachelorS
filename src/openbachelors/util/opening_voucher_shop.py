@@ -6,7 +6,9 @@ from .gacha_schedule import (
     SHOP_CLIENT_TABLE, contract_shop_window, load_schedule, load_schedule_for_settlement,
     schedule_supported,
 )
-from .opening_mission import ITEM_TABLE, grant_mission_reward, record_opening_mission_progress
+from .opening_mission import (
+    ITEM_TABLE, grant_mission_consumable, grant_mission_reward, record_opening_mission_progress,
+)
 from .opening_shop import MONTHLY_RESET_OFFSET, opening_good_remaining, opening_shop_month
 from .operator_reward import award_opening_operator
 
@@ -220,19 +222,51 @@ def contract_shop_windows(*, settling=False):
         yield pool_id, shop["LMTGSId"], start, end
 
 
-def settle_expired_contracts(player_data, timestamp):
+def refresh_contract_wallet(player_data, timestamp, *, draw_currency=None, draw_count=0):
     inventory = player_data["inventory"]
-    expired = [
-        currency for _, currency, _, end in contract_shop_windows(settling=True)
-        if timestamp > end and currency in inventory and inventory[currency] > 0
-    ]
+    consumables = player_data["consumable"]
+    expired = 0
+    # Managed startup resolves the effective schedule after profile migration.
+    for _, currency, _, end in contract_shop_windows(settling=True):
+        count = 0
+        if currency in inventory:
+            count = inventory[currency]
+            del inventory[currency]
+        if currency == draw_currency:
+            count += draw_count
+        stock = consumables[currency] if currency in consumables else ()
+        if timestamp > end:
+            expired += count
+            for _, entry in stock:
+                if entry["count"] > 0:
+                    expired += entry["count"]
+                    entry["count"] = 0
+            continue
+        for _, entry in stock:
+            if entry["count"] > 0 and entry["ts"] != end:
+                entry["ts"] = end
+        if count > 0:
+            grant_mission_consumable(player_data, currency, count, end)
     if not expired:
         return
     ratio = const_json_loader[GAMEDATA_CONST]["LMTGSToEPGSRatio"]
-    models = sum(inventory[currency] for currency in expired) * ratio
-    inventory["EPGS_COIN"] = (inventory["EPGS_COIN"] if "EPGS_COIN" in inventory else 0) + models
-    for currency in expired:
-        inventory[currency] = 0
+    models = inventory["EPGS_COIN"] if "EPGS_COIN" in inventory else 0
+    inventory["EPGS_COIN"] = models + expired * ratio
+
+
+def _spend_contracts(player_data, currency, count, timestamp):
+    consumables = player_data["consumable"]
+    stock = consumables[currency] if currency in consumables else ()
+    entries = [entry for _, entry in stock if entry["count"] > 0 and timestamp <= entry["ts"]]
+    if sum(entry["count"] for entry in entries) < count:
+        return False
+    for entry in entries:
+        spent = min(count, entry["count"])
+        entry["count"] -= spent
+        count -= spent
+        if not count:
+            break
+    return True
 
 
 def limited_series(day):
@@ -344,22 +378,25 @@ def buy_voucher_good(player_data, category, goods, good_id, count, timestamp):
     good = next((row for row in goods if row["goodId"] == good_id), None)
     if good is None or type(count) is not int or count <= 0:
         return {"result": 1, "error": "Unknown shop good"}
-    if category == "CLASSIC":
-        wallet, currency = player_data["status"], "classicShard"
-    else:
-        wallet = player_data["inventory"]
-        currency = {"EPGS": "EPGS_COIN", "REP": "REP_COIN"}.get(category, good.get("LMTGSId"))
     item = good["item"]
     if good["availCount"] >= 0:
         shop = voucher_shop(player_data, category)
         remaining = opening_good_remaining(shop, good)
         if count > remaining:
             return {"result": 1, "error": "Good sold out"}
-    balance = wallet[currency] if currency in wallet else 0
     price = good["price"] * count
-    if balance < price:
-        return {"result": 1, "error": "Not enough currency"}
-    wallet[currency] = balance - price
+    if category == "LMTGS":
+        if not _spend_contracts(player_data, good["LMTGSId"], price, timestamp):
+            return {"result": 1, "error": "Not enough currency"}
+    else:
+        if category == "CLASSIC":
+            wallet, currency = player_data["status"], "classicShard"
+        else:
+            wallet, currency = player_data["inventory"], {"EPGS": "EPGS_COIN", "REP": "REP_COIN"}[category]
+        balance = wallet[currency] if currency in wallet else 0
+        if balance < price:
+            return {"result": 1, "error": "Not enough currency"}
+        wallet[currency] = balance - price
     items = []
     if item["type"] == "CHAR":
         for _ in range(count):

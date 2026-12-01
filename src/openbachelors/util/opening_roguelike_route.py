@@ -1,3 +1,5 @@
+from copy import deepcopy
+
 from ..const.filepath import ROGUELIKE_TOPIC_TABLE
 from .const_json_loader import const_json_loader
 from .opening_roguelike import opening_roguelike_theme
@@ -5,6 +7,7 @@ from .opening_roguelike import opening_roguelike_theme
 
 THEME_ROUTE = "themeRoute"
 STORY = 32768
+MAX_ROWS = 4
 
 
 def theme_module(theme, key):
@@ -69,3 +72,38 @@ def put_route_finale(zone, node_index, boss_type, story, stage):
         index = node_index(terminal_column, 0)
         nodes[index] = {"index": index, "pos": pos, "next": [boss["pos"]]}
         put_scene(nodes[index], STORY, story)
+
+
+def add_route_exit(zone, node_index, node, anchor_pos, row=None):
+    """Lead node into a copy of the chain starting at anchor_pos, laid one column to its right."""
+    nodes = zone["nodes"]
+    node = nodes[node_index(node["pos"]["x"], node["pos"]["y"])]
+    row = node["pos"]["y"] if row is None else row
+    if not 0 <= row < MAX_ROWS:
+        raise ValueError(f"Row {row} is outside the floor")
+    chain = [nodes[node_index(anchor_pos["x"], anchor_pos["y"])]]
+    while "zone_end" not in chain[-1] and len(chain[-1]["next"]) > 0:
+        if len(chain[-1]["next"]) != 1:
+            raise ValueError(f"Node {chain[-1]['index']} branches")
+        step = chain[-1]["next"][0]
+        if step["x"] != chain[-1]["pos"]["x"] + 1:
+            raise ValueError(f"Node {chain[-1]['index']} does not lead to the next column")
+        chain.append(nodes[node_index(step["x"], step["y"])])
+    cells = [{"x": node["pos"]["x"] + 1 + offset, "y": row} for offset in range(len(chain))]
+    if any(node_index(cell["x"], cell["y"]) in nodes for cell in cells):
+        raise ValueError(f"A cell of the exit chain at row {row} is taken")
+    lines = node["next"].copy()
+    for offset, (original, cell) in enumerate(zip(chain, cells)):
+        copy = {
+            "index": node_index(cell["x"], cell["y"]), "pos": cell.copy(),
+            "next": [cells[offset + 1].copy()] if offset + 1 < len(cells) else [],
+            "type": original["type"],
+        }
+        for field in ("stage", "realContent", "zone_end"):
+            if field in original:
+                copy[field] = deepcopy(original[field])
+        nodes[copy["index"]] = copy
+    first = cells[0]
+    if not any(line["x"] == first["x"] and line["y"] == first["y"] for line in lines):
+        node["next"] = [*lines, first.copy()]
+    return first.copy()

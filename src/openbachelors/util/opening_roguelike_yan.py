@@ -1,3 +1,7 @@
+import logging
+from random import Random
+
+from .opening_mission import copy_mission_state
 from .opening_roguelike import (
     NORMAL_ENDING_TIMES,
     RUN_PROGRESS,
@@ -6,8 +10,13 @@ from .opening_roguelike import (
     queue_opening_roguelike_settlement,
     record_opening_roguelike_visit,
 )
-from .opening_roguelike_items import apply_run_resource
-from .opening_roguelike_scene import INCIDENT
+from .faketime import faketime
+from .opening_roguelike_expedition import merged_return_report, return_report_chars
+from .opening_roguelike_items import DIRECT_RESOURCES, apply_run_resource
+from .opening_roguelike_recruit import candle_recruit_delta
+from .opening_roguelike_route import add_route_exit
+from .opening_roguelike_scene import INCIDENT, client_reward_preview
+from .opening_roguelike_shop_event import shop_content
 from .opening_roguelike_yan_body import (
     yan_body_after_battle,
     yan_body_choice,
@@ -16,6 +25,7 @@ from .opening_roguelike_yan_body import (
     yan_body_sky_ready,
 )
 from .opening_roguelike_yan_candle import (
+    YAN_CANDLE_BUFF,
     YAN_CANDLE_TICKET,
     YAN_SCOUT_CHOICE,
     yan_candle_available,
@@ -52,11 +62,51 @@ from .opening_roguelike_yan_seventh_floor import (
     yan_fifth_squad,
 )
 from .opening_roguelike_yan_copper import (
+    DIVINATION_KIT,
+    FREEZE_TALENT,
     confirm_yan_sky_draw,
+    enable_yan_redraw_freeze,
+    grant_yan_divination_kit,
+    initialize_yan_squad_copper,
+    next_yan_coin_key,
     put_back_yan_sky_copper,
-    start_yan_sky_draw,
+    redraw_yan_copper,
+    sync_yan_redraw_cost,
+    yan_change_target,
+    yan_divination_kit_gain,
+    yan_draw_event,
+    yan_drawn_keys,
+    yan_drawn_levels,
+    yan_freeze_price,
+    yan_gild_target,
+    yan_redraw_price,
+)
+from .opening_roguelike_yan_nodes import HOSTED_DRAW, YanNodeHooks
+from .opening_roguelike_yan_refresh import spend_yan_kit, yan_kit_count
+from .opening_roguelike_yan_squads import apply_yan_merchant_discount, yan_squad_buffs
+from .opening_roguelike_yan_stash import (
+    REMIX_BAND,
+    STASH_FLOOR,
+    STASH_HEAL,
+    STASH_KEY,
+    STASH_LIMIT_KEY,
+    STASH_LEAVE_CHOICE,
+    STASH_NODE,
+    STASH_NODE_POSITION,
+    STASH_SCENE,
+    STASH_STATE,
+    STASH_TALENTS,
+    STASH_USE_CHOICE,
+    yan_floor_stash_grants,
+    yan_stash_entry,
+    yan_stash_limit,
+    yan_stash_node_hope,
+    yan_stash_talents_apply,
+    yan_stash_use_event,
 )
 
+
+logger = logging.getLogger(__name__)
 
 THEME = "rogue_5"
 ROUTE = "yanRoute"
@@ -80,6 +130,11 @@ SCOUT_SENT = "scene_ro5_scout_3"
 SMOKE = "rogue_5_relic_legacy_151"
 CANDLE_CAMP = "scene_ro5_camp1_enter"
 CANDLE_CAMP_DONE = "scene_ro5_camp1_1"
+GILD_HOST = "scene_ro5_gild1_enter"
+GILD_DONE = "scene_ro5_gild1_5"
+GILD_LEFT = "scene_ro5_gild1_1"
+YAN_COPPER_SCREENS = ("DRAW_COPPER", "CHANGE_COPPER", "GILD_COPPER")
+SNAPSHOT_TALENTS = STASH_TALENTS | {FREEZE_TALENT}
 CANDLE_BORROW = "choice_ro5_camp1_3"
 BOARD = "scene_ro5_bosslokk_enter"
 BOARD_OPEN = "scene_ro5_bosslokk_1"
@@ -153,6 +208,9 @@ SCENE_CHOICES = {
     SCOUT_SENT: ("choice_leave",),
     CANDLE_CAMP: (CANDLE_BORROW, "choice_leave"),
     CANDLE_CAMP_DONE: ("choice_leave",),
+    GILD_HOST: ("choice_leave",),
+    GILD_DONE: ("choice_leave",),
+    GILD_LEFT: ("choice_leave",),
     BOARD: (BOARD_FLIP, "choice_leave"),
     BOARD_OPEN: (BOARD_TAKE, "choice_leave"),
     BOARD_TAKEN: ("choice_leave",),
@@ -181,12 +239,13 @@ def add_sky_detour(nodes, node_index, shop_type, *, offer_moth=False):
     scout = add_yan_node(nodes, node_index, 5, 2, INCIDENT, realContent={"scene": SCOUT})
     exit_node = add_yan_node(nodes, node_index, 6, 2, shop_type, zone_end=True)
     portal["next"] = [merchant["pos"], exit_node["pos"]]
+    merchant["next"] = [scout["pos"]]
+    scout["next"] = [exit_node["pos"]]
     if offer_moth:
         moth = add_yan_node(nodes, node_index, 4, 1, INCIDENT, realContent={"scene": MOTH})
         portal["next"].append(moth["pos"])
-        moth["next"] = [merchant["pos"], ordinary_exit["pos"]]
-    merchant["next"] = [scout["pos"]]
-    scout["next"] = [exit_node["pos"]]
+        add_route_exit({"nodes": nodes}, node_index, moth, merchant["pos"])
+        moth["next"].append(ordinary_exit["pos"])
     for node in nodes.values():
         if node["pos"]["x"] == 2:
             node["next"].append(portal["pos"])
@@ -194,24 +253,27 @@ def add_sky_detour(nodes, node_index, shop_type, *, offer_moth=False):
 
 def add_yan_candle_scout(nodes, node_index, floor):
     if floor == 3:
-        onward = next(node for node in nodes.values() if node["pos"] == {"x": 3, "y": 0})
+        scout = add_yan_node(nodes, node_index, 2, 3, INCIDENT, realContent={"scene": SCOUT})
+        scout["next"] = [nodes[node_index(3, 0)]["pos"]]
+        column = 1
     else:
         onward = next(node for node in nodes.values() if node.get("zone_end"))
-    scout = add_yan_node(nodes, node_index, 3, 1, INCIDENT, realContent={"scene": SCOUT})
-    scout["next"] = [onward["pos"]]
+        scout = add_yan_node(nodes, node_index, 3, 1, INCIDENT, realContent={"scene": SCOUT})
+        add_route_exit({"nodes": nodes}, node_index, scout, onward["pos"])
+        column = 2
     for node in nodes.values():
-        if node["pos"]["x"] == 2:
+        if node["pos"]["x"] == column:
             node["next"].append(scout["pos"])
 
 
 def add_yan_clarity_detour(nodes, node_index):
     portal = nodes[node_index(3, 2)]
     exit_pos = nodes[node_index(6, 2)]["pos"]
-    camp = add_yan_node(nodes, node_index, 3, 1, INCIDENT, realContent={"scene": CANDLE_CAMP})
+    camp = add_yan_node(nodes, node_index, 2, 3, INCIDENT, realContent={"scene": CANDLE_CAMP})
     board = add_yan_node(nodes, node_index, 4, 3, INCIDENT, realContent={"scene": BOARD})
     clarity = add_yan_node(nodes, node_index, 5, 3, INCIDENT, realContent={"scene": CLARITY_CAMP})
     for node in nodes.values():
-        if node["pos"]["x"] == 2:
+        if node["pos"]["x"] == 1:
             node["next"].append(camp["pos"])
     camp["next"] = [portal["pos"]]
     portal["next"].append(board["pos"])
@@ -255,21 +317,30 @@ def add_yan_memory_market(nodes, node_index, state):
     portal = add_yan_node(nodes, node_index, 3, 2, INCIDENT, realContent={"scene": PORTAL})
     market = add_yan_node(nodes, node_index, 4, 2, INCIDENT, realContent={"scene": MEMORY_MARKET})
     for node in nodes.values():
-        if node["pos"]["x"] == 2 or node.get("realContent", {}).get("scene") == SCOUT:
+        if node["pos"]["x"] == 2:
             node["next"].append(portal["pos"])
-    portal["next"] = [market["pos"], boss["pos"]]
+    portal["next"] = [market["pos"]]
+    add_route_exit({"nodes": nodes}, node_index, portal, boss["pos"], row=3)
     market["next"] = [boss["pos"]]
     state.update(portalNodeId=portal["index"], marketNodeId=market["index"])
 
 
 def add_yan_recording_gate(nodes, node_index, state):
-    onward = nodes[node_index(3, 0)]["pos"]
     gate = add_yan_node(nodes, node_index, 3, 1, INCIDENT, realContent={"scene": MEMORY_GAZE})
     for node in nodes.values():
         if node["pos"]["x"] == 2:
             node["next"].append(gate["pos"])
-    gate["next"] = [onward]
+    add_route_exit({"nodes": nodes}, node_index, gate, nodes[node_index(3, 0)]["pos"])
     state["gazeNodeId"] = gate["index"]
+
+
+def add_yan_stash_node(nodes, node_index):
+    x, y = STASH_NODE_POSITION
+    if node_index(x, y) in nodes or node_index(0, 0) not in nodes:
+        return
+    stash = add_yan_node(nodes, node_index, x, y, STASH_NODE, realContent={"scene": STASH_SCENE})
+    nodes[node_index(0, 0)]["next"].append(stash["pos"].copy())
+    stash["next"] = [node["pos"].copy() for node in nodes.values() if node["pos"]["x"] == x + 1]
 
 
 def build_yan_fifth_zone(zone, node_index, boss_type, state):
@@ -282,13 +353,59 @@ def build_yan_fifth_zone(zone, node_index, boss_type, state):
     return zone
 
 
-class YanOpeningRoute:
+class YanOpeningRoute(YanNodeHooks):
     def yan_route(self):
         if self.procedural_seed() is not None:
             return self.player_data.extra_save.save_obj[RUN_PROGRESS].get(ROUTE)
 
+    def rlv2_createGame(self):
+        super().rlv2_createGame()
+        if self.procedural_seed() is not None:
+            current = self.player_data["rlv2"]["current"]
+            self.yan_stash_state()["talents"] = sorted(self.yan_live_talents(current) & SNAPSHOT_TALENTS)
+        self.yan_ensure_stash()
+
+    def add_run_relic(self, item_id):
+        slot = super().add_run_relic(item_id)
+        self.yan_ensure_stash()
+        theme = opening_roguelike_theme(THEME)
+        if self.procedural_seed() is not None and item_id in theme["relics"]:
+            for count in yan_divination_kit_gain(theme, item_id):
+                grant_yan_divination_kit(self.player_data["rlv2"]["current"], count)
+        return slot
+
+    def open_run_ticket(self, ticket_id):
+        self.yan_ensure_stash()
+        return super().open_run_ticket(ticket_id)
+
+    def node_type_name(self, node):
+        return "STASHED_RECRUIT" if node["type"] == STASH_NODE else super().node_type_name(node)
+
+    def rlv2_chooseInitialRelic(self):
+        current = self.player_data["rlv2"]["current"]
+        selecting_squad = (
+            self.procedural_seed() is not None and current["game"]["mode"] in ("NORMAL", "MONTH_TEAM")
+            and opening_roguelike_pending(current, "GAME_INIT_RELIC") is not None
+        )
+        if selecting_squad:
+            offered = opening_roguelike_pending(current, "GAME_INIT_RELIC")["content"]["initRelic"]["items"]
+            select = str(self.request_json["select"])
+            if select in offered and self.band_is_locked(offered[select]["id"]):
+                self.response.update(result=1, error="Integrated Strategies squad is locked")
+                return
+        self.yan_resolve_remix_band(current)
+        super().rlv2_chooseInitialRelic()
+        if selecting_squad and opening_roguelike_pending(current, "GAME_INIT_RELIC") is None:
+            initialize_yan_squad_copper(current)
+            if FREEZE_TALENT in self.yan_unlocked_talents(current):
+                enable_yan_redraw_freeze(current)
+
     def rlv2_finishEvent(self):
         current = self.player_data["rlv2"]["current"]
+        if self.procedural_seed() is not None and opening_roguelike_pending(current, "USE_STASHED_TICKET"):
+            player = current["player"]
+            player["pending"] = player["pending"].copy()[1:]
+            return False
         if (
             self.procedural_seed() is not None and not len(current["map"]["zones"])
             and current["game"]["mode"] == "NORMAL" and current["game"]["predefined"] is None
@@ -314,6 +431,8 @@ class YanOpeningRoute:
         return super().rlv2_finishEvent()
 
     def prepare_procedural_floor(self, zone, floor, types):
+        if floor == STASH_FLOOR:
+            add_yan_stash_node(zone["nodes"], self.get_node_idx)
         route = self.yan_route()
         if route is None:
             return zone
@@ -332,10 +451,7 @@ class YanOpeningRoute:
             if clarity is not None:
                 add_yan_clarity_detour(zone["nodes"], self.get_node_idx)
         elif floor == 5 or (floor == 6 and scrolled) or clarity_finale:
-            body_finale = (
-                body if floor == 5 and self.yan_body_committed(route)
-                and self.yan_has_relic(INK) and not self.yan_e4_committed(route) else None
-            )
+            body_finale = self.yan_body_finale(route, floor)
             zone["nodes"] = set_yan_finale(
                 zone["nodes"], self.get_node_idx, types["boss"], floor, scrolled,
                 body=body_finale, clarity=clarity_finale,
@@ -348,6 +464,17 @@ class YanOpeningRoute:
             elif floor == 5 and memory["phase"] == "scope_owned" and self.yan_has_relic(YAN_SCOPE):
                 add_yan_recording_gate(zone["nodes"], self.get_node_idx, memory)
         return zone
+
+    def yan_body_finale(self, route, floor):
+        if (
+            floor == 5 and self.yan_body_committed(route)
+            and self.yan_has_relic(INK) and not self.yan_e4_committed(route)
+        ):
+            return route["body"]
+
+    def allows_floor_nodes(self, zone, floor):
+        route = self.yan_route()
+        return route is None or self.yan_body_finale(route, floor) is None
 
     def yan_has_relic(self, item_id):
         current = self.player_data["rlv2"]["current"]
@@ -425,15 +552,24 @@ class YanOpeningRoute:
         return True
 
     def rlv2_moveTo(self):
+        self.yan_ensure_stash()
         super().rlv2_moveTo()
         route = self.yan_route()
-        if route is None or self.replay_delta is not None or self.response.get("result") == 1:
+        if self.replay_delta is not None or self.response.get("result") == 1:
+            return
+        if self.procedural_seed() is not None and self.get_current_node()["type"] == STASH_NODE:
+            current = self.player_data["rlv2"]["current"]
+            self.yan_enter_stash_node(current)
+            return self.show_yan_stash_scene(current)
+        if route is None:
             return
         node = self.get_current_node()
         self.yan_put_back_memory_coins_if_left(route, node)
-        if "realContent" not in node or "scene" not in node["realContent"]:
+        if self.hosted_kind(node) or "realContent" not in node or "scene" not in node["realContent"]:
             return
         scene_id = node["realContent"]["scene"]
+        if scene_id not in SCENE_CHOICES:
+            return
         if (
             scene_id == SCOUT and not self.yan_early_candle_scout(route)
             and (not self.yan_has_relic(BOX) or self.yan_body_committed(route))
@@ -443,10 +579,17 @@ class YanOpeningRoute:
 
     def show_yan_scene(self, scene_id):
         current = self.player_data["rlv2"]["current"]
+        current["player"]["state"] = "PENDING"
+        current["player"]["pending"] = [self.yan_scene_event(scene_id)]
+
+    def yan_scene_event(self, scene_id):
+        current = self.player_data["rlv2"]["current"]
         choices = {}
         additional = {}
         route = self.yan_route()
         for choice in SCENE_CHOICES[scene_id]:
+            if choice == "choice_ro5_portal1_2" and route is not None and route["skyEntered"]:
+                continue
             if scene_id == SCOUT:
                 early_scout = self.yan_early_candle_scout(route)
                 if choice == YAN_SCOUT_CHOICE and not early_scout:
@@ -487,11 +630,10 @@ class YanOpeningRoute:
             elif choice in FIFTH_ACTIONS:
                 choices[choice] = int(self.yan_fifth_action(current, route, scene_id, choice) is not None)
             additional[choice] = {"costs": costs, "rewards": rewards}
-        current["player"]["state"] = "PENDING"
-        current["player"]["pending"] = [{
+        return client_reward_preview({
             "index": "e_7", "type": "SCENE",
             "content": {"scene": {"id": scene_id, "choices": choices, "choiceAdditional": additional}},
-        }]
+        })
 
     def yan_item(self, item_id, count):
         kind = opening_roguelike_theme(THEME)["items"][item_id]["type"]
@@ -502,9 +644,15 @@ class YanOpeningRoute:
 
     def rlv2_selectChoice(self):
         route = self.yan_route()
+        current = self.player_data["rlv2"]["current"]
+        self.yan_ensure_stash()
+        self.yan_dismiss_stash_use(current)
+        if (stash_scene := self.yan_stash_scene(current)) is not None:
+            return self.yan_select_stash(current, stash_scene)
+        if self.yan_leave_gild_scene(current) or self.yan_replay_sky_entry(current):
+            return None if self.replay_delta is None else self.movement_response()
         if route is None:
             return super().rlv2_selectChoice()
-        current = self.player_data["rlv2"]["current"]
         pending = opening_roguelike_pending(current, "SCENE")
         if pending is None:
             return self.yan_denied_choice()
@@ -564,7 +712,6 @@ class YanOpeningRoute:
                 return self.yan_denied_choice()
             route["embers"] -= SKY_EMBER_COST
             route["skyEntered"] = True
-            start_yan_sky_draw(current, self.procedural_seed())
             self.yan_record_item("item_spend", EMBERS, SKY_EMBER_COST, "yan_sky")
         elif choice == "choice_ro5_scout_4":
             if self.yan_body_committed(route) or self.yan_clarity_committed(route):
@@ -598,7 +745,9 @@ class YanOpeningRoute:
         elif scene_id == MOTH and choice == "choice_leave":
             route["body"]["phase"] = "offered"
         self.record_node_fact("choice_resolve", sceneId=scene_id, choiceId=choice)
-        if choice in ("choice_ro5_scout_4", "choice_ro5_portal1_2"):
+        if choice == "choice_ro5_portal1_2":
+            return self.yan_enter_sky(current, route)
+        if choice == "choice_ro5_scout_4":
             return
         next_scene = opening_roguelike_theme(THEME)["choices"][choice]["nextSceneId"]
         if next_scene is not None:
@@ -665,12 +814,13 @@ class YanOpeningRoute:
         self.leave_node()
 
     def yan_start_expedition(self, current):
-        current["player"]["pending"] = [{
-            "index": "e_7", "type": "EXPEDITION",
+        player = current["player"]
+        player["pending"] = [{
+            "index": "e_8", "type": "EXPEDITION",
             "content": {"expedition": {
                 "type": "GUIDED", "cost": 0, "priceId": None, "_choiceId": "choice_ro5_scout_4",
             }},
-        }]
+        }, *player["pending"].copy()]
 
     def rlv2_expeditionChoice(self):
         route = self.yan_route()
@@ -686,7 +836,7 @@ class YanOpeningRoute:
         ):
             return self.yan_denied_choice()
         if self.request_json.get("leave"):
-            self.yan_finish_node(current)
+            self.show_yan_scene(SCOUT)
             return
         choice = str(self.request_json.get("choice"))
         if choice not in current["troop"]["chars"]:
@@ -718,12 +868,39 @@ class YanOpeningRoute:
         self.record_node_fact("yan_sky_enter", zoneId=SKY_ZONE)
 
     def rlv2_confirmYanSkyDraw(self):
+        if self.confirm_hosted_draw():
+            return
         route = self.yan_route()
         current = self.player_data["rlv2"]["current"]
         pending = opening_roguelike_pending(current, "DRAW_COPPER")
         if route is None or not route["skyEntered"] or pending is None:
             return self.yan_denied_choice()
+        self.yan_settle_sky_draw(current, route, pending)
+        self.show_yan_scene(PORTAL_READY)
+
+    def yan_enter_sky(self, current, route):
+        """地镇 「睁开双眼」: draw the sky coins on the server, as no draw screen can show them in a scene."""
+        self.yan_settle_sky_draw(current, route, yan_draw_event(current, f"{self.procedural_seed()}:yan-sky"))
+        self.yan_finish_node(current)
+        position = current["player"]["cursor"]["position"]
+        self.yan_stash_state()["skySettled"] = [current["player"]["cursor"]["zone"], position.copy()]
+
+    def yan_replay_sky_entry(self, current):
+        """A retried 「睁开双眼」 after the draw settled; False when the request is not one."""
+        player = current["player"]
+        cursor = player["cursor"]
+        if (
+            self.request_json.get("choice") != "choice_ro5_portal1_2" or self.procedural_seed() is None
+            or player["pending"] or player["state"] != "WAIT_MOVE" or cursor["position"] is None
+            or self.yan_stash_state().get("skySettled") != [cursor["zone"], cursor["position"].copy()]
+        ):
+            return False
+        self.yan_replay_state(current, grants=True)
+        return True
+
+    def yan_settle_sky_draw(self, current, route, pending):
         gained = confirm_yan_sky_draw(current, pending)
+        self.yan_sync_redraw_cost(current)
         body = route.get("body")
         if body is not None:
             node = self.get_current_node()
@@ -764,7 +941,6 @@ class YanOpeningRoute:
         self.response["items"] = gained
         for reward in gained:
             self.yan_record_item("item_gain", reward["id"], reward["count"], "yan_copper")
-        self.yan_finish_node(current)
 
     def rlv2_shopAction(self):
         route = self.yan_route()
@@ -772,7 +948,7 @@ class YanOpeningRoute:
             current = self.player_data["rlv2"]["current"]
             shop = opening_roguelike_pending(current, "SHOP")
             if shop is not None and (
-                shop["content"]["shop"]["id"] == SKY_SHOP or "zone_end" in self.get_current_node()
+                shop_content(shop)["id"] == SKY_SHOP or "zone_end" in self.get_current_node()
             ):
                 put_back_yan_sky_copper(current)
                 route["skyEntered"] = False
@@ -782,7 +958,7 @@ class YanOpeningRoute:
         route = self.yan_route()
         current = self.player_data["rlv2"]["current"]
         pending = opening_roguelike_pending(current, "SHOP")
-        if route is None or pending is None or pending["content"]["shop"]["id"] != SKY_SHOP:
+        if route is None or pending is None or shop_content(pending)["id"] != SKY_SHOP:
             return self.yan_buy_normal_goods(current, route, pending)
         if self.yan_body_committed(route) or self.yan_clarity_committed(route):
             return self.yan_denied_choice()
@@ -816,8 +992,6 @@ class YanOpeningRoute:
         buffs = super().get_unkeep_buff()
         route = self.yan_route()
         body = route.get("body") if route is not None else None
-        if route is not None and self.yan_has_earned_moji(route):
-            buffs.extend(opening_roguelike_theme(THEME)["relics"][YAN_MOJI]["buffs"].copy())
         if body is None or body["phase"] != "ink":
             return buffs
         node = self.get_current_node()
@@ -913,6 +1087,8 @@ class YanOpeningRoute:
                 "index": str(len(goods)), "itemId": SMOKE, "count": 1, "priceId": "rogue_5_gold",
                 "priceCount": 8, "origCost": 8, "displayPriceChg": False, "_retainDiscount": 1,
             })
+        if self.procedural_seed() is not None:
+            apply_yan_merchant_discount(self.player_data["rlv2"]["current"], goods)
         return goods
 
     def yan_buy_normal_goods(self, current, route, pending):
@@ -921,7 +1097,7 @@ class YanOpeningRoute:
         indices = {str(index) for index in self.request_json.get("buy", ())}
         buying_smoke = any(
             good["itemId"] == SMOKE and good["count"] and good["index"] in indices
-            for _, good in pending["content"]["shop"]["goods"]
+            for _, good in shop_content(pending)["goods"]
         )
         if not buying_smoke:
             return super().buy_opening_goods()
@@ -946,6 +1122,8 @@ class YanOpeningRoute:
         player["pending"] = [event, *player["pending"].copy()]
 
     def rlv2_recruitChar(self):
+        if self.yan_is_stash_ticket(str(self.request_json.get("ticketIndex"))):
+            return self.yan_recruit_stashed()
         route = self.yan_route()
         if route is None or route.get("candle") is None:
             return super().rlv2_recruitChar()
@@ -983,12 +1161,514 @@ class YanOpeningRoute:
         self.record_node_fact("yan_candle", charInstId=actor, source=ticket["from"])
         self.response["chars"] = [actor_data]
 
+    def yan_stash_state(self):
+        return self.player_data.extra_save.save_obj[RUN_PROGRESS].setdefault(STASH_STATE, {})
+
+    def yan_ensure_stash(self):
+        if self.procedural_seed() is None:
+            return False
+        current = self.player_data["rlv2"]["current"]
+        inventory = current["inventory"]
+        if STASH_KEY not in inventory:
+            inventory[STASH_KEY] = []
+        limit = yan_stash_limit(
+            opening_roguelike_theme(THEME), self.yan_current_relic_ids(current),
+            self.get_difficulty_buff_lst(current["game"]["modeGrade"]), self.yan_unlocked_talents(current),
+            self.yan_stash_state().get("limitBonus", 0),
+        )
+        if STASH_LIMIT_KEY not in inventory or inventory[STASH_LIMIT_KEY] != limit:
+            inventory[STASH_LIMIT_KEY] = limit
+        if "copper" in current["module"]:
+            self.yan_sync_redraw_cost(current)
+        return True
+
+    def yan_unlocked_talents(self, current):
+        state = self.yan_stash_state()
+        return set(state["talents"]) if "talents" in state else self.yan_live_talents(current)
+
+    def yan_live_talents(self, current):
+        outer = self.player_data["rlv2"]["outer"]
+        if yan_stash_talents_apply(current["game"]) and THEME in outer and "unlocked" in outer[THEME]["buff"]:
+            return {talent for talent, owned in outer[THEME]["buff"]["unlocked"] if owned}
+        return set()
+
+    def yan_resolve_remix_band(self, current):
+        pending = opening_roguelike_pending(current, "GAME_INIT_RELIC")
+        select = str(self.request_json.get("select"))
+        if self.procedural_seed() is None or pending is None:
+            return
+        offered = pending["content"]["initRelic"]["items"]
+        if select not in offered or offered[select]["id"] != REMIX_BAND:
+            return
+        variants = sorted(
+            (band for band, ref in opening_roguelike_theme(THEME)["bandRef"]
+             if band != REMIX_BAND and ref["normalBandId"] == REMIX_BAND),
+            key=lambda band: int(band.rpartition("_")[-1]),
+        )
+        if variants:
+            events = current["player"]["pending"].copy()
+            events[0]["content"]["initRelic"]["items"][select]["id"] = Random(
+                f"{self.procedural_seed()}:yan-remix"
+            ).choice(variants)
+            current["player"]["pending"] = events
+
+    def yan_grant_floor_stash(self, current, zone_index):
+        if not self.yan_ensure_stash():
+            return
+        floors = self.yan_stash_state().setdefault("floorGrants", [])
+        if zone_index in floors:
+            return
+        floors.append(zone_index)
+        rules = [
+            (fields["id"]["valueStr"], int(fields["count"]["value"]))
+            for fields in yan_squad_buffs(current, "zone_into_reward_stash_recruit")
+        ]
+        entries = self.yan_stash_entries(current)
+        rng = Random(f"{self.procedural_seed()}:{zone_index}:yan-stash")
+        room = current["inventory"][STASH_LIMIT_KEY] - len(entries)
+        granted = yan_floor_stash_grants(opening_roguelike_theme(THEME), rules, room, rng)
+        if granted:
+            current["inventory"][STASH_KEY] = [*entries, *granted]
+            self.record_node_fact("stash_grant", stashIds=granted)
+
+    def yan_enter_stash_node(self, current):
+        key = f"{current['player']['cursor']['zone']}:{self.get_current_node()['index']}"
+        entered = self.yan_stash_state().setdefault("nodeHope", [])
+        if key in entered:
+            return
+        entered.append(key)
+        hope = yan_stash_node_hope(
+            opening_roguelike_theme(THEME), list(yan_squad_buffs(current, "node_into_reward")),
+            self.yan_unlocked_talents(current),
+        )
+        if hope:
+            apply_run_resource(current["player"]["property"], "POPULATION", hope)
+            self.response["items"] = [self.yan_item("rogue_5_population", hope)]
+            self.yan_record_item("item_gain", "rogue_5_population", hope, "yan_stash_node")
+
+    def yan_stash_entries(self, current):
+        return [*current["inventory"][STASH_KEY].copy()]
+
+    def yan_denied_stash(self):
+        self.response.update(result=1, error="Unavailable Yan recruit stash")
+
+    def yan_dismiss_stash_use(self, current):
+        if (
+            self.request_json.get("choice") == "choice_leave" and self.procedural_seed() is not None
+            and current["player"]["cursor"]["position"] is not None
+            and self.get_current_node()["type"] == STASH_NODE
+            and opening_roguelike_pending(current, "USE_STASHED_TICKET") is not None
+        ):
+            current["player"]["pending"] = current["player"]["pending"].copy()[1:]
+
+    def yan_stash_scene(self, current):
+        if self.procedural_seed() is None or current["player"]["cursor"]["position"] is None:
+            return None
+        pending = opening_roguelike_pending(current, "SCENE")
+        if pending is None or self.get_current_node()["type"] != STASH_NODE:
+            return None
+        return pending["content"]["scene"]
+
+    def show_yan_stash_scene(self, current):
+        entries = self.yan_stash_entries(current)
+        choices = {STASH_USE_CHOICE: int(bool(entries)), CANDLE_BORROW: 0, STASH_LEAVE_CHOICE: 1}
+        additional = {
+            STASH_USE_CHOICE: {"costs": [], "rewards": []},
+            CANDLE_BORROW: {"costs": [], "rewards": [self.yan_item(YAN_CANDLE_TICKET, 1)]},
+            STASH_LEAVE_CHOICE: {"costs": [], "rewards": [self.yan_item("rogue_5_hp", STASH_HEAL)]},
+        }
+        current["player"]["state"] = "PENDING"
+        current["player"]["pending"] = [client_reward_preview({
+            "index": "e_7", "type": "SCENE",
+            "content": {"scene": {"id": STASH_SCENE, "choices": choices, "choiceAdditional": additional}},
+        })]
+
+    def yan_select_stash(self, current, scene):
+        choice = self.request_json.get("choice")
+        if choice not in scene["choices"] or not scene["choices"][choice]:
+            return self.yan_denied_choice()
+        scene_id = scene["id"]
+        if scene_id == CANDLE_CAMP_DONE:
+            self.record_node_fact("choice_resolve", sceneId=scene_id, choiceId=choice)
+            return self.yan_finish_node(current)
+        if scene_id != STASH_SCENE:
+            return self.yan_denied_choice()
+        if choice == STASH_USE_CHOICE:
+            entries = self.yan_stash_entries(current)
+            self.show_yan_scene(CANDLE_CAMP_DONE)
+            player = current["player"]
+            event = yan_stash_use_event(len(entries), candle_recruit_delta(current, entries[0]))
+            player["pending"] = [event, *player["pending"].copy()]
+        elif choice == STASH_LEAVE_CHOICE:
+            prop = current["player"]["property"]
+            before = prop["hp"]["current"]
+            apply_run_resource(prop, "HP", STASH_HEAL)
+            if healed := prop["hp"]["current"] - before:
+                self.response["items"] = [self.yan_item("rogue_5_hp", healed)]
+                self.yan_record_item("item_gain", "rogue_5_hp", healed, "yan_stash")
+            self.show_yan_scene(CANDLE_CAMP_DONE)
+        else:
+            return self.yan_denied_choice()
+        self.record_node_fact("choice_resolve", sceneId=scene_id, choiceId=choice)
+
+    def rlv2_stashRecruitTicket(self):
+        if not self.yan_ensure_stash():
+            return self.yan_denied_stash()
+        current = self.player_data["rlv2"]["current"]
+        player = current["player"]
+        ticket_id = str(self.request_json.get("index"))
+        pending = opening_roguelike_pending(current, "RECRUIT")
+        tickets = current["inventory"]["recruit"]
+        if ticket_id in self.yan_stash_state().get("stashed", ()) and tickets[ticket_id]["state"] == 2:
+            return
+        if pending is None or pending["content"]["recruit"]["ticket"] != ticket_id or ticket_id not in tickets:
+            return self.yan_denied_stash()
+        ticket = tickets[ticket_id]
+        entries = self.yan_stash_entries(current)
+        stored = yan_stash_entry(opening_roguelike_theme(THEME), ticket)
+        if (
+            stored is None or ticket["state"] != 1 or ticket["from"] == "initial"
+            or any(event["type"] == "GAME_INIT_RECRUIT" for _, event in player["pending"])
+            or len(entries) >= current["inventory"][STASH_LIMIT_KEY]
+        ):
+            return self.yan_denied_stash()
+        ticket["state"] = 2
+        ticket["list"] = []
+        ticket["result"] = None
+        current["inventory"][STASH_KEY] = [*entries, stored]
+        player["pending"] = player["pending"].copy()[1:]
+        if not player["pending"]:
+            player["state"] = "WAIT_MOVE"
+        self.yan_stash_state().setdefault("stashed", []).append(ticket_id)
+        self.record_node_fact("stash_recruit", ticketId=ticket_id, stashId=stored)
+
+    def rlv2_useStashedTicket(self):
+        if not self.yan_ensure_stash():
+            return self.yan_denied_stash()
+        current = self.player_data["rlv2"]["current"]
+        player = current["player"]
+        requested = str(self.request_json.get("id"))
+        pending = opening_roguelike_pending(current, "USE_STASHED_TICKET")
+        if self.request_json.get("id") is None:
+            if pending is None:
+                scene = opening_roguelike_pending(current, "SCENE")
+                if scene is None or scene["content"]["scene"]["id"] != CANDLE_CAMP_DONE:
+                    return self.yan_denied_stash()
+                return
+            player["pending"] = player["pending"].copy()[1:]
+            return
+        if pending is None:
+            return self.yan_retry_stashed_use(current, requested)
+        use = pending["content"]["useStashedTicket"]
+        entries = self.yan_stash_entries(current)
+        if use["count"] <= 0 or not entries:
+            return self.yan_denied_stash()
+        if requested in entries:
+            stash_id = requested
+        elif requested.isdecimal() and int(requested) < len(entries):
+            stash_id = entries[int(requested)]
+            logger.warning("useStashedTicket received a stash position %s for %s", requested, stash_id)
+        else:
+            return self.yan_denied_stash()
+        if not self.get_ticket_char_obj_lst(stash_id):
+            return self.yan_denied_stash()
+
+        ticket_id = self.add_run_ticket(stash_id, "stash")
+        recruit = self.open_run_ticket(ticket_id)
+        entries.remove(stash_id)
+        current["inventory"][STASH_KEY] = entries
+        events = player["pending"].copy()
+        head = [recruit]
+        if use["count"] > 1 and entries:
+            events[0]["content"]["useStashedTicket"]["count"] = use["count"] - 1
+            head.append(events[0])
+        player["pending"] = [*head, *events[1:]]
+        self.yan_stash_state().setdefault("opened", {})[ticket_id] = {"stashId": stash_id, "request": requested}
+        self.record_node_fact("stash_use", ticketId=ticket_id, stashId=stash_id)
+
+    def yan_close_copper_event(self, current):
+        player = current["player"]
+        player["pending"] = player["pending"].copy()[1:]
+        if not len(player["pending"]) and player["state"] == "PENDING":
+            player["state"] = "WAIT_MOVE"
+
+    def yan_close_gild_event(self, current, left):
+        player = current["player"]
+        rest = player["pending"].copy()[1:]
+        if rest and rest[0]["type"] == "SCENE" and rest[0]["content"]["scene"]["id"] != GILD_HOST:
+            player["pending"] = rest
+            return
+        if rest and rest[0]["type"] == "SCENE":
+            rest = rest[1:]
+        self.show_yan_scene(GILD_LEFT if left else GILD_DONE)
+        player["pending"] = [*player["pending"].copy(), *rest]
+
+    def yan_leave_gild_scene(self, current):
+        """Handle choice_leave on a gild follow-up scene or its replay; False when the request is not about one."""
+        player = current["player"]
+        cursor = player["cursor"]
+        position = cursor["position"]
+        marker = [cursor["zone"], position.copy() if position is not None else None]
+        events = player["pending"].copy()
+        shown = next((event for event in events if event["type"] == "SCENE"), None)
+        # Only the login host may sit below a GILD_COPPER; any other scene is read from the front.
+        if shown is not None and shown is not events[0] and not (
+            events[0]["type"] == "GILD_COPPER" and shown["content"]["scene"]["id"] == GILD_HOST
+        ):
+            shown = None
+        if shown is None:
+            if (
+                self.request_json.get("choice") == "choice_leave" and not player["pending"]
+                and player["state"] == "WAIT_MOVE" and self.procedural_seed() is not None
+                and self.yan_stash_state().get("gildSceneLeft") == marker
+            ):
+                self.yan_replay_state(current)
+                return True
+            return False
+        scene = shown["content"]["scene"]
+        if scene["id"] not in (GILD_HOST, GILD_DONE, GILD_LEFT):
+            return False
+        choice = self.request_json.get("choice")
+        if choice not in scene["choices"] or not scene["choices"][choice]:
+            self.yan_denied_choice()
+            return True
+        self.yan_stash_state()["gildSceneLeft"] = marker
+        self.record_node_fact("choice_resolve", sceneId=scene["id"], choiceId=choice)
+        if scene["id"] == GILD_HOST:
+            closed = (shown, events[0]) if events[0]["type"] == "GILD_COPPER" else (shown,)
+            player["pending"] = [event for event in events if all(event is not gone for gone in closed)]
+            if not len(player["pending"]) and player["state"] == "PENDING":
+                player["state"] = "WAIT_MOVE"
+        else:
+            self.yan_close_copper_event(current)
+        return True
+
+    def yan_host_bare_gild(self, current):
+        """Put a host scene under a GILD_COPPER that has none: the client cannot show its dialog over the map."""
+        player = current["player"]
+        if (
+            not len(player["pending"]) or player["pending"][0]["type"] != "GILD_COPPER"
+            or any(event["type"] == "SCENE" for _, event in player["pending"])
+        ):
+            return
+        player["state"] = "PENDING"
+        player["pending"] = [*player["pending"].copy(), self.yan_scene_event(GILD_HOST)]
+
+    def yan_restore_pending(self):
+        """Repair, at login, the pending events an older build left in a shape the client cannot show."""
+        current = self.player_data["rlv2"]["current"]
+        player = current["player"]
+        if self.procedural_seed() is None or not len(player["pending"]):
+            return
+        self.yan_host_bare_gild(current)
+        draw = opening_roguelike_pending(current, "DRAW_COPPER")
+        if draw is None or "drawCopper" not in draw["content"]:
+            return
+        content = draw["content"]["drawCopper"]
+        divine_id = content["divineEventId"] if "divineEventId" in content else None
+        if not isinstance(divine_id, str) or not divine_id.startswith("rogue_5_levelEVE_"):
+            return
+        progress = self.player_data.extra_save.save_obj[RUN_PROGRESS]
+        route = self.yan_route()
+        if HOSTED_DRAW in progress and progress[HOSTED_DRAW]["scene"] is None:
+            levels = yan_drawn_levels(current, draw)
+            events = player["pending"].copy()
+            divine = events[0]["content"]["drawCopper"]
+            divine["divineEventId"] = self.yan_throw_divine(progress[HOSTED_DRAW], divine["divineEventId"], levels)
+            player["pending"] = events
+        elif route is not None and route["skyEntered"] and player["cursor"]["position"] is not None:
+            self.yan_settle_sky_draw(current, route, draw)
+            self.show_yan_scene(PORTAL_READY)
+
+    def yan_replay_state(self, current, *, grants=False):
+        player = current["player"]
+        position = player["cursor"]["position"]
+        self.replay_player_pending(player, position.copy() if position is not None else None)
+        if grants:
+            self.replay_entry_grants(current)
+
+    def yan_copper_event(self, current, kind):
+        if self.procedural_seed() is None or "copper" not in current["module"]:
+            return None
+        return opening_roguelike_pending(current, kind)
+
+    def rlv2_changeYanCopper(self):
+        current = self.player_data["rlv2"]["current"]
+        index = self.request_json.get("index")
+        spent = self.yan_stash_state().setdefault("copperChanged", []) if self.procedural_seed() else []
+        closed = self.yan_stash_state().setdefault("copperClosed", []) if self.procedural_seed() else []
+        pending = self.yan_copper_event(current, "CHANGE_COPPER")
+        if pending is None:
+            if index is None and "CHANGE_COPPER" in closed:
+                return self.yan_replay_state(current, grants=True)
+            if index is not None and str(index) in spent:
+                self.yan_replay_state(current, grants=True)
+                return self.movement_response(deleted={"rlv2": {"current": {"module": {"copper": {"bag": [str(index)]}}}}})
+            return self.yan_denied_copper()
+        if index is None:
+            closed.append("CHANGE_COPPER")
+            return self.yan_close_copper_event(current)
+        bag = current["module"]["copper"]["bag"]
+        target = yan_change_target(pending["content"]["changeCopper"]["newCopper"])
+        if str(index) not in bag or target is None:
+            return self.yan_denied_copper()
+        index = str(index)
+        new_key = next_yan_coin_key(bag, spent)
+        del bag[index]
+        spent.append(index)
+        bag[new_key] = {"id": target, "isDrawn": False, "layer": 0, "countDown": 0, "ts": int(faketime())}
+        theme = opening_roguelike_theme(THEME)
+        for fields in yan_squad_buffs(current, "copper_change_reward"):
+            item_id, count = fields["id"]["valueStr"], int(fields["count"]["value"])
+            apply_run_resource(current["player"]["property"], theme["items"][item_id]["type"], count)
+            self.response["items"] = [self.yan_item(item_id, count)]
+            self.yan_record_item("item_gain", item_id, count, "yan_copper_change")
+        self.record_node_fact("copper_change", coinKey=index, newKey=new_key, coinId=target)
+        self.yan_close_copper_event(current)
+
+    def rlv2_gildYanCopper(self):
+        current = self.player_data["rlv2"]["current"]
+        choice = str(self.request_json.get("choice"))
+        gilded = self.yan_stash_state().setdefault("copperGilded", []) if self.procedural_seed() else []
+        closed = self.yan_stash_state().setdefault("copperClosed", []) if self.procedural_seed() else []
+        pending = self.yan_copper_event(current, "GILD_COPPER")
+        if pending is None:
+            if (
+                (self.request_json.get("leave") and "GILD_COPPER" in closed)
+                or (not self.request_json.get("leave") and choice in gilded)
+            ):
+                return self.yan_replay_state(current, grants=True)
+            return self.yan_denied_copper()
+        if self.request_json.get("leave"):
+            closed.append("GILD_COPPER")
+            return self.yan_close_gild_event(current, True)
+        gild = pending["content"]["gildCopper"]
+        bag = current["module"]["copper"]["bag"]
+        prop = current["player"]["property"]
+        kind = opening_roguelike_theme(THEME)["items"][gild["priceId"]]["type"]
+        if choice not in bag or kind not in DIRECT_RESOURCES or prop[DIRECT_RESOURCES[kind]] < gild["cost"]:
+            return self.yan_denied_copper()
+        target = yan_gild_target(bag[choice]["id"], gild["type"])
+        if target is None:
+            return self.yan_denied_copper()
+        apply_run_resource(prop, kind, -gild["cost"])
+        bag[choice]["id"] = target
+        gilded.append(choice)
+        self.yan_record_item("item_spend", gild["priceId"], gild["cost"], "yan_copper_gild")
+        self.record_node_fact("copper_gild", coinKey=choice, coinId=target, gildType=gild["type"])
+        self.yan_close_gild_event(current, False)
+
+    def yan_redraw_done(self, zone):
+        redraw = self.yan_stash_state().get("redraw")
+        return redraw["done"] if redraw is not None and redraw["zone"] == zone else 0
+
+    def yan_sync_redraw_cost(self, current):
+        sync_yan_redraw_cost(current, self.yan_redraw_done(current["player"]["cursor"]["zone"]))
+
+    def rlv2_redrawYanCopper(self, seq=None):
+        current = self.player_data["rlv2"]["current"]
+        if self.procedural_seed() is None or "copper" not in current["module"]:
+            return self.yan_denied_copper()
+        zone = current["player"]["cursor"]["zone"]
+        stash = self.yan_stash_state()
+        last = stash.get("redraw")
+        if seq is not None and last is not None and last["seq"] == seq and last["zone"] == zone:
+            return self.yan_replay_redraw(current, last)
+        frozen = self.request_json.get("freezeIndexes")
+        frozen = [] if frozen is None else frozen
+        done = self.yan_redraw_done(zone)
+        kit_price = yan_redraw_price(current["game"]["modeGrade"], done)
+        gold_price = yan_freeze_price(len(frozen)) if isinstance(frozen, list) else 0
+        prop = current["player"]["property"]
+        consumable = current["inventory"]["consumable"]
+        if (
+            not self.yan_can_redraw(current, frozen) or yan_kit_count(consumable) < kit_price
+            or prop["gold"] < gold_price
+        ):
+            return self.yan_denied_copper()
+        if kit_price:
+            spend_yan_kit(consumable, kit_price)
+            self.yan_record_item("item_spend", DIVINATION_KIT, kit_price, "yan_copper_redraw")
+        if gold_price:
+            apply_run_resource(prop, "GOLD", -gold_price)
+            self.yan_record_item("item_spend", "rogue_5_gold", gold_price, "yan_copper_redraw")
+        rng_key = f"{self.procedural_seed()}:yan-redraw:{zone}:{done}"
+        gained, keys, divine = redraw_yan_copper(current, rng_key, frozen)
+        stash["redraw"] = {"zone": zone, "done": done + 1, "seq": seq, "copper": keys, "divineEventId": divine}
+        self.yan_sync_redraw_cost(current)
+        for reward in gained:
+            self.yan_record_item("item_gain", reward["id"], reward["count"], "yan_copper_redraw")
+        self.record_node_fact("yan_copper_redraw", copper=keys.copy(), frozen=list(frozen))
+        self.response.update(copper=keys.copy(), divineEventId=divine)
+
+    def yan_can_redraw(self, current, frozen):
+        copper = current["module"]["copper"]
+        drawn = yan_drawn_keys(copper["bag"])
+        if not isinstance(frozen, list) or len(drawn) <= len(frozen):
+            return False
+        if any(type(key) is not str or key not in drawn for key in frozen) or len(set(frozen)) != len(frozen):
+            return False
+        if frozen and (not copper["redrawFreeze"] or len(frozen) > copper["redrawFreezeCnt"]):
+            return False
+        return all(event["type"] not in YAN_COPPER_SCREENS for _, event in current["player"]["pending"])
+
+    def yan_replay_redraw(self, current, last):
+        self.response.update(copper=last["copper"].copy(), divineEventId=last["divineEventId"])
+        self.replay_delta = {"rlv2": {"current": {
+            "module": {"copper": copy_mission_state(current["module"]["copper"])},
+            "inventory": {"consumable": copy_mission_state(current["inventory"]["consumable"])},
+            "player": {"property": copy_mission_state(current["player"]["property"])},
+        }}}
+
+    def yan_denied_copper(self):
+        self.response.update(result=1, error="Unavailable Yan copper action")
+
+    def yan_retry_stashed_use(self, current, requested):
+        pending = opening_roguelike_pending(current, "RECRUIT")
+        if pending is not None:
+            ticket_id = pending["content"]["recruit"]["ticket"]
+            opened = self.yan_stash_state().get("opened", {}).get(ticket_id)
+            if opened is not None and requested in (opened["stashId"], opened["request"]):
+                return
+        self.yan_denied_stash()
+
+    def yan_is_stash_ticket(self, ticket_id):
+        if self.procedural_seed() is None:
+            return False
+        tickets = self.player_data["rlv2"]["current"]["inventory"]["recruit"]
+        return ticket_id in tickets and "from" in tickets[ticket_id] and tickets[ticket_id]["from"] == "stash"
+
+    def yan_recruit_stashed(self):
+        current = self.player_data["rlv2"]["current"]
+        ticket_id = str(self.request_json.get("ticketIndex"))
+        tickets = current["inventory"]["recruit"]
+        fresh = tickets[ticket_id]["state"] == 1
+        super().rlv2_recruitChar()
+        ticket = tickets[ticket_id]
+        if not fresh or self.response.get("result") == 1 or ticket["state"] != 2 or ticket["result"] is None:
+            return
+        inst_id = ticket["result"]["instId"]
+        route = self.yan_route()
+        state = route["candle"] if route is not None and route.get("candle") is not None else self.yan_stash_state()
+        lit = state.setdefault("litIds", [])
+        if inst_id in lit:
+            return
+        lit.append(inst_id)
+        char = current["troop"]["chars"][inst_id]
+        buffs = [*(char["charBuff"].copy() if "charBuff" in char else ()), YAN_CANDLE_BUFF]
+        char["charBuff"] = buffs
+        ticket["result"]["charBuff"] = buffs
+        if "chars" in self.response:
+            self.response["chars"][0]["charBuff"] = buffs.copy()
+        self.record_node_fact("yan_candle", charInstId=inst_id, source="stash")
+
     def yan_start_candle_expedition(self, current, scene_id):
-        current["player"]["pending"] = [{
-            "index": "e_7", "type": "EXPEDITION", "content": {"expedition": {
+        player = current["player"]
+        player["pending"] = [{
+            "index": "e_8", "type": "EXPEDITION", "content": {"expedition": {
                 "type": "GUIDED", "cost": 1, "priceId": "rogue_5_hp", "_choiceId": YAN_SCOUT_CHOICE,
             }},
-        }]
+        }, *player["pending"].copy()]
         self.record_node_fact("choice_resolve", sceneId=scene_id, choiceId=YAN_SCOUT_CHOICE)
 
     def yan_depart_candle(self, current, route):
@@ -1018,6 +1698,13 @@ class YanOpeningRoute:
         self.show_yan_scene(SCOUT_SENT)
 
     def leave_node(self, *, advance_floor=False):
+        cursor = self.player_data["rlv2"]["current"]["player"]["cursor"]
+        previous_zone = cursor["zone"]
+        self.leave_yan_candle_node(advance_floor=advance_floor)
+        if self.procedural_seed() is not None and cursor["zone"] != previous_zone:
+            self.yan_grant_floor_stash(self.player_data["rlv2"]["current"], cursor["zone"])
+
+    def leave_yan_candle_node(self, *, advance_floor):
         route = self.yan_route()
         state = route.get("candle") if route is not None else None
         if state is None:
@@ -1035,10 +1722,11 @@ class YanOpeningRoute:
         actor = result["charInstId"]
         troop = current["troop"]
         troop["expedition"] = [inst for inst in roster["away_ids"] if inst != actor]
-        troop["expeditionReturn"] = {
-            "charList": [{"instId": actor, "isCandle": result["isCandle"], "isCure": False, "isUpgrade": False}],
-            "rewards": [],
-        }
+        troop["expeditionReturn"] = merged_return_report(
+            troop["expeditionReturn"],
+            [{"instId": actor, "isUpgrade": False, "isCure": False, "isCandle": result["isCandle"]}],
+            [],
+        )
         troop["hasExpeditionReturn"] = True
         state["departures"][str(result["departureFloor"])]["returned"] = True
         lit = state.setdefault("litIds", [])
@@ -1056,10 +1744,19 @@ class YanOpeningRoute:
         report = troop["expeditionReturn"]
         if not troop["hasExpeditionReturn"] or report is None:
             return
-        entries = report["charList"]
-        if len(entries) == 1 and entries[0]["instId"] == state["returnInstId"] and entries[0]["isCandle"]:
+        entries = return_report_chars(report).copy()
+        if all(entry["isCandle"] for entry in entries) and any(
+            entry["instId"] == state["returnInstId"] for entry in entries
+        ):
             troop["hasExpeditionReturn"] = False
             troop["expeditionReturn"] = None
+            state.pop("returnInstId")
+
+    def rlv2_confirmHostedExpeditionReturn(self):
+        super().rlv2_confirmHostedExpeditionReturn()
+        route = self.yan_route()
+        state = route.get("candle") if route is not None else None
+        if state is not None and "returnInstId" in state:
             state.pop("returnInstId")
 
     def yan_other_clarity_ending(self, route):

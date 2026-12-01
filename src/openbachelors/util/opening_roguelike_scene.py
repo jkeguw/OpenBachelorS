@@ -6,6 +6,7 @@ PHANTOM_DEFAULT_STAGE = "ro1_b_6"
 PHANTOM_DOLL_STAGE = "ro1_b_7"
 DOLL_SCENE = "scene_side1_enter"
 INCIDENT = 32
+REWARD_PREVIEW_TYPES = ("NONE", "ITEM", "MISSION")
 
 # The topic table describes each option and its next scene, but not which scene shows it.
 SCENE_CHOICES = {
@@ -19,6 +20,16 @@ SCENE_CHOICES = {
 HOPE_COST_CHOICE = "choice_side1_1"
 HOPE_GAIN_CHOICE = "choice_side1_2"
 DOLL_CHOICE = "choice_side1_3"
+
+
+def client_reward_preview(pending):
+    """Give a scene's reward previews the client's reward type (ITEM); costs keep their item type."""
+    for additional in pending["content"]["scene"]["choiceAdditional"].values():
+        additional["rewards"] = [
+            reward if reward["type"] in REWARD_PREVIEW_TYPES else {**reward, "type": "ITEM"}
+            for reward in additional["rewards"]
+        ]
+    return pending
 
 
 def build_opening_scene(theme, scene_id, hope, lamp=0):

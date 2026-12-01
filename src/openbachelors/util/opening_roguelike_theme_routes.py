@@ -198,16 +198,18 @@ def water_dice_definition(current):
     return dice[current["module"]["dice"]["id"]]
 
 
-def water_battle_dice_buffs(current, theme):
-    stash = current["module"]["dice"]
-    if not stash["count"]:
+def water_battle_dice_buffs(current, theme, *, limit=None):
+    count = current["module"]["dice"]["count"]
+    if limit is not None:
+        count = min(count, limit)
+    if not count:
         return []
     battle_item = water_dice_definition(current)["battleDiceId"]
     buffs = theme["relics"][battle_item]["buffs"].copy()
     for buff in buffs:
         for field in buff["blackboard"]:
             if field["key"] == "cnt":
-                field["value"] = stash["count"]
+                field["value"] = count
     return buffs
 
 

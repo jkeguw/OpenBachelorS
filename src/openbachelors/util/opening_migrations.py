@@ -1,4 +1,5 @@
 import logging
+from copy import deepcopy
 
 from .opening_cosmetic_progress import (
     grant_default_opening_cosmetics,
@@ -109,12 +110,175 @@ def _recover_paid_opening_rename_card(player_data, _timestamp):
     recover_paid_opening_rename_card(player_data)
 
 
+def _run_inventory(player_data):
+    rogue = player_data["rlv2"]
+    if "current" not in rogue or not rogue["current"]["game"]:
+        return None
+    return rogue["current"]["inventory"]
+
+
+def _flatten_run_consumables(player_data, _timestamp):
+    # The client reads rlv2.current.inventory.consumable as item id -> count.
+    inventory = _run_inventory(player_data)
+    if inventory is None or "consumable" not in inventory:
+        return
+    consumable = inventory["consumable"]
+    for item_id, value in list(consumable):
+        if type(value) is not int:
+            consumable[item_id] = value["count"]
+
+
+def _rename_stash_wire_keys(player_data, _timestamp):
+    # The client's JSON names for the Yan stash are stashRecruit and stashRecruitLimit.
+    inventory = _run_inventory(player_data)
+    if inventory is None:
+        return
+    for old, new in (("stashedRecruit", "stashRecruit"), ("stashedRecruitLimit", "stashRecruitLimit")):
+        if old not in inventory:
+            continue
+        if new not in inventory:
+            value = inventory[old]
+            inventory[new] = value if type(value) is int else value.copy()
+        del inventory[old]
+
+
+def _rename_totem_piece_wire_key(player_data, _timestamp):
+    # The client's JSON name for a tablet's instance id is index.
+    rogue = player_data["rlv2"]
+    if "current" not in rogue or not rogue["current"]["game"]:
+        return
+    module = rogue["current"]["module"]
+    if "totem" not in module:
+        return
+    pieces = module["totem"]["totemPiece"].copy()
+    if not any("instId" in piece for piece in pieces):
+        return
+    for piece in pieces:
+        if "instId" not in piece:
+            continue
+        if "index" not in piece:
+            piece["index"] = piece["instId"]
+        del piece["instId"]
+    module["totem"]["totemPiece"] = pieces
+
+
+def _convert_stored_scene_previews(player_data, _timestamp):
+    # Scenes stored before the client reward type was used still carry item-table types.
+    from .opening_roguelike_scene import client_reward_preview
+
+    rogue = player_data["rlv2"]
+    if "current" not in rogue or not rogue["current"]["game"]:
+        return
+    player = rogue["current"]["player"]
+    if player is None or "pending" not in player or not len(player["pending"]):
+        return
+    stored = player["pending"].copy()
+    converted = [
+        client_reward_preview(deepcopy(event))
+        if event["type"] == "SCENE" and "choiceAdditional" in event["content"]["scene"] else event
+        for event in stored
+    ]
+    if converted != stored:
+        player["pending"] = converted
+
+
+def _rename_expedition_return_key(player_data, _timestamp):
+    # The client reads the returned chars of troop.expeditionReturn from "char".
+    rogue = player_data["rlv2"]
+    if "current" not in rogue or not rogue["current"]["game"]:
+        return
+    report = rogue["current"]["troop"]["expeditionReturn"]
+    if report is None or "charList" not in report:
+        return
+    if "char" not in report:
+        report["char"] = report["charList"].copy()
+    del report["charList"]
+
+
+def _with_integer_free_flags(char):
+    """A copy of the recruit entry with bool isFree/isAddition as integers, or None when it has none."""
+    keys = [key for key in ("isFree", "isAddition") if key in char and type(char[key]) is bool]
+    if not keys:
+        return None
+    fixed = char.copy()
+    for key in keys:
+        fixed[key] = int(fixed[key])
+    return fixed
+
+
+def _convert_stored_free_recruit_flags(player_data, _timestamp):
+    # The client reads isFree and isAddition of a recruit as integers.
+    rogue = player_data["rlv2"]
+    if "current" not in rogue or not rogue["current"]["game"]:
+        return
+    current = rogue["current"]
+    chars = current["troop"]["chars"]
+    fixes = [(inst_id, fixed) for inst_id, char in chars if (fixed := _with_integer_free_flags(char)) is not None]
+    for inst_id, fixed in fixes:
+        chars[inst_id] = fixed
+    for _, ticket in current["inventory"]["recruit"]:
+        fixed_options = [_with_integer_free_flags(option) for _, option in ticket["list"]]
+        if any(fixed is not None for fixed in fixed_options):
+            ticket["list"] = [fixed or option.copy() for fixed, (_, option) in zip(fixed_options, ticket["list"])]
+        if "result" in ticket and ticket["result"] is not None:
+            if (fixed := _with_integer_free_flags(ticket["result"])) is not None:
+                ticket["result"] = fixed
+
+
+def _recompute_sarkaz_over_weight(player_data, _timestamp):
+    # 阻滞点 was the 临界点 plus 5; it is 1.5 times the 临界点, rounded down.
+    from .opening_roguelike_sarkaz import over_weight
+
+    rogue = player_data["rlv2"]
+    if "current" not in rogue or not rogue["current"]["game"] or rogue["current"]["game"]["theme"] != "rogue_4":
+        return
+    module = rogue["current"]["module"]
+    if module is None or "fragment" not in module:
+        return
+    fragment = module["fragment"]
+    expected = over_weight(fragment["limitWeight"])
+    if fragment["overWeight"] != expected:
+        fragment["overWeight"] = expected
+
+
+def _rebase_sarkaz_weight_limit(player_data, _timestamp):
+    # Old runs started the 临界点 at 5 without the talent start or level raises; tagged runs are already rebased.
+    from .opening_roguelike import RUN_PROGRESS
+    from .opening_roguelike_meta import RUN_TALENTS
+    from .opening_roguelike_sarkaz import INITIAL_LIMIT, LIMIT_MODEL, level_weight_up, sync_over
+
+    rogue = player_data["rlv2"]
+    if "current" not in rogue or not rogue["current"]["game"] or rogue["current"]["game"]["theme"] != "rogue_4":
+        return
+    current = rogue["current"]
+    module = current["module"]
+    extra = player_data.extra_save.save_obj
+    if module is None or "fragment" not in module:
+        return
+    progress = extra.setdefault(RUN_PROGRESS, {})
+    if LIMIT_MODEL in progress:
+        return
+    fragment = module["fragment"]
+    bonus = extra.get(RUN_TALENTS, {}).get("display_bur", 0)
+    fragment["limitWeight"] += INITIAL_LIMIT - 5 + bonus + level_weight_up(1, current["player"]["property"]["level"])
+    sync_over(fragment)
+    progress[LIMIT_MODEL] = 2
+
+
 # The profile marker is the number of migrations applied. Append new entries.
 OPENING_PROFILE_MIGRATIONS = (
     _backfill_opening_cosmetics,
     _repair_opening_cosmetic_records,
     _repair_opening_name_card_template,
     _recover_paid_opening_rename_card,
+    _flatten_run_consumables,
+    _rename_stash_wire_keys,
+    _convert_stored_scene_previews,
+    _rename_expedition_return_key,
+    _rename_totem_piece_wire_key,
+    _convert_stored_free_recruit_flags,
+    _recompute_sarkaz_over_weight,
+    _rebase_sarkaz_weight_limit,
 )
 
 

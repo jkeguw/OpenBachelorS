@@ -3,6 +3,9 @@ from collections import Counter
 from ..const.filepath import RLV2_DATA, ROGUELIKE_TOPIC_TABLE
 from .const_json_loader import const_json_loader
 from .faketime import faketime
+from .opening_roguelike_band_unlock import refresh_opening_roguelike_bands
+from .opening_roguelike_phantom_mizuki_squads import squad_buff_fields
+from .opening_roguelike_shop_event import is_shop_event, shop_content
 
 
 RUN_TALENTS = "opening_roguelike_talents"
@@ -10,6 +13,8 @@ BLACKFLOW_LIFE_GAME = "blackflowLifeGame"
 BLACKFLOW_WINGS = "rogue_6_outbuff_37"
 BLACKFLOW_EYE = "rogue_6_outbuff_9"
 BLACKFLOW_FOREHEAD = "rogue_6_outbuff_11"
+BLACKFLOW_SPINE = "rogue_6_outbuff_10"
+BLACKFLOW_TONGUE = "rogue_6_outbuff_60"
 BANK_WITHDRAWN = "opening_roguelike_bank_withdrawn"
 BATTLE_ATTRIBUTES = {
     "display_bat_attack": "atk",
@@ -138,9 +143,9 @@ def _open_shop(current):
     if current["game"] is None or player is None or player["state"] != "PENDING":
         return None
     pending = player["pending"]
-    if not len(pending) or pending[0]["type"] != "SHOP":
+    if not len(pending) or not is_shop_event(pending[0]):
         return None
-    shop = pending[0]["content"]["shop"]
+    shop = shop_content(pending[0])
     return None if "_done" in shop and shop["_done"] else shop
 
 
@@ -153,7 +158,7 @@ def _bank_withdrawn(player_data, shop):
 
 def _write_shop_bank(player, fields):
     pending = player["pending"].copy()
-    pending[0]["content"]["shop"].setdefault("bank", {}).update(fields)
+    shop_content(pending[0]).setdefault("bank", {}).update(fields)
     player["pending"] = pending
 
 
@@ -239,6 +244,7 @@ def unlock_opening_roguelike_talent(player_data, theme, talent_id):
     unlocked[talent_id] = 1
     if cost:
         buff["pointCost"] += cost
+    refresh_opening_roguelike_bands(player_data, theme, detail)
     return {}
 
 
@@ -268,24 +274,36 @@ def _add_difficulty_talent(values, theme, minimum):
             values["display_grow_point"] += data["value"]["value"]
 
 
-def _talent_values(player_data, theme, game):
+def _applied_talents(player_data, theme, game):
+    """(id, definition, difficulty gate or None) of each unlocked talent in force for this run."""
     if game["mode"] == "MONTH_TEAM":
         if theme == "rogue_1":
-            return {}
+            return
     elif game["mode"] not in ("NORMAL", "EASY") or game["predefined"]:
-        return {}
+        return
     progress = player_data["rlv2"]["outer"][theme]
     config = _talent_config(theme)
     talents = config["developments"]
-    values = Counter()
     for talent_id, unlocked in progress["buff"]["unlocked"]:
         if not unlocked or talent_id not in talents:
             continue
         talent = talents[talent_id]
+        minimum = None
         if talent["nodeType"] == "DIFFICULTY":
             minimum = config["developmentsDifficultyNodeInfos"][talent_id]["enableGrade"]
             if game["modeGrade"] < minimum:
                 continue
+        yield talent_id, talent, minimum
+
+
+def opening_roguelike_talent_ids(player_data, theme, game):
+    return {talent_id for talent_id, _, _ in _applied_talents(player_data, theme, game)}
+
+
+def _talent_values(player_data, theme, game):
+    values = Counter()
+    for _, talent, minimum in _applied_talents(player_data, theme, game):
+        if minimum is not None:
             _add_difficulty_talent(values, theme, minimum)
         for _, effect in talent["buffDisplayInfo"]:
             values[effect["displayType"]] += effect["displayNum"]
@@ -294,7 +312,7 @@ def _talent_values(player_data, theme, game):
 
 def opening_blackflow_life_game_snapshot(unlocked):
     return [
-        node_id for node_id in (BLACKFLOW_WINGS, BLACKFLOW_EYE, BLACKFLOW_FOREHEAD)
+        node_id for node_id in (BLACKFLOW_WINGS, BLACKFLOW_EYE, BLACKFLOW_FOREHEAD, BLACKFLOW_SPINE, BLACKFLOW_TONGUE)
         if node_id in unlocked and unlocked[node_id]
     ]
 
@@ -337,12 +355,26 @@ def opening_roguelike_talent_buffs(player_data, theme):
             "key": "level_char_limit_add",
             "blackboard": [{"key": "value", "value": values["display_bat_char_limit"]}],
         })
+    if values.get("display_temp_hp"):
+        buffs.append({
+            "key": "level_life_point_add",
+            "blackboard": [{"key": "value", "value": values["display_temp_hp"]}],
+        })
     return buffs
 
 
 def opening_roguelike_experience_gain(player_data, experience):
     values = player_data.extra_save.save_obj.get(RUN_TALENTS, {})
-    return int(experience * (1 + values.get("display_exp", 0) / 100) + 0.5)
+    bonus = values.get("display_exp", 0) / 100
+    current = player_data["rlv2"]["current"]
+    theme = current["game"]["theme"]
+    if theme in ("rogue_1", "rogue_2"):
+        bonus += sum(
+            fields["up"]["value"]
+            for fields in squad_buff_fields(_theme_config(theme), current, "up_reward")
+            if fields["id"]["valueStr"] == f"{theme}_exp" and fields["mask"]["valueStr"] == "battle"
+        )
+    return int(experience * (1 + bonus) + 0.5)
 
 
 def settle_opening_roguelike_meta(player_data, brief, score):

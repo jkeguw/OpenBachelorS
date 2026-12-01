@@ -8,6 +8,7 @@ from .const_json_loader import const_json_loader
 from .helper import decode_battle_replay, get_char_num_id
 from .opening_mission import grant_mission_reward
 from .opening_roguelike_meta import sync_opening_roguelike_talent_points
+from .opening_roguelike_recruit import base_recruit_hope
 
 
 MONTH_TEAM = "MONTH_TEAM"
@@ -167,9 +168,7 @@ def opening_month_team_promotions(current, template_roster, profession):
         else:
             promoted["currentEquip"] = owned["currentEquip"]
         rarity = characters[char_id]["rarity"]
-        hope = {"TIER_4": 1, "TIER_5": 2, "TIER_6": 3}[rarity]
-        if rarity == "TIER_5" and current["game"]["theme"] in ("rogue_4", "rogue_5", "rogue_6"):
-            hope = 1
+        hope = base_recruit_hope(current["game"]["theme"], rarity, upgrade=True)
         promoted.update(
             troopInstId=inst_id, type="MONTHLY", upgradeLimited=False, upgradePhase=1,
             isUpgrade=True, isCure=False, population=hope, charBuff=owned["charBuff"].copy(),

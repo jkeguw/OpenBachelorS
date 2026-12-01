@@ -77,18 +77,18 @@ def _spend_ideas(fragments, count):
     return {"usedIds": selected, "spentWeight": sum(fragments[index]["weight"] for index in selected)}
 
 
-def sarkaz_angel_reroll(route, *, floor, node_id, valid_target, has_horn, fragments):
+def sarkaz_angel_reroll(route, *, floor, node_id, valid_target, has_horn, fragments, cost=1):
     if (
         not route or route.get("phase") != "offered" or floor != PORTAL_FLOOR
         or not isinstance(node_id, str) or not node_id or not valid_target or not has_horn
     ):
         return None
-    cost = _spend_ideas(fragments, 1)
-    if cost is None:
+    payment = _spend_ideas(fragments, cost)
+    if payment is None:
         return None
     return {
         "state": {"phase": "revealed", "nodeId": node_id},
-        **cost,
+        **payment,
         "nodeType": "STORY_HIDDEN",
         "sceneId": "scene_ro4_eportal1_enter",
     }

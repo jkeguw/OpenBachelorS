@@ -1,5 +1,7 @@
 from random import sample
 
+from ..const.filepath import ROGUELIKE_TOPIC_TABLE
+from .const_json_loader import const_json_loader
 from .opening_roguelike_challenge import opening_challenge_battle_gold
 from .opening_roguelike_meta import opening_roguelike_experience_gain
 from .opening_roguelike_sarkaz_lotus import sarkaz_lotus_battle_rewards
@@ -15,17 +17,18 @@ STARTING_PROFESSIONS = {
     "recruit_group_c4": ("sniper", "sniper", "caster", "caster"),
     "recruit_group_c5": ("warrior", "warrior", "tank", "tank"),
 }
-RECRUIT_COST = (0, 0, 0, 2, 3, 6)
 DIRECT_RESOURCES = {
     "GOLD": "gold",
     "SHIELD": "shield",
     "SQUAD_CAPACITY": "capacity",
 }
+TICKET_KINDS = ("RECRUIT_TICKET", "UPGRADE_TICKET")
 BATTLE_BUFFS = {
     "char_ability_new", "char_attribute_add", "char_attribute_mul", "char_skill",
     "global_buff_normal", "global_buff_stack", "level_char_limit_add",
     "squad_attribute_add", "squad_attribute_mul", "zone_into_buff",
 }
+CLIENT_APPLIED_TYPES = ("RELIC", "BAND")
 
 
 def starting_roguelike_property(init, levels):
@@ -52,13 +55,17 @@ def available_run_relics(theme, inventory):
     ]
 
 
-def apply_run_resource(prop, kind, count):
+def apply_run_resource(prop, kind, count, *, hp_cap=True):
     if kind in DIRECT_RESOURCES:
         field = DIRECT_RESOURCES[kind]
         prop[field] = max(0, prop[field] + count)
     elif kind == "HP":
         hp = prop["hp"]
-        hp["current"] = max(1, min(hp["max"], hp["current"] + count))
+        if hp_cap:
+            hp["current"] = max(1, min(hp["max"], hp["current"] + count))
+        else:
+            hp["current"] = max(1, hp["current"] + count)
+            hp["max"] = max(hp["max"], hp["current"])
     elif kind == "HPMAX":
         hp = prop["hp"]
         hp["max"] = max(1, hp["max"] + count)
@@ -71,27 +78,90 @@ def apply_run_resource(prop, kind, count):
 def apply_immediate_relic(theme, prop, item_id):
     relics = theme["relics"]
     if item_id not in relics:
-        return
+        return []
+    items = theme["items"]
+    is_band = item_id in items and items[item_id]["type"] == "BAND"
+    granted_relics = []
+    for _, buff in relics[item_id]["buffs"]:
+        effect = buff["key"]
+        if effect != "immediate_reward" and not (is_band and effect == "item_cover_set"):
+            continue
+        fields = {item["key"]: item for _, item in buff["blackboard"]}
+        resource = fields["id"]["valueStr"] if "id" in fields else None
+        if resource not in items or "count" not in fields:
+            continue
+        kind = items[resource]["type"]
+        count = int(fields["count"]["value"])
+        if effect == "item_cover_set":
+            if kind == "HP":
+                hp = prop["hp"]
+                hp["current"] = max(1, min(hp["max"], count))
+        elif is_band and kind == "RELIC":
+            granted_relics.extend([resource] * count)
+        else:
+            apply_run_resource(prop, kind, count)
+    return granted_relics
+
+
+def immediate_reward_tickets(theme, item_id):
+    """Recruit and upgrade ticket IDs a relic grants on pickup, one entry per ticket."""
+    relics, items = theme["relics"], theme["items"]
+    if item_id not in relics:
+        return []
+    tickets = []
     for _, buff in relics[item_id]["buffs"]:
         if buff["key"] != "immediate_reward":
             continue
         fields = {item["key"]: item for _, item in buff["blackboard"]}
         resource = fields["id"]["valueStr"] if "id" in fields else None
-        if resource in theme["items"] and "count" in fields:
-            kind = theme["items"][resource]["type"]
-            count = int(fields["count"]["value"])
-            apply_run_resource(prop, kind, count)
+        if resource in items and items[resource]["type"] in TICKET_KINDS and "count" in fields:
+            tickets.extend([resource] * int(fields["count"]["value"]))
+    return tickets
 
 
 def run_relic_buffs(theme, inventory):
-    relics = theme["relics"]
+    """Battle buffs of held items. The client applies the buffs of RELIC and BAND items itself."""
+    relics, items = theme["relics"], theme["items"]
     return [
         buff.copy()
         for _, item in inventory["relic"]
-        if item["id"] in relics
+        if item["id"] in relics and not (item["id"] in items and items[item["id"]]["type"] in CLIENT_APPLIED_TYPES)
         for _, buff in relics[item["id"]]["buffs"]
         if buff["key"] in BATTLE_BUFFS
     ]
+
+
+def _bag_carries_life(theme, current):
+    """True when a coin in the Yan copper bag grants temporary life while it sits there."""
+    module = current["module"]
+    if module is None or "copper" not in module:
+        return False
+    coins = const_json_loader[ROGUELIKE_TOPIC_TABLE]["modules"][current["game"]["theme"]]["copper"]["copperData"]
+    relics = theme["relics"]
+    return any(
+        buff["key"] == "level_life_point_add"
+        for _, coin in module["copper"]["bag"] if coin["id"] in coins
+        for _, buff_id in coins[coin["id"]]["buffItemIdList"] if buff_id in relics
+        for _, buff in relics[buff_id]["buffs"]
+    )
+
+
+def life_after_battle(theme, current, battle, remaining):
+    """Run life after a battle. Temporary life is spent first, so it never raises the run's life."""
+    if remaining is None:
+        return remaining
+    relics = theme["relics"]
+    carries = (
+        current["buff"]["tmpHP"] > 0
+        or any(buff["key"] == "level_life_point_add" for _, buff in battle["unKeepBuff"])
+        or any(
+            buff["key"] == "level_life_point_add"
+            for _, item in current["inventory"]["relic"] if item["id"] in relics
+            for _, buff in relics[item["id"]]["buffs"]
+        )
+        or _bag_carries_life(theme, current)
+    )
+    return min(remaining, current["player"]["property"]["hp"]["current"]) if carries else remaining
 
 
 def opening_battle_rewards(

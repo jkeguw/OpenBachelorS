@@ -33,6 +33,7 @@ from ..util.opening_draw_history import record_draw
 from ..util.opening_guide import is_opening_feature_unlocked
 from ..util.opening_hire import sync_opening_hire
 from ..util.opening_mission import record_opening_mission_progress
+from ..util.opening_voucher_shop import refresh_contract_wallet
 from ..util.opening_workforce import sync_workforce
 from ..util.operator_reward import award_opening_operator, get_gacha_bonus_item
 from ..util.admin_gacha import (
@@ -2156,9 +2157,7 @@ def opening_advanced_draw(player_data, request_json, draw_count):
         limited[pool_id]["poolCnt"] = manager.get_gacha_num()
         currency = pool["LMTGSID"]
         if currency:
-            inventory = player_data["inventory"]
-            owned = inventory[currency] if currency in inventory else 0
-            inventory[currency] = owned + draw_count
+            refresh_contract_wallet(player_data, int(faketime()), draw_currency=currency, draw_count=draw_count)
     record_draw(player_data, pool_id, rewards)
     return response
 

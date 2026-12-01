@@ -821,7 +821,9 @@ EmptyConstJson = ConstJson({})
 def recursive_delete(base_dict: dict, deleted_dict: dict):
     for key, value in deleted_dict.items():
         if isinstance(value, dict):
-            recursive_delete(base_dict[key], value)
+            # get_child_delta_json leaves an empty entry for keys the base never had.
+            if key in base_dict:
+                recursive_delete(base_dict[key], value)
         else:
             del base_dict[key]
 
@@ -978,6 +980,9 @@ def recursive_flush_deleted_dict(
 
 
 def recursive_collapse_deleted_dict(target_dict: dict):
+    if isinstance(target_dict, list):
+        return
+
     deleted_key_lst = []
 
     for key in target_dict:
@@ -1482,12 +1487,12 @@ def handle_message(player_data, json_response):
                 "majorVersion": "369",
             }
 
-            json_response["pushMessage"] = [
+            json_response.setdefault("pushMessage", []).append(
                 {
                     "path": "flushAlerts",
                     "payload": {"data": json.dumps(payload_obj)},
                 }
-            ]
+            )
 
             player_data.extra_save.save_obj["last_message_ts"] = cur_ts
 

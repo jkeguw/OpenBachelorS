@@ -1,4 +1,5 @@
 import json
+import re
 from datetime import datetime
 from uuid import uuid4
 
@@ -18,6 +19,8 @@ from . import bp_assetbundle
 router = APIRouter()
 RUNTIME_ANNOUNCEMENT_ID = "900001"
 RUNTIME_ANNOUNCEMENT_PATH = "/announce/Android/announcement/local-runtime.html"
+GAME_VERSION_PATTERN = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
+VERSION_FORMAT_DETAIL = "must be three dot-separated non-negative integers"
 
 
 @router.get("/config/prod/official/network_config")
@@ -216,3 +219,43 @@ async def config_prod_announce_meta_Android_preannouncement_meta_json(request: R
         "preAnnounceUrl": f"{url}/announce/Android/preannouncement/478_1730418060.html",
     }
     return response
+
+
+def game_compatibility_range(config):
+    """Return the (min, max) game versions from `gameCompatibility` or `version.clientVersion`."""
+    if not isinstance(config, dict):
+        raise TypeError("version file must be a JSON object")
+    configured = config.get("gameCompatibility")
+    if configured is None:
+        version = config.get("version")
+        client = version.get("clientVersion") if isinstance(version, dict) else None
+        if not isinstance(client, str) or not GAME_VERSION_PATTERN.fullmatch(client):
+            raise ValueError(f"version.clientVersion {VERSION_FORMAT_DETAIL}")
+        return client, client
+    if not isinstance(configured, dict):
+        raise ValueError("gameCompatibility must be an object")
+    bounds = []
+    for key in ("minClientVersion", "maxClientVersion"):
+        value = configured.get(key)
+        if not isinstance(value, str):
+            raise ValueError(f"gameCompatibility.{key} must be a string")
+        if not GAME_VERSION_PATTERN.fullmatch(value):
+            raise ValueError(f"gameCompatibility.{key} {VERSION_FORMAT_DETAIL}")
+        bounds.append(value)
+    low, high = bounds
+    if tuple(map(int, low.split("."))) > tuple(map(int, high.split("."))):
+        raise ValueError("gameCompatibility.minClientVersion is greater than gameCompatibility.maxClientVersion")
+    return low, high
+
+
+@router.get("/obc/game-compatibility")
+async def obc_game_compatibility():
+    """Report the supported game client range; `gameCompatibility` in the version file overrides the default."""
+    headers = {"Cache-Control": "no-store"}
+    config = const_json_loader[VERSION_JSON].copy()
+    try:
+        low, high = game_compatibility_range(config)
+    except ValueError as e:
+        body = {"error": "invalid_game_compatibility", "detail": str(e)}
+        return JSONResponse(body, status_code=500, headers=headers)
+    return JSONResponse({"minClientVersion": low, "maxClientVersion": high}, headers=headers)

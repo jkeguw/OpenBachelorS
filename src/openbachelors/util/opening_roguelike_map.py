@@ -13,6 +13,7 @@ from .opening_roguelike_scene import (
 
 
 GRID_EMPTY = 268435456
+EXTRA_SCENE_ROW = 3
 
 
 def stage_choices(theme):
@@ -95,7 +96,7 @@ def build_opening_floor(
             incident["next"] = [exit_node["pos"]]
             last.append(incident)
 
-    scenes = (route["scene"], route.get("extra_scene")) if route is not None else ()
+    scenes = (route["scene"],) if route is not None else ()
     for scene in filter(None, scenes):
         incident = add(end_column, len(last), "incident")
         incident["realContent"] = {"scene": scene}
@@ -109,9 +110,13 @@ def build_opening_floor(
         else:
             following = add(end_column + 1, position["y"], "shop", end=True)
         incident["next"] = [following["pos"]]
-        if scene == route.get("extra_scene"):
-            incident["next"].append(last[-1]["pos"])
         last.append(incident)
+
+    side = None
+    if route is not None and route.get("extra_scene"):
+        side = add(end_column - 1, EXTRA_SCENE_ROW, "incident")
+        side["realContent"] = {"scene": route["extra_scene"]}
+        side["next"] = [last[0]["pos"], last[-1]["pos"]]
 
     if theme == "rogue_6":
         passage = add(3, 0, "empty")
@@ -120,7 +125,7 @@ def build_opening_floor(
 
     entry["next"] = [node["pos"] for node in first]
     for source, target in zip(first, second):
-        source["next"] = [target["pos"]]
+        source["next"] = [target["pos"]] if side is None else [target["pos"], side["pos"]]
         target["next"] = [node["pos"] for node in last]
     return {"id": f"zone_{floor}", "index": index, "nodes": nodes, "variation": []}
 

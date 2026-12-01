@@ -99,7 +99,7 @@ def _supported_task(task):
         return set(target.split(",")) <= BATTLE_NODES
     if kind == "ITEM_GET":
         return target in ("GOLD", "RELIC")
-    return kind == "ITEM_COST" and target == "GOLD"
+    return kind == "ITEM_COST" and target in ("GOLD", "DICE_POINT")
 
 
 def opening_challenge_init(theme, grade, challenge_id):
@@ -229,6 +229,12 @@ def _task_progress(theme, task, facts, level, challenge_id):
             fact["count"] for fact in facts if fact["kind"] == "item_gain"
             and fact["itemId"] in items and items[fact["itemId"]]["type"] == target
             and (gold is None or (fact["itemId"] == gold and fact.get("source") == "battle" and fact["count"] > 0))
+        )
+    elif target == "DICE_POINT":
+        items = theme["items"]
+        achieved = sum(
+            fact["count"] for fact in facts if fact["kind"] == "item_cost"
+            and fact["itemId"] in items and items[fact["itemId"]]["type"] == target
         )
     else:
         achieved = sum(fact["goldCost"] for fact in facts if fact["kind"] == "shop_purchase")

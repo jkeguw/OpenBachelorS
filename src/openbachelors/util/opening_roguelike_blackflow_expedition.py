@@ -14,7 +14,7 @@ def blackflow_expedition_route(game, *, cleared_default, has_eye):
 
 def blackflow_expedition_pending():
     return {
-        "index": "e_7", "type": "EXPEDITION",
+        "index": "e_8", "type": "EXPEDITION",
         "content": {"expedition": {
             "type": "GUIDED", "cost": 0, "priceId": None, "_choiceId": EXPEDITION_CHOICE,
         }},
