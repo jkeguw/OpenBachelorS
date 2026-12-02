@@ -441,6 +441,10 @@ def require_pool_schedule():
         raise HTTPException(status_code=409, detail=reason)
 
 
+class LocalManifestUnavailable(ValueError):
+    pass
+
+
 async def verify_local_android_manifest(version):
     result = await download_asset(
         version, HOT_UPDATE_LIST_JSON, "Android", force_local=True, local_only=True,
@@ -451,7 +455,7 @@ async def verify_local_android_manifest(version):
         case DownloadAssetResult.Response(response=manifest):
             pass
         case _:
-            raise ValueError("The selected asset manifest is not available offline")
+            raise LocalManifestUnavailable("The selected asset manifest is not available offline")
     if (
         not isinstance(manifest, dict)
         or manifest.get("versionId") != version
@@ -470,7 +474,7 @@ async def verify_local_android_manifest(version):
         version, get_asset_filename(index_name), "Android", force_local=True, local_only=True,
     )
     if not isinstance(index, DownloadAssetResult.SendFile):
-        raise ValueError("The selected native index is not available offline")
+        raise LocalManifestUnavailable("The selected native index is not available offline")
     with ZipFile(index.file_path) as archive:
         try:
             index_data = archive.read(index_name)

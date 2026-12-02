@@ -196,5 +196,5 @@ def validate_activation():
             )
         ):
             raise ValueError("The current local gacha schedule was not prepared in the candidate")
-    if weekly:
+    if weekly and opening_weekly_supply.unavailable_reason() is None:
         opening_weekly_supply.prepare_asset()

@@ -21,7 +21,12 @@ async def _prepare_android_version(*, managed, check_schedule_manifest=False):
         runtime_assets.validate_activation()
     version = (await bp_config.prepare_android_assets())["resVersion"]
     if managed or check_schedule_manifest:
-        await bp_admin.verify_local_android_manifest(version)
+        try:
+            await bp_admin.verify_local_android_manifest(version)
+        except bp_admin.LocalManifestUnavailable as error:
+            if not (managed and version == stock_base.base_version() and runtime_assets.active_version() is None):
+                raise
+            logger.warning("Continuing without local base resources for %s: %s", version, error)
     return version
 
 
