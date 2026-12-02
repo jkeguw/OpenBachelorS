@@ -1,23 +1,25 @@
 import io
 import json
-from hashlib import md5, sha256
+import re
+from hashlib import md5
 from pathlib import Path
 from struct import pack, pack_into, unpack_from
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from . import gacha_shop_bundle
-from .gacha_history import BASE_INDEX, revision_history
+from ..const.filepath import GACHA_TABLE
+from . import gacha_shop_bundle, stock_base
+from .const_json_loader import const_json_loader
+from .gacha_history import revision_history
 from .gacha_schedule import (
-    BASE_VERSION, open_contract_shop_windows, pool_fields, pool_window, resource_version,
-    resource_versions, schedule_pools, write_atomic,
+    base_version, open_contract_shop_windows, pool_window, resource_version, resource_versions, schedule_pools,
+    write_atomic,
 )
 from .helper import get_asset_filename
 from .runtime_assets import generated_path
+from .stock_base import PARSE_ERRORS, StockError
 
-
-ENTRY_NAME = "anon/963487daff049a09bf3100e4a18a3474.bin"
-ASSET_NAME = get_asset_filename(ENTRY_NAME)
-STOCK_BUNDLE_SHA256 = "af5dbad7ff49769d0363275ddebffcd482e2af081004dddbd3933b1d42deb546"
+OPEN_LABEL = "本地开放中"
+_database = (None, None)
 
 
 def decode_lz4(data, swapped):
@@ -55,7 +57,7 @@ def decode_lz4(data, swapped):
     return output
 
 
-def read_bundle(bundle):
+def read_directory(bundle):
     # The base bundle has an LZ4 index and game-specific LZ4 blocks.
     header = bundle.index(b"\0", bundle.index(b"\0", 12) + 1) + 1
     _, compressed, _, flags = unpack_from(">QIII", bundle, header)
@@ -63,51 +65,139 @@ def read_bundle(bundle):
     index = bundle[cursor:cursor + compressed]
     if flags & 63:
         index = decode_lz4(index, swapped=False)
-    cursor = (cursor + compressed + 15) & ~15
-    data = bytearray()
-    block_count = unpack_from(">I", index, 16)[0]
-    for block in range(block_count):
-        size, compressed, codec = unpack_from(">IIH", index, 20 + block * 10)
-        chunk = bundle[cursor:cursor + compressed]
-        cursor += compressed
-        chunk = decode_lz4(chunk, swapped=codec == 4) if codec else chunk
-        if len(chunk) != size:
-            raise ValueError("卡池资源的数据块长度不符。")
-        data += chunk
-    return bundle[:header], index[20 + block_count * 10:], data
+    return header, index, (cursor + compressed + 15) & ~15
+
+
+def bundle_cab(bundle):
+    """Internal CAB name of a bundle's first serialized file."""
+    try:
+        _, index, _ = read_directory(bundle)
+    except PARSE_ERRORS as error:
+        raise StockError("无法解析资源包的目录。") from error
+    found = re.search(rb"CAB-[0-9a-f]{32}", index)
+    if found is None:
+        raise StockError("资源包中找不到内部 CAB 名称。")
+    return found[0].decode()
+
+
+def read_bundle(bundle):
+    try:
+        header, index, cursor = read_directory(bundle)
+        data = bytearray()
+        block_count = unpack_from(">I", index, 16)[0]
+        for block in range(block_count):
+            size, compressed, codec = unpack_from(">IIH", index, 20 + block * 10)
+            chunk = bundle[cursor:cursor + compressed]
+            cursor += compressed
+            chunk = decode_lz4(chunk, swapped=codec == 4) if codec else chunk
+            if len(chunk) != size:
+                raise ValueError("卡池资源的数据块长度不符。")
+            data += chunk
+        return bundle[:header], index[20 + block_count * 10:], data
+    except PARSE_ERRORS as error:
+        raise StockError("无法解码原始资源包。") from error
+
+
+def entry_name():
+    return stock_base.stock_index().locate("gacha")
+
+
+def asset_name():
+    return stock_base.asset_filename("gacha")
+
+
+def load_database(path):
+    """Decoded base gacha database and its reference map, cached per manifest md5."""
+    global _database
+    name = entry_name()
+    key = (name, stock_base.manifest_entry(name).get("md5"), stock_base.signature(Path(path)))
+    if _database[0] != key:
+        bundle = stock_base.read_member_checked(Path(path), name)
+        try:
+            header, directory, data = read_bundle(bundle)
+            data = bytes(data)
+            _database = (key, (header, directory, data, stock_base.references(data)))
+        except PARSE_ERRORS as error:
+            raise StockError("无法解码原始卡池数据。") from error
+    return _database[1]
+
+
+def database():
+    return load_database(stock_base.local_path(entry_name()))
+
+
+def locate_pool(db, pool_id, mode=None):
+    """Positions of a pool's start, end, carousel start, carousel end and summary in the database, verified.
+
+    The same call serves the pre-check and the build; `mode` "open" also needs the summary to hold the open label.
+    """
+    _, _, data, refs = db
+    pool = next(
+        (row for _, row in const_json_loader[GACHA_TABLE]["gachaPoolClient"] if row["gachaPoolId"] == pool_id), None,
+    )
+    if pool is None:
+        raise StockError(f"{pool_id} 不在当前卡池表中。")
+    base_pool = pool_id.lower() in stock_base.base_banners()
+    carousel = [row for _, row in const_json_loader[GACHA_TABLE]["carousel"] if row["poolId"] == pool_id]
+    if base_pool and len(carousel) != 1:
+        raise StockError(f"{pool_id} 在轮播表中没有唯一记录。")
+    rows, shown = [], []
+    for start, slots in stock_base.string_tables(data, refs, pool_id).items():
+        opens = stock_base.int64_slots(data, start, slots, pool["openTime"])
+        closes = stock_base.int64_slots(data, start, slots, pool["endTime"])
+        if not (opens and closes):
+            continue
+        summary = stock_base.string_slots(data, start, slots, pool["gachaPoolSummary"])
+        if summary:
+            rows.append((opens, closes, summary))
+        if base_pool and stock_base.string_slots(data, start, slots, carousel[0]["spriteId"]):
+            shown.append((opens, closes))
+    if len(rows) != 1:
+        raise StockError(f"{pool_id} 的卡池记录在客户端数据中找不到或不唯一。")
+    opens, closes, summary = (stock_base.only(positions, f"{pool_id} 的档期") for positions in rows[0])
+    carousel_start = carousel_end = None
+    if base_pool:
+        if len(shown) != 1:
+            raise StockError(f"{pool_id} 的轮播记录在客户端数据中找不到或不唯一。")
+        carousel_start, carousel_end = (stock_base.only(positions, f"{pool_id} 的轮播档期") for positions in shown[0])
+    verify_pool(data, pool, mode, (opens, closes, carousel_start, carousel_end), summary)
+    return opens, closes, carousel_start, carousel_end, summary
+
+
+def verify_pool(data, pool, mode, cells, summary):
+    """The located cells hold the server's old values and the summary can take the open label."""
+    pool_id = pool["gachaPoolId"]
+    for offset, old in zip(cells, (pool["openTime"], pool["endTime"], pool["openTime"], pool["endTime"])):
+        if offset is not None and unpack_from("<q", data, offset)[0] != old:
+            raise StockError(f"{pool_id} 的客户端档期与服务端记录不符。")
+    original = pool["gachaPoolSummary"].encode()
+    if data[summary:summary + len(original)] != original:
+        raise StockError(f"{pool_id} 的客户端档期文案与服务端记录不符。")
+    if mode == "open" and len(original) < len(OPEN_LABEL.encode()):
+        raise StockError(f"{pool_id} 的客户端档期文案过短，放不下“{OPEN_LABEL}”。")
+
+
+def check_pool(pool_id, mode=None):
+    return locate_pool(database(), pool_id, mode)
 
 
 def build_asset(source, schedule):
-    with ZipFile(source) as archive:
-        try:
-            bundle = archive.read(ENTRY_NAME)
-        except KeyError as error:
-            raise ValueError("原始资源缺少卡池数据。") from error
-    if sha256(bundle).hexdigest() != STOCK_BUNDLE_SHA256:
-        raise ValueError("卡池资源与当前支持的版本不符。")
-    header, directory, data = read_bundle(bundle)
+    db = load_database(source)
+    header, directory, stock_data, _ = db
+    data = bytearray(stock_data)
     pools = schedule_pools()
     for pool_id, mode in schedule.items():
         pool = pools[pool_id]
-        start, end, carousel_start, carousel_end, summary = pool_fields(pool_id)
+        start, end, carousel_start, carousel_end, summary = locate_pool(db, pool_id, mode)
         opens, closes = pool_window(pool, mode)
-        for offset, old, new in (
-            (start, pool["openTime"], opens), (end, pool["endTime"], closes),
-            (carousel_start, pool["openTime"], opens), (carousel_end, pool["endTime"], closes),
-        ):
-            if offset is None:
-                continue
-            if unpack_from("<q", data, offset)[0] != old:
-                raise ValueError(f"{pool_id} 的客户端档期与服务端记录不符。")
-            pack_into("<q", data, offset, new)
-        original = pool["gachaPoolSummary"].encode()
-        if data[summary:summary + len(original)] != original:
-            raise ValueError(f"{pool_id} 的客户端档期文案与服务端记录不符。")
+        for offset, new in ((start, opens), (end, closes), (carousel_start, opens), (carousel_end, closes)):
+            if offset is not None:
+                pack_into("<q", data, offset, new)
         if mode == "open":
-            label = "本地开放中".encode().ljust(len(original))
+            label = OPEN_LABEL.encode().ljust(len(pool["gachaPoolSummary"].encode()))
             data[summary:summary + len(label)] = label
 
-    return pack_asset(ENTRY_NAME, header, directory, data)
+    return pack_asset(entry_name(), header, directory, data)
 
 
 def pack_asset(name, header, directory, data):
@@ -124,7 +214,7 @@ def pack_asset(name, header, directory, data):
 
 
 def asset_path(res_version):
-    return generated_path(res_version, ASSET_NAME)
+    return generated_path(res_version, get_asset_filename(entry_name()))
 
 
 def publish_asset(source, schedule, stock_manifest):
@@ -141,10 +231,14 @@ def publish_asset(source, schedule, stock_manifest):
 
 
 def is_published_version(res_version, *, require_shop=False):
-    prefix = BASE_VERSION.rsplit("-", 1)[0] + "-b"
+    base = base_version()
+    prefix = base.rsplit("-", 1)[0] + "-b"
+    if not res_version.startswith(prefix) or len(res_version) != len(base):
+        return False
+    filename = asset_name()
     return (
-        res_version.startswith(prefix) and len(res_version) == len(BASE_VERSION)
-        and asset_path(res_version).is_file()
+        filename is not None
+        and generated_path(res_version, filename).is_file()
         and (
             not (require_shop or gacha_shop_bundle.has_publication(res_version))
             or gacha_shop_bundle.publication_ready(res_version)
@@ -159,52 +253,40 @@ def active_resource_version(schedule):
     current, *previous = versions
     if is_published_version(current, require_shop=bool(open_contract_shop_windows(schedule))):
         return current
-    return next((version for version in previous if is_published_version(version)), BASE_VERSION)
+    return next((version for version in previous if is_published_version(version)), base_version())
 
 
 def load_stock_manifest(base_manifest):
     manifest = json.loads(Path(base_manifest).read_bytes())
-    if not isinstance(manifest, dict) or manifest.get("versionId") != BASE_VERSION:
-        raise ValueError("原始热更新清单与当前资源版本不符。")
-    entries = manifest.get("abInfos")
-    packs = manifest.get("packInfos")
-    if packs is None:
-        packs = []
-    if (
-        not isinstance(entries, list) or not isinstance(packs, list)
-        or not all(
-            isinstance(entry, dict) and isinstance(entry.get("name"), str)
-            and isinstance(entry.get("cid"), int)
-            for entry in entries + packs
-        )
-        or sum(entry["name"] == ENTRY_NAME for entry in entries) != 1
-    ):
-        raise ValueError("原始热更新清单缺少有效卡池条目。")
+    if problem := stock_base.manifest_problem(manifest, base_version()):
+        raise ValueError(problem)
     return manifest
 
 
 def published_manifest(manifest, res_version, *, asset=None):
     if asset is None:
         asset = asset_path(res_version).read_bytes()
+    name = entry_name()
     with ZipFile(io.BytesIO(asset)) as archive:
-        bundle = archive.read(ENTRY_NAME)
+        bundle = archive.read(name)
     digest = md5(bundle).hexdigest()
-    entries = [entry for entry in manifest["abInfos"] if entry["name"] != ENTRY_NAME]
+    entries = [entry for entry in manifest["abInfos"] if entry["name"] != name]
     next_cid = max(
         entry["cid"] for entry in manifest["abInfos"] + (manifest.get("packInfos") or [])
     ) + 1
     entries.append({
-        "name": ENTRY_NAME, "hash": digest, "md5": digest,
+        "name": name, "hash": digest, "md5": digest,
         "totalSize": len(asset), "abSize": len(bundle),
         "cid": next_cid,
     })
     shop_patch = gacha_shop_bundle.asset_path(res_version)
     if shop_patch.is_file():
-        shop_entry = next((entry for entry in entries if entry["name"] == gacha_shop_bundle.ENTRY_NAME), None)
+        shop_name = gacha_shop_bundle.entry_name()
+        shop_entry = next((entry for entry in entries if entry["name"] == shop_name), None)
         if shop_entry is None:
             raise ValueError("热更新清单缺少当前的寻访数据契约交换所资源。")
         with ZipFile(shop_patch) as archive:
-            shop_bundle = archive.read(gacha_shop_bundle.ENTRY_NAME)
+            shop_bundle = archive.read(shop_name)
         shop_digest = md5(shop_bundle).hexdigest()
         shop_entry.update(
             hash=shop_digest, md5=shop_digest,
@@ -212,8 +294,8 @@ def published_manifest(manifest, res_version, *, asset=None):
         )
     history = revision_history(res_version)
     if history:
-        current = next((entry for entry in entries if entry["name"] == BASE_INDEX), None)
-        if current is None or manifest.get("manifestName") != BASE_INDEX:
+        current = next((entry for entry in entries if entry["name"] == manifest.get("manifestName")), None)
+        if current is None:
             raise ValueError("找不到可供合并的当前资源索引。")
         current.update(history["index"], hash=res_version)
         manifest["manifestName"] = current["name"]

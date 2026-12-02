@@ -10,13 +10,16 @@ from zipfile import BadZipFile, ZipFile
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
-from pydantic import BaseModel, Field, FiniteFloat, StrictBool, StrictInt
+from pydantic import (
+    BaseModel, ConfigDict, Field, FiniteFloat, StrictBool, StrictInt, ValidationError, create_model,
+)
 
 from ..const.filepath import CHARACTER_TABLE
 from ..util import admin_backup, admin_gacha, admin_graduation, admin_mail, admin_players, admin_shop_bundles
 from ..util import gacha_bundle, gacha_history, gacha_linkage_asset, gacha_schedule, gacha_shop_bundle
-from ..util import opening_weekly_supply, runtime_assets
+from ..util import opening_assist, opening_weekly_supply, runtime_assets, stock_base
 from ..util.const_json_loader import const_json_loader
+from ..util.gacha_schedule import SHOP_CLIENT_TABLE
 from ..util.helper import get_asset_filename, is_valid_asset_filename
 from ..util.opening_draw_history import DRAW_HISTORY_LIMIT, group_draw_history, list_draw_history
 from ..util.opening_drops import STAGE_DROPS_PATH, load_stage_drop_multiplier
@@ -29,6 +32,7 @@ WEB_ROOT = Path(__file__).resolve().parents[1] / "web" / "admin"
 logger = logging.getLogger(__name__)
 pool_schedule_lock = asyncio.Lock()
 weekly_supply_lock = asyncio.Lock()
+assist_lock = asyncio.Lock()
 
 
 def allow_local_admin(request: Request):
@@ -88,6 +92,17 @@ class StageDropDraft(BaseModel):
 
 class WeeklySupplyDraft(BaseModel):
     enabled: StrictBool
+
+
+AssistDraft = create_model(
+    "AssistDraft",
+    __config__=ConfigDict(extra="forbid"),
+    win_delay_s=(
+        FiniteFloat,
+        Field(opening_assist.DEFAULT_WIN_DELAY, ge=0, le=opening_assist.MAX_WIN_DELAY, strict=True),
+    ),
+    **{key: (StrictBool, False) for key in opening_assist.ASSIST_KEYS},
+)
 
 
 class SaveBackupResponse(StreamingResponse):
@@ -165,6 +180,37 @@ async def update_weekly_supply_settings(draft: WeeklySupplyDraft):
             logger.warning("Could not save the weekly supply setting: %s", error)
             raise HTTPException(status_code=500, detail="保存资源关设置失败。") from error
         return await weekly_supply_settings()
+
+
+@router.get("/api/assist")
+async def assist_settings():
+    return opening_assist.admin_view()
+
+
+@router.put("/api/assist")
+async def update_assist_settings(request: Request):
+    # Parsed here because FastAPI cannot serialise the error for a NaN or infinite delay.
+    try:
+        draft = AssistDraft.model_validate_json(await request.body())
+    except ValidationError as error:
+        raise HTTPException(
+            status_code=422,
+            detail=error.errors(include_url=False, include_context=False, include_input=False),
+        ) from error
+    updates = draft.model_dump(exclude_unset=True)
+    async with assist_lock:
+        if updates:
+            state = opening_assist.merged_state(updates)
+            try:
+                await asyncio.to_thread(
+                    gacha_schedule.write_atomic, opening_assist.ASSIST_PATH,
+                    opening_assist.encode_state(state),
+                )
+            except OSError as error:
+                logger.warning("Could not save the battle assist settings: %s", error)
+                raise HTTPException(status_code=500, detail="保存战斗辅助设置失败。") from error
+            opening_assist.accept_state(state)
+        return opening_assist.admin_view()
 
 
 @router.get("/api/backup")
@@ -299,65 +345,100 @@ def pool_schedule_response(schedule):
     return {"pools": pools}
 
 
+@router.get("/api/overlays")
+async def overlays():
+    configured = await asyncio.to_thread(gacha_schedule.load_configured_schedule)
+    gate = gacha_schedule.schedule_gate()
+    items = await asyncio.to_thread(stock_base.overlay_items, configured, gate)
+    return {
+        "base": {
+            "resVersion": gacha_schedule.base_version(), "clientVersion": gacha_schedule.base_client_version(),
+        },
+        "gate": gate,
+        "items": items,
+    }
+
+
 @router.get("/api/pool-schedules")
 async def pool_schedules():
     return pool_schedule_response(gacha_schedule.load_configured_schedule())
 
 
-async def prepare_historical_pools(version, pools, *, local_only=False):
-    stock = (gacha_schedule.BASE_VERSION, gacha_history.BASE_INDEX)
-    sources = {}
-    requested = {stock: None}
-    paths = {}
-    linkage_scripts = (gacha_schedule.BASE_VERSION, gacha_linkage_asset.ENTRY_NAME)
-    if pools.keys() & gacha_schedule.LINKAGE_NATIVE_UI_POOLS:
-        requested[linkage_scripts] = None
+async def try_download(version, name, options):
+    """Fetch a file the overlays read; one that cannot be fetched shows up as an off item instead."""
+    try:
+        await download_asset(version, get_asset_filename(name), "Android", **options)
+    except (BadZipFile, httpx.HTTPError, OSError, ValueError) as error:
+        logger.warning("Could not fetch %s/%s: %s", version, name, error)
+
+
+async def fetch_base_files(base_version, names, options):
+    await asyncio.gather(*(try_download(base_version, name, options) for name in dict.fromkeys(names)))
+
+
+async def fetch_stock_inputs(schedule, options):
+    base_version = gacha_schedule.base_version()
+    try:
+        await fetch_base_files(base_version, [stock_base.stock_manifest().index_name], options)
+        index = stock_base.stock_index()
+    except stock_base.StockError:
+        return
+    opened = {pool_id for pool_id, mode in schedule.items() if mode == "open"}
+    shop_pools = {row["gachaPoolId"] for _, row in const_json_loader[SHOP_CLIENT_TABLE]["ls"]}
+    wanted = []
+    for needed, locate in (
+        (bool(schedule), lambda: index.locate("gacha")),
+        (bool(opened & shop_pools), lambda: index.locate("shop")),
+        (gacha_schedule.needs_linkage_script_asset(schedule), index.scripts_name),
+    ):
+        if needed:
+            try:
+                wanted.append(locate())
+            except stock_base.StockError:
+                pass
+    await fetch_base_files(base_version, wanted, options)
+
+
+async def fetch_history_sources(pools, options):
+    requested = {}
     for pool_id, spec in pools.items():
-        spec, local_index = gacha_history.preferred_index(pool_id, spec)
-        index = spec["version"], spec["index"]
-        banner = spec["version"], gacha_history.banner_name(pool_id)
-        sources[pool_id] = spec, index, banner
-        if local_index is None:
-            requested[index] = None
-        else:
-            paths[index] = local_index
-        requested[banner] = None
-    dependencies = {
-        name: (gacha_history.UNITY2017_SOURCE_VERSION, spec.member)
+        chosen, local = gacha_history.preferred_index(pool_id, spec)
+        if local is None:
+            requested[(chosen["version"], chosen["index"])] = None
+        requested[(chosen["version"], gacha_history.banner_name(pool_id))] = None
+    for spec in gacha_history.archive_dependencies(pools.values()).values():
+        requested[(gacha_history.UNITY2017_SOURCE_VERSION, spec.member)] = None
+    await asyncio.gather(*(try_download(version, name, options) for version, name in requested))
+
+
+def prepare_historical_pools(version, pools):
+    sources = {}
+    for pool_id, spec in pools.items():
+        chosen, local = gacha_history.preferred_index(pool_id, spec)
+        index = local or runtime_assets.source_path(chosen["version"], get_asset_filename(chosen["index"]))
+        banner = runtime_assets.source_path(
+            chosen["version"], get_asset_filename(gacha_history.banner_name(pool_id)),
+        )
+        sources[pool_id] = chosen, index, banner
+    dependency_paths = {
+        name: runtime_assets.source_path(gacha_history.UNITY2017_SOURCE_VERSION, get_asset_filename(spec.member))
         for name, spec in gacha_history.archive_dependencies(pools.values()).items()
     }
-    for dependency in dependencies.values():
-        requested[dependency] = None
-    options = {"force_local": True}
-    if local_only:
-        options["local_only"] = True
-    files = await asyncio.gather(*(
-        download_asset(asset_version, get_asset_filename(name), "Android", **options)
-        for asset_version, name in requested
-    ))
-    if not all(isinstance(asset, DownloadAssetResult.SendFile) for asset in files):
-        raise ValueError("未取得历史卡池的原版预制体与资源索引。")
-    paths.update((key, asset.file_path) for key, asset in zip(requested, files))
-    archives = {
-        pool_id: (spec, paths[index], paths[banner])
-        for pool_id, (spec, index, banner) in sources.items()
-    }
-    dependency_paths = {name: paths[source] for name, source in dependencies.items()}
-    metadata = await asyncio.to_thread(
-        gacha_history.prepare_history, paths[stock], archives, dependency_paths
-    )
+    metadata = gacha_history.prepare_history(sources, dependency_paths)
     path = gacha_bundle.asset_path(version).with_name("gacha_history.json")
-    if linkage_scripts in paths:
-        metadata["linkageScripts"] = await asyncio.to_thread(
-            gacha_linkage_asset.publish_rule_scripts, paths[linkage_scripts],
-            path.with_name(gacha_linkage_asset.ASSET_NAME),
+    if pools.keys() & gacha_schedule.LINKAGE_NATIVE_UI_POOLS:
+        metadata["linkageScripts"] = gacha_linkage_asset.publish_rule_scripts(
+            runtime_assets.source_path(
+                gacha_schedule.base_version(), get_asset_filename(gacha_linkage_asset.entry_name()),
+            ),
+            path.with_name(get_asset_filename(gacha_linkage_asset.entry_name())),
         )
     gacha_schedule.write_atomic(path, json.dumps(metadata).encode())
 
 
 def require_pool_schedule():
-    if not gacha_schedule.schedule_supported():
-        raise HTTPException(status_code=409, detail="目前仅支持 2.7.91 安卓指定资源版本的卡池档期。")
+    if reason := gacha_schedule.schedule_gate():
+        raise HTTPException(status_code=409, detail=reason)
 
 
 async def verify_local_android_manifest(version):
@@ -405,56 +486,51 @@ async def verify_local_android_manifest(version):
 
 async def publish_pool_schedule(schedule, *, local_only=False, save_settings=True):
     try:
+        effective = schedule
         if schedule:
             options = {"force_local": True}
             if local_only:
                 options["local_only"] = True
-            version = gacha_schedule.resource_version(schedule)
-            windows = gacha_schedule.open_contract_shop_windows(schedule)
-            prepare_shop = windows and not gacha_bundle.is_published_version(version, require_shop=True)
-            if prepare_shop:
-                gacha_shop_bundle.mark_publication(version, ready=False)
-            base_version = gacha_schedule.BASE_VERSION
+            base_version = gacha_schedule.base_version()
             manifest = await download_asset(base_version, HOT_UPDATE_LIST_JSON, "Android", **options)
             if not isinstance(manifest, DownloadAssetResult.SendFile):
                 raise ValueError("未取得原始热更新清单。")
             stock_manifest = gacha_bundle.load_stock_manifest(manifest.file_path)
-            if gacha_schedule.needs_linkage_script_asset(schedule) and not any(
-                entry["name"] == gacha_linkage_asset.ENTRY_NAME for entry in stock_manifest["abInfos"]
-            ):
-                raise ValueError("原始热更新清单缺少寻访脚本资源。")
-            source = await download_asset(base_version, gacha_bundle.ASSET_NAME, "Android", **options)
-            if not isinstance(source, DownloadAssetResult.SendFile):
-                raise ValueError("未取得原始卡池资源。")
-            if prepare_shop:
-                if not any(entry["name"] == gacha_shop_bundle.ENTRY_NAME for entry in stock_manifest["abInfos"]):
-                    raise ValueError("原始热更新清单缺少寻访数据契约交换所资源。")
-                shop_source = await download_asset(base_version, gacha_shop_bundle.ASSET_NAME, "Android", **options)
-                if not isinstance(shop_source, DownloadAssetResult.SendFile):
-                    raise ValueError("未取得原始寻访数据契约交换所资源。")
-                await asyncio.to_thread(gacha_shop_bundle.publish_shop_bundle, shop_source.file_path, version, windows)
+            await fetch_stock_inputs(schedule, options)
             historical = gacha_schedule.history_catalog()
+            await fetch_history_sources(
+                {key: historical[key] for key, mode in schedule.items() if mode == "open" and key in historical},
+                options,
+            )
+            effective = await asyncio.to_thread(stock_base.effective_schedule, schedule)
+        if effective:
+            version = gacha_schedule.resource_version(effective)
+            windows = gacha_schedule.open_contract_shop_windows(effective)
+            prepare_shop = windows and not gacha_bundle.is_published_version(version, require_shop=True)
+            if prepare_shop:
+                gacha_shop_bundle.mark_publication(version, ready=False)
+            source = runtime_assets.source_path(base_version, gacha_bundle.asset_name())
+            if prepare_shop:
+                shop_source = runtime_assets.source_path(base_version, gacha_shop_bundle.asset_name())
+                await asyncio.to_thread(gacha_shop_bundle.publish_shop_bundle, shop_source, version, windows)
             opened = {
-                key: historical[key] for key, mode in schedule.items()
+                key: historical[key] for key, mode in effective.items()
                 if mode == "open" and key in historical
             }
             if opened:
-                if local_only:
-                    await prepare_historical_pools(version, opened, local_only=True)
-                else:
-                    await prepare_historical_pools(version, opened)
-            gacha_bundle.publish_asset(source.file_path, schedule, stock_manifest)
+                await asyncio.to_thread(prepare_historical_pools, version, opened)
+            gacha_bundle.publish_asset(source, effective, stock_manifest)
             if prepare_shop:
                 gacha_shop_bundle.mark_publication(version, ready=True)
         if save_settings:
             if runtime_assets.active_roots().generated is not None:
                 # Prepare the selected manifest without changing any other request's effective schedule.
-                with gacha_schedule.preparing_schedule(schedule):
+                with gacha_schedule.preparing_schedule(effective):
                     runtime_assets.validate_activation()
                     version = (await prepare_android_assets())["resVersion"]
                     await verify_local_android_manifest(version)
             gacha_schedule.write_atomic(gacha_schedule.SCHEDULE_PATH, json.dumps(schedule).encode())
-            gacha_schedule.set_effective_schedule(None)
+            gacha_schedule.set_effective_schedule(effective if effective != schedule else None)
     except (BadZipFile, httpx.HTTPError, OSError, ValueError) as error:
         logger.warning("Could not publish gacha pool schedule: %s", error)
         raise HTTPException(status_code=503, detail="卡池热更新生成失败，原档期已保留。") from error
@@ -475,9 +551,10 @@ async def migrate_pool_schedules():
 
 
 def schedule_needs_publish(schedule):
-    versions = gacha_schedule.resource_versions(schedule)
+    effective = stock_base.effective_schedule(schedule)
+    versions = gacha_schedule.resource_versions(effective)
     return len(versions) > 1 and not gacha_bundle.is_published_version(
-        versions[0], require_shop=bool(gacha_schedule.open_contract_shop_windows(schedule)),
+        versions[0], require_shop=bool(gacha_schedule.open_contract_shop_windows(effective)),
     )
 
 

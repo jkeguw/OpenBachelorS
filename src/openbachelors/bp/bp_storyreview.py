@@ -5,9 +5,8 @@ from ..const.filepath import STORY_REVIEW_META_TABLE, STORY_REVIEW_TABLE
 from ..util.const_json_loader import const_json_loader
 from ..util.faketime import faketime
 from ..util.opening_guide import refresh_opening_guide_progress
-from ..util.opening_mission import grant_mission_reward
 from ..util.player_data import player_data_decorator
-from ..util.skin_reward import grant_opening_skin
+from .bp_retro import grant_retro_reward
 
 router = APIRouter()
 
@@ -84,24 +83,48 @@ async def storyreview_trailReward(player_data, request: Request):
     if now < trial["rewardStartTime"]:
         return {"items": []}
     group = groups[group_id]
-    unlocked = {entry["id"] for _, entry in group["stories"] if entry["uts"] > 0}
+    story_count = len(group["stories"])
     reward_ids = set(payload["rewardIdList"])
     claimed = group["trailRewards"].copy()
     items = []
     for _, reward in trial["rewardList"]:
         reward_id = reward["trialRewardId"]
-        item = reward["item"]
         if (
-            item["type"] in ("CHAR_SKIN", "PLAYER_AVATAR")
-            and reward_id in reward_ids and reward_id not in claimed
-            and len(unlocked) >= reward["targetStoryCount"]
+            reward_id in reward_ids and reward_id not in claimed
+            and story_count >= reward["targetStoryCount"]
         ):
-            if item["type"] == "PLAYER_AVATAR":
-                grant_mission_reward(player_data, item, items)
-            elif grant_opening_skin(player_data, item["id"], now):
-                items.append(item.copy())
+            grant_retro_reward(player_data, reward["item"], items, now)
             claimed.append(reward_id)
     group["trailRewards"] = claimed
+    return {"items": items}
+
+
+@router.post("/storyreview/rewardGroup")
+@player_data_decorator
+async def storyreview_rewardGroup(player_data, request: Request):
+    items = []
+    if not player_data.is_opening:
+        return {"items": items}
+    group_id = (await request.json()).get("groupId")
+    groups = player_data["storyreview"]["groups"]
+    story_groups = const_json_loader[STORY_REVIEW_TABLE]
+    if group_id not in groups or group_id not in story_groups:
+        return {"items": items}
+    group = groups[group_id]
+    story_group = story_groups[group_id]
+    rewards = story_group["rewards"]
+    if not rewards or group["rts"] > 0:
+        return {"items": items}
+    unlocked = {entry["id"] for _, entry in group["stories"] if entry["uts"] > 0}
+    if any(
+        story["storyCanShow"] and story["storyId"] not in unlocked
+        for _, story in story_group["infoUnlockDatas"]
+    ):
+        return {"items": items}
+    now = int(faketime())
+    for _, reward in rewards:
+        grant_retro_reward(player_data, reward, items, now)
+    group["rts"] = now
     return {"items": items}
 
 

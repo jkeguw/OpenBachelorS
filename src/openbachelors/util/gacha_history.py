@@ -3,19 +3,18 @@ import json
 from dataclasses import dataclass
 from hashlib import md5, sha256
 from pathlib import Path
-from struct import pack, pack_into, unpack_from
+from struct import pack, pack_into
 from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile
 from zlib import error as ZlibError
 
 from ..const.filepath import ASSET_DIRPATH
+from . import stock_base
 from .gacha_schedule import write_atomic
 from .helper import get_asset_filename
 from .runtime_assets import active_roots, generated_path, source_path
+from .stock_base import PAYLOAD_OFFSET, StockError, field, read_index, string, uint, vector_slots
 
 
-BASE_INDEX = "2a7d87762a96cd779cd81028335beed3.idx"
-STOCK_INDEX_SHA256 = "b21f28ffe6b26c2089cb61ddc26f4348a3fd05afb387cc9a7098caa495b2481a"
-PAYLOAD_OFFSET = 128
 INDEX_CACHE = Path(ASSET_DIRPATH) / "gacha-history"
 LEGACY_INDEX_CACHE = Path(ASSET_DIRPATH) / "gacha-history-64"
 LEGACY_SOURCE_VERSION = "25-07-31-10-43-49_0755eb"
@@ -71,6 +70,56 @@ def read_member(archive_path, entry, expected_sha256):
     return data
 
 
+def source_member(version, name, expected_sha256):
+    path = source_path(version, get_asset_filename(name))
+    try:
+        return read_member(path, name, expected_sha256)
+    except FileNotFoundError as error:
+        raise StockError(f"缺少历史卡池资源 {path.name}。") from error
+    except (OSError, BadZipFile, ValueError, ZlibError) as error:
+        raise StockError(f"历史卡池资源与记录不符：{path.name}。") from error
+
+
+def base_names(dependencies, index):
+    """Resolve catalog dependency values to names in the base index; archive dependencies stay as named."""
+    resolved = {}
+    for source, value in dependencies.items():
+        if value in UNITY2017_DEPENDENCIES:
+            resolved[source] = value
+        elif value.startswith("CAB-"):
+            resolved[source] = index.resolve_cab(value)
+        else:
+            resolved[source] = index.by_logical(value)
+    return resolved
+
+
+def check_history_pool(pool_id, spec):
+    """Read-only: the pool's pinned sources, archive dependencies and base dependencies resolve and match."""
+    index = stock_base.stock_index()
+    chosen, _ = preferred_index(pool_id, spec)
+    banner = source_path(chosen["version"], get_asset_filename(banner_name(pool_id)))
+    source = source_path(chosen["version"], get_asset_filename(chosen["index"]))
+    names = base_names(chosen["dependencies"], index)
+    archives = archive_dependencies([chosen])
+    archive_paths = [source_path(UNITY2017_SOURCE_VERSION, get_asset_filename(dep.member)) for dep in archives.values()]
+    base_paths = [stock_base.local_path(name) for name in names.values() if name not in UNITY2017_DEPENDENCIES]
+
+    def derive():
+        source_member(chosen["version"], banner_name(pool_id), chosen["bannerSha256"])
+        source_index = source_member(chosen["version"], chosen["index"], chosen["indexSha256"])
+        for dep in archives.values():
+            source_member(UNITY2017_SOURCE_VERSION, dep.member, dep.sha256)
+        resolved = dict(chosen, dependencies=names)
+        numbers = {name: number for number, name in enumerate(index.names)}
+        numbers.update((name, len(numbers) + extra) for extra, name in enumerate(UNITY2017_DEPENDENCIES))
+        try:
+            remap_banner(pool_id, source_index, resolved, numbers)
+        except stock_base.PARSE_ERRORS as error:
+            raise StockError(f"{pool_id} 的历史预制体与当前资源索引不符。") from error
+
+    stock_base.memoized(f"history:{pool_id}", [banner, source, *archive_paths, *base_paths], derive)
+
+
 def preferred_index(pool_id, spec):
     digest = spec.get("compactIndexSha256")
     if digest is None:
@@ -82,44 +131,6 @@ def preferred_index(pool_id, spec):
     except (OSError, BadZipFile, ValueError, ZlibError):
         return spec, None
     return dict(spec, index=name, indexSha256=digest), path
-
-
-def uint(data, pos):
-    return unpack_from("<I", data, pos)[0] if pos is not None else 0
-
-
-def field(data, table, slot):
-    vtable = table - unpack_from("<i", data, table)[0]
-    position = 4 + slot * 2
-    if position >= unpack_from("<H", data, vtable)[0]:
-        return None
-    rel = unpack_from("<H", data, vtable + position)[0]
-    return table + rel if rel else None
-
-
-def target(data, pos):
-    return pos + uint(data, pos)
-
-
-def string(data, pos):
-    if pos is None:
-        return None
-    pos = target(data, pos)
-    return data[pos + 4:pos + 4 + uint(data, pos)].decode()
-
-
-def vector_slots(data, pos):
-    if pos is None:
-        return ()
-    pos = target(data, pos)
-    return range(pos + 4, pos + 4 + 4 * uint(data, pos), 4)
-
-
-def read_index(data):
-    root = target(data, 0)
-    bundles = [target(data, offset) for offset in vector_slots(data, field(data, root, 1))]
-    assets = [target(data, offset) for offset in vector_slots(data, field(data, root, 2))]
-    return uint(data, field(data, root, 0)), bundles, assets
 
 
 class IndexPrefix:
@@ -273,7 +284,7 @@ def wrap_archive_dependency(name, source_path):
     }
 
 
-def prepare_history(base_path, sources, dependency_paths=None):
+def prepare_history(sources, dependency_paths=None):
     ordered_sources = sorted(sources.items())
     banners = []
     for pool_id, (spec, _, banner_path) in ordered_sources:
@@ -296,7 +307,10 @@ def prepare_history(base_path, sources, dependency_paths=None):
     }
     dependency_paths = dependency_paths or {}
     shared_entries = [wrap_archive_dependency(name, path) for name, path in dependency_paths.items()]
-    cache_fields = {"stockIndexSha256": STOCK_INDEX_SHA256, "sources": index_sources}
+    index = stock_base.stock_index()
+    for values in index_sources.values():
+        values["dependencies"] = base_names(values["dependencies"], index)
+    cache_fields = {"stockIndexSha256": index.sha256, "sources": index_sources}
     if dependency_paths:
         cache_fields["dependencies"] = {
             name: UNITY2017_DEPENDENCIES[name].sha256 for name in dependency_paths
@@ -310,12 +324,12 @@ def prepare_history(base_path, sources, dependency_paths=None):
         if (index_cache / get_asset_filename(metadata["index"]["name"])).is_file():
             return dict(metadata, banners=banners, dependencies=shared_entries)
     combined = merge_index(
-        read_member(base_path, BASE_INDEX, STOCK_INDEX_SHA256),
+        stock_base.stock_index_raw(),
         (
             (
                 pool_id,
                 read_member(source_path, spec["index"], spec["indexSha256"]),
-                spec,
+                dict(spec, dependencies=index_sources[pool_id]["dependencies"]),
             )
             for pool_id, (spec, source_path, _) in ordered_sources
         ),

@@ -3,7 +3,7 @@
   "kind": "obs",
   "hostApi": 1,
   "assetApi": 1,
-  "clientContent": "cn-2.7.91",
+  "clientContent": "cn-2.8.01",
   "pythonAbi": "cp312",
   "dependencySet": "obc-python-0.1.30",
   "requiredAssets": {},

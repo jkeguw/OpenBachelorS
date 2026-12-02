@@ -1,12 +1,14 @@
+import json
 from argparse import ArgumentParser
 from collections import defaultdict
-from hashlib import sha256
+from hashlib import md5, sha256
 from pathlib import Path
 from shutil import copy2, copystat
 from zipfile import ZipFile, ZipInfo
 
 from ..util import gacha_history as history, gacha_schedule as schedule
 from ..util.helper import get_asset_filename
+from ..util.stock_base import StockIndex
 
 
 def compact_index(pool_id, source, spec):
@@ -38,12 +40,17 @@ def compact_index(pool_id, source, spec):
 
 
 def stock_bundle_numbers(source, catalog):
-    path = source / schedule.BASE_VERSION / get_asset_filename(history.BASE_INDEX)
-    raw = history.read_member(path, history.BASE_INDEX, history.STOCK_INDEX_SHA256)[history.PAYLOAD_OFFSET:]
-    _, bundles, _ = history.read_index(raw)
-    indices = {history.string(raw, history.field(raw, row, 0)): index for index, row in enumerate(bundles)}
+    base = source / schedule.base_version()
+    name = json.loads((base / "hot_update_list.json").read_bytes())["manifestName"]
+    with ZipFile(base / get_asset_filename(name)) as archive:
+        raw = archive.read(name)
+    indices = {bundle: index for index, bundle in enumerate(StockIndex(raw, name, md5(raw).hexdigest()).names)}
+    # Dependency values that name no base bundle (archive bundles, CABs) only need distinct numbers here.
+    for spec in catalog.values():
+        for value in spec["dependencies"].values():
+            indices.setdefault(value, len(indices))
     aliases = history.archive_dependencies(catalog.values())
-    indices.update({name: index for index, name in enumerate(aliases, start=len(bundles))})
+    indices.update({name: indices.setdefault(name, len(indices)) for name in aliases})
     return indices
 
 

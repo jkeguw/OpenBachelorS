@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 import random
 from uuid import uuid4
 
-from ..const.filepath import GAMEDATA_CONST, STAGE_TABLE, ZONE_TABLE
+from ..const.filepath import GAMEDATA_CONST, RETRO_TABLE, STAGE_TABLE, ZONE_TABLE
 from .const_json_loader import const_json_loader
 from .faketime import faketime
 from .operator_reward import award_opening_operator
@@ -13,7 +13,12 @@ from .opening_drops import (
     scaled_drop_count,
 )
 from .opening_profile_cosmetics import COSMETIC_TYPES
-from .opening_retro import opened_retro_stage, opened_retro_stages
+from .opening_retro import (
+    available_retro_stages,
+    opened_retro_stage,
+    opened_retro_stages,
+    unlock_mainline_retro_blocks,
+)
 from .opening_weekly_supply import zone_is_open
 
 
@@ -26,15 +31,24 @@ WEEKLY_STAGE_UNLOCK = "main_00-10"
 CHIP_STAGE_UNLOCK = "main_02-03"
 
 
-def get_opening_stage(player_data, stage_id):
+def get_opening_stage(player_data, stage_id, timestamp=None):
     stages = player_data["dungeon"]["stages"]
-    stage_table = const_json_loader[STAGE_TABLE]["stages"]
-    if stage_id in stages and stage_id in stage_table:
-        if stage_table[stage_id]["stageType"] == "ACTIVITY":
-            retro_stage = opened_retro_stage(player_data, stage_id)
-            if retro_stage is not None:
-                return retro_stage
-        return stage_table[stage_id]
+    stage_table = const_json_loader[STAGE_TABLE]
+    configs = stage_table["stages"]
+    if stage_id not in stages or stage_id not in configs:
+        return None
+    config = configs[stage_id]
+    if config["stageType"] != "ACTIVITY" or stage_id not in const_json_loader[RETRO_TABLE]["stageList"]:
+        return config
+
+    now = int(faketime()) if timestamp is None else timestamp
+    windows = stage_table["stageValidInfo"]
+    if stage_id in windows:
+        window = windows[stage_id]
+        start, end = window["startTs"], window["endTs"]
+        if (start < 0 or start <= now) and (end < 0 or now <= end):
+            return config
+    return opened_retro_stage(player_data, stage_id, now)
 
 
 def has_cleared_opening_stage(player_data, stage_id, min_state=PASSED):
@@ -128,7 +142,10 @@ def unlock_opening_stages(player_data, cleared_stage_id=None, *, first_clear=Fal
     stage_table = const_json_loader[STAGE_TABLE]
     zone_table = const_json_loader[ZONE_TABLE]
     milestone_gates = opening_milestone_gates(stage_table)
-    retro_stages = opened_retro_stages(player_data)
+    unlock_mainline_retro_blocks(player_data)
+    opened_stages = opened_retro_stages(player_data)
+    # The client reads a zone as unlocked once it holds a record, so entry stages exist before the block is bought.
+    retro_stages = {**available_retro_stages(player_data), **opened_stages}
     unlocked = []
     main_progress = None
     for stage_id, config in stage_table["stages"]:
@@ -148,6 +165,7 @@ def unlock_opening_stages(player_data, cleared_stage_id=None, *, first_clear=Fal
                 continue
         if (
             cleared_stage_id is not None
+            and conditions
             and not any(
                 cleared_stage_id in predecessors for predecessors, _ in conditions
             )
@@ -178,7 +196,8 @@ def unlock_opening_stages(player_data, cleared_stage_id=None, *, first_clear=Fal
             "hasBattleReplay": 0,
             "noCostCnt": 0,
         }
-        unlocked.append(stage_id)
+        if stage_id not in retro_stages or stage_id in opened_stages:
+            unlocked.append(stage_id)
         if config["difficulty"] == "SIX_STAR":
             unlock_six_star_stage(player_data, stage_id)
         if (
@@ -359,7 +378,8 @@ def start_opening_battle(player_data, request_json):
     ):
         return battle_error("A newer battle has already started")
 
-    stage = get_opening_stage(player_data, stage_id)
+    timestamp = int(faketime())
+    stage = get_opening_stage(player_data, stage_id, timestamp)
     if stage is None or stage["isStoryOnly"]:
         return battle_error("Stage is unavailable for battle")
     stage_record = player_data["dungeon"]["stages"][stage_id]
@@ -373,7 +393,6 @@ def start_opening_battle(player_data, request_json):
     if start_error:
         return battle_error(start_error)
 
-    timestamp = int(faketime())
     if not is_weekly_stage_open(stage, timestamp):
         return battle_error("Resource stage is closed")
     practice_cost = stage["practiceTicketCost"] if practice else 0
@@ -403,6 +422,7 @@ def start_opening_battle(player_data, request_json):
     attempt = {
         "battleId": str(uuid4()),
         "startTs": start_ts,
+        "stageConfigTs": timestamp,
         "stageId": stage_id,
         "practice": practice,
         "apFailReturn": cost if battle_times > 1 else min(cost, stage["apFailReturn"]),
@@ -525,6 +545,11 @@ def settle_opening_battle(player_data, summary):
         return battle_error("Battle is no longer active")
 
     complete_state = summary["completeState"]
+    stage_id = attempt["stageId"]
+    if complete_state != FAILED and not attempt["practice"]:
+        stage_config = get_opening_stage(player_data, stage_id, attempt.get("stageConfigTs"))
+        if stage_config is None:
+            return battle_error("Stage is unavailable for battle")
     response = finish_response()
     attempt["completeState"] = complete_state
     if attempt["practice"]:
@@ -552,8 +577,6 @@ def settle_opening_battle(player_data, summary):
         battle_times = 1
     refresh_opening_ap(status, timestamp)
 
-    stage_id = attempt["stageId"]
-    stage_config = get_opening_stage(player_data, stage_id)
     stage = player_data["dungeon"]["stages"][stage_id]
     first_pass = stage["completeTimes"] == 0
     first_complete = stage["state"] < COMPLETE and complete_state == COMPLETE

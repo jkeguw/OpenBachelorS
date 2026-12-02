@@ -10,7 +10,7 @@ from time import perf_counter_ns
 
 REQUESTS_ENDPOINT = "/obc/diagnostics/requests"
 REQUESTS_FILE = Path("diagnostics/recent-requests.json")
-SKIPPED_PATHS = {REQUESTS_ENDPOINT, "/obc/health"}
+SKIPPED_PATHS = {REQUESTS_ENDPOINT, "/obc/health", "/obc/assist/state", "/admin/api/assist"}
 MAX_REQUESTS = 100
 logger = logging.getLogger(__name__)
 

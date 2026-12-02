@@ -22,6 +22,9 @@ from ..util.player_data import is_opening_mode, player_data_decorator
 
 router = APIRouter()
 
+UNREDEEMED_ORDER = 0
+CASH_SHOP_TYPE, GP_SHOP_TYPE = 0, 2
+
 
 @router.post("/pay/createOrder")
 @player_data_decorator
@@ -72,6 +75,25 @@ async def pay_getUnconfirmedOrderIdList(player_data, request: Request):
     }
 
 
+@player_data_decorator
+async def poll_opening_unconfirmed_orders(player_data, request: Request):
+    return {
+        "orderList": [
+            {"id": order_id, "type": UNREDEEMED_ORDER}
+            for order_id, order in opening_cash_orders(player_data).items()
+            if not order["confirmed"]
+        ]
+    }
+
+
+@router.post("/pay/pollUnconfirmedOrders")
+async def pay_pollUnconfirmedOrders(request: Request):
+    if not is_opening_mode():
+        # The 20 s poll must not touch the legacy save files.
+        return {"orderList": [], "playerDataDelta": {"modified": {}, "deleted": {}}}
+    return await poll_opening_unconfirmed_orders(request=request)
+
+
 @router.post("/pay/confirmOrder")
 @player_data_decorator
 async def pay_confirmOrder(player_data, request: Request):
@@ -100,7 +122,11 @@ async def pay_confirmOrder(player_data, request: Request):
         "result": 0,
         "goodId": order["goodId"],
         "orderIdList": [order_id],
+        "quantity": 1,
+        "displayName": opening_paid_amount_and_name(order)[1],
+        "shopType": GP_SHOP_TYPE if "bundleGroup" in order else CASH_SHOP_TYPE,
         "receiveItems": {"items": items},
+        "specialGroup": [],
     }
 
 

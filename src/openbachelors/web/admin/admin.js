@@ -45,6 +45,42 @@ let stageDropsReady = false;
 let stageDropsBusy = false;
 let weeklySupplyBusy = false;
 let weeklySupplySettings = null;
+let assistView = null;
+let assistRequest = 0;
+let assistRevealTimer;
+const assistPending = new Set();
+const assistTab = document.querySelector('nav button[data-panel="assist"]');
+const assistDelay = el("assist-win-delay");
+const assistFeatures = [
+  ["auto_win", "自动胜利（三星）", 0],
+  ["eat_enemy", "不损失生命", 1],
+  ["speed_3x", "三倍速", 2],
+  ["zero_cost", "部署零费用", 1],
+  ["zero_deploy_cnt", "不占部署人数", 1],
+  ["deploy_everywhere", "任意地块部署", 1],
+  ["zero_cooldown", "无再部署冷却", 1],
+  ["unlimited_token", "召唤物无限", 1],
+  ["no_sp", "技力无限", 1],
+  ["withdraw_everything", "可撤退一切单位", 1],
+  ["heal_everyone", "所有单位可被治疗", 1],
+  ["unlimited_ammo", "弹药无限", 1],
+  ["global_range", "全图攻击范围", 3],
+  ["anti_air", "全员可攻击空中", 3],
+  ["true_aoe", "攻击目标数无上限", 3],
+  ["no_ban_card", "解除干员禁用", 1],
+  ["cloner_assist", "助战可选编队内干员", 4],
+  ["allow_dup_char", "允许重复干员", 4],
+  ["auto_skill", "自动释放技能", 3],
+];
+const assistGroups = [
+  null,
+  ["立即生效", "战斗中随时切换，立即生效。"],
+  ["三倍速", "下次点击战斗速度按钮时生效。关闭后，已处于三倍速的战斗保持三倍速，直到再点一次速度按钮。"],
+  ["对之后部署的单位生效",
+    "全图攻击范围、自动释放技能：修改后新部署的干员（和新创建的投射物）生效。"
+    + "全员可攻击空中、攻击目标数无上限：目标选择立即生效，后者的另一部分效果仅对修改后部署的干员生效。"],
+  ["编队与开战时生效", "下次编辑编队或开始战斗时生效。"],
+];
 
 function node(tag, text, className) {
   const element = document.createElement(tag);
@@ -866,6 +902,109 @@ async function updateWeeklySupply(enabled) {
 
 weeklySupplySwitch.addEventListener("change", () => updateWeeklySupply(weeklySupplySwitch.checked));
 
+function assistToggle(key, label) {
+  const box = document.createElement("input");
+  box.type = "checkbox";
+  box.dataset.assistKey = key;
+  box.disabled = true;
+  const bad = node("span", "安装失败", "assist-bad");
+  bad.hidden = true;
+  const row = node("label", "", "assist-toggle");
+  row.append(box, node("span", label), bad);
+  return row;
+}
+
+for (const [index, group] of assistGroups.entries()) {
+  if (!group) continue;
+  const card = node("div", "", "card identity-card assist-card");
+  card.append(node("h3", group[0]), node("p", group[1], "hint"));
+  for (const [key, label, groupIndex] of assistFeatures) {
+    if (groupIndex === index) card.append(assistToggle(key, label));
+  }
+  el("assist-groups").append(card);
+}
+
+function renderAssist() {
+  const { state, client } = assistView;
+  const status = client?.status ?? {};
+  const bad = new Set((status.bad ?? "").split(",").filter(Boolean));
+  for (const [key] of assistFeatures) {
+    const box = document.querySelector('#assist [data-assist-key="' + key + '"]');
+    if (!assistPending.has(key)) box.checked = state[key];
+    box.disabled = assistPending.has(key);
+    const marker = box.parentElement.querySelector(".assist-bad");
+    if (marker) marker.hidden = !bad.has(key);
+  }
+  if (!assistPending.has("win_delay_s") && document.activeElement !== assistDelay) {
+    assistDelay.value = state.win_delay_s;
+  }
+  assistDelay.disabled = assistPending.has("win_delay_s");
+
+  let text = "离线";
+  if (client !== null && client.age_s <= 10) {
+    const wins = Number.parseInt(status.wins, 10) || 0;
+    const synced = status.rev === String(state.rev) ? "已生效" : "等待游戏同步…";
+    text = "游戏脚本在线 · " + Math.floor(client.age_s) + " 秒前 · 已自动胜利 " + wins + " 次 · " + synced;
+  }
+  note("assist-status", text);
+}
+
+async function refreshAssist() {
+  const attempt = ++assistRequest;
+  try {
+    const view = await api("assist");
+    if (attempt !== assistRequest) return;
+    assistView = view;
+    renderAssist();
+  } catch (error) {
+    if (attempt === assistRequest) note("assist-status", error.message, true);
+  }
+}
+
+async function saveAssist(key, value) {
+  assistPending.add(key);
+  assistRequest++;
+  renderAssist();
+  note("assist-message");
+  try {
+    assistView = await api("assist", "PUT", { [key]: value });
+  } catch (error) {
+    note("assist-message", error.message, true);
+  } finally {
+    assistPending.delete(key);
+    if (key === "win_delay_s") assistDelay.value = assistView.state.win_delay_s;
+    renderAssist();
+  }
+}
+
+for (const box of document.querySelectorAll("#assist [data-assist-key]")) {
+  box.addEventListener("change", () => saveAssist(box.dataset.assistKey, box.checked));
+}
+
+assistDelay.addEventListener("change", () => {
+  const seconds = assistDelay.valueAsNumber;
+  if (Number.isFinite(seconds) && seconds >= 0 && seconds <= 600) saveAssist("win_delay_s", seconds);
+  else {
+    note("assist-message", "延迟秒数需在 0 到 600 之间。", true);
+    assistDelay.value = assistView.state.win_delay_s;
+  }
+});
+
+async function revealAssistTab() {
+  if (document.hidden) return;
+  try {
+    if ((await api("assist")).client === null) return;
+    assistTab.hidden = false;
+    clearInterval(assistRevealTimer);
+  } catch (error) {
+    console.warn("战斗辅助状态检查失败：" + error.message);
+  }
+}
+
+setInterval(() => {
+  if (!el("assist").hidden && !document.hidden) refreshAssist();
+}, 2000);
+
 for (const button of document.querySelectorAll("nav button")) {
   button.addEventListener("click", () => {
     for (const tab of document.querySelectorAll("nav button")) {
@@ -884,6 +1023,7 @@ for (const button of document.querySelectorAll("nav button")) {
       updateStageDrops();
       updateWeeklySupply();
     }
+    if (button.dataset.panel === "assist") refreshAssist();
   });
 }
 
@@ -891,3 +1031,5 @@ updateSend();
 updatePoolTotal();
 loadPlayers();
 giftSearch.search();
+revealAssistTab();
+assistRevealTimer = setInterval(revealAssistTab, 10000);

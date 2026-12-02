@@ -18,6 +18,7 @@
         <button type="button" data-panel="pools">干员寻访</button>
         <button type="button" data-panel="gacha-history">抽卡记录</button>
         <button type="button" data-panel="stage-drops">关卡掉落</button>
+        <button type="button" data-panel="assist" hidden>战斗辅助</button>
         <button type="button" data-panel="backup">存档备份</button>
       </nav>
     </div>
@@ -173,6 +174,25 @@
         <p class="hint" id="weekly-supply-hint">切换后请重新启动游戏以更新资源关日程。已解锁的物资筹备和芯片搜索关卡可在任意星期挑战。</p>
         <p class="hint" id="weekly-supply-status" role="status"></p>
       </div>
+    </section>
+
+    <section id="assist" hidden aria-labelledby="assist-heading">
+      <h2 id="assist-heading">战斗辅助</h2>
+      <p class="hint" id="assist-status">读取中…</p>
+      <div class="card identity-card assist-card">
+        <h3>自动胜利</h3>
+        <label class="assist-toggle">
+          <input type="checkbox" data-assist-key="auto_win" aria-describedby="assist-auto-win-hint" disabled>
+          自动胜利（三星）
+        </label>
+        <label for="assist-win-delay">延迟秒数</label>
+        <input id="assist-win-delay" type="number" min="0" max="600" step="any" inputmode="decimal"
+               aria-describedby="assist-auto-win-hint" disabled>
+        <p class="hint" id="assist-auto-win-hint">每场战斗在未暂停的战斗时间达到延迟秒数后自动胜利一次，立即生效。
+          开启时若已损失生命，则为二星。</p>
+      </div>
+      <div id="assist-groups"></div>
+      <p class="hint" id="assist-message" role="status"></p>
     </section>
 
     <section id="backup" hidden aria-labelledby="backup-heading">

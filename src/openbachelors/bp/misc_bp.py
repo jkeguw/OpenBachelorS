@@ -9,6 +9,7 @@ from ..const.filepath import CONFIG_JSON, VERSION_JSON, ACTIVITY_TABLE
 from ..util.const_json_loader import const_json_loader
 from ..util.player_data import player_data_decorator
 from ..util.battle_log_logger import log_battle_log_if_necessary
+from .bp_quest import opening_battle_finish, opening_battle_start
 
 router = APIRouter()
 
@@ -32,6 +33,8 @@ async def deepSea_branch(player_data, request: Request):
 @player_data_decorator
 async def act25side_battleStart(player_data, request: Request):
     request_json = await request.json()
+    if player_data.is_opening:
+        return opening_battle_start(player_data, request_json)
 
     stage_id = request_json["stageId"]
     player_data.extra_save.save_obj["cur_stage_id"] = stage_id
@@ -51,6 +54,8 @@ async def act25side_battleStart(player_data, request: Request):
 @player_data_decorator
 async def act25side_battleFinish(player_data, request: Request):
     request_json = await request.json()
+    if player_data.is_opening:
+        return opening_battle_finish(player_data, request_json)
 
     log_battle_log_if_necessary(player_data, request_json["data"])
 

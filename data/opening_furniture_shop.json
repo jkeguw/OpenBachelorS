@@ -811,7 +811,32 @@
         "single_1": {"furniId": "furni_single001_conicalCeilingLight_01", "shopDisplay": 1, "priceCoin": 65, "priceDia": 1, "end": -1, "count": -1, "sequence": 1108},
         "single_11": {"furniId": "furni_single001_vendingMachine_01", "shopDisplay": 1, "priceCoin": 205, "priceDia": 1, "end": -1, "count": -1, "sequence": 1109},
         "single_10": {"furniId": "furni_single001_printer_01", "shopDisplay": 1, "priceCoin": 140, "priceDia": 1, "end": -1, "count": -1, "sequence": 1110},
-        "single_7": {"furniId": "furni_single001_catClimbingFrame_01", "shopDisplay": 1, "priceCoin": 440, "priceDia": 2, "end": -1, "count": -1, "sequence": 1111}
+        "single_7": {"furniId": "furni_single001_catClimbingFrame_01", "shopDisplay": 1, "priceCoin": 440, "priceDia": 2, "end": -1, "count": -1, "sequence": 1111},
+        "tailorShop_1": {"furniId": "furni_tailorShop_ceilingLamp_01", "shopDisplay": 0, "priceCoin": 305, "priceDia": 2, "end": -1, "count": 1, "sequence": 0},
+        "tailorShop_2": {"furniId": "furni_tailorShop_statueBox_01", "shopDisplay": 0, "priceCoin": 225, "priceDia": 1, "end": -1, "count": 1, "sequence": 0},
+        "tailorShop_3": {"furniId": "furni_tailorShop_comcabinet_01", "shopDisplay": 0, "priceCoin": 335, "priceDia": 2, "end": -1, "count": 1, "sequence": 0},
+        "tailorShop_4": {"furniId": "furni_tailorShop_desk_01", "shopDisplay": 0, "priceCoin": 515, "priceDia": 3, "end": -1, "count": 1, "sequence": 0},
+        "tailorShop_5": {"furniId": "furni_tailorShop_carpet_01", "shopDisplay": 0, "priceCoin": 200, "priceDia": 1, "end": -1, "count": 1, "sequence": 0},
+        "carnival_1": {"furniId": "furni_carnival_lampcutoff_01", "shopDisplay": 0, "priceCoin": 545, "priceDia": 3, "end": -1, "count": -1, "sequence": 0},
+        "carnival_2": {"furniId": "furni_carnival_carpet_01", "shopDisplay": 0, "priceCoin": 75, "priceDia": 1, "end": -1, "count": -1, "sequence": 0},
+        "carnival_3": {"furniId": "furni_carnival_ironbox_01", "shopDisplay": 0, "priceCoin": 290, "priceDia": 1, "end": -1, "count": -1, "sequence": 0},
+        "carnival_4": {"furniId": "furni_carnival_changingRoom_01", "shopDisplay": 0, "priceCoin": 320, "priceDia": 2, "end": -1, "count": -1, "sequence": 0},
+        "carnival_5": {"furniId": "furni_carnival_ceilingLamp_01", "shopDisplay": 0, "priceCoin": 355, "priceDia": 2, "end": -1, "count": -1, "sequence": 0},
+        "carnival_6": {"furniId": "furni_carnival_cosmeticcase_01", "shopDisplay": 0, "priceCoin": 325, "priceDia": 2, "end": -1, "count": -1, "sequence": 0},
+        "carnival_7": {"furniId": "furni_carnival_stool_01", "shopDisplay": 0, "priceCoin": 180, "priceDia": 1, "end": -1, "count": -1, "sequence": 0},
+        "carnival_8": {"furniId": "furni_carnival_sofa_01", "shopDisplay": 0, "priceCoin": 360, "priceDia": 2, "end": -1, "count": -1, "sequence": 0},
+        "carnival_9": {"furniId": "furni_carnival_console_01", "shopDisplay": 0, "priceCoin": 445, "priceDia": 2, "end": -1, "count": -1, "sequence": 0},
+        "carnival_10": {"furniId": "furni_carnival_longdesk_01", "shopDisplay": 0, "priceCoin": 405, "priceDia": 2, "end": -1, "count": -1, "sequence": 0},
+        "carnival_11": {"furniId": "furni_carnival_chair_01", "shopDisplay": 0, "priceCoin": 345, "priceDia": 2, "end": -1, "count": -1, "sequence": 0},
+        "carnival_12": {"furniId": "furni_carnival_partitionWall_01", "shopDisplay": 0, "priceCoin": 335, "priceDia": 2, "end": -1, "count": -1, "sequence": 0},
+        "carnival_13": {"furniId": "furni_carnival_balloon_01", "shopDisplay": 0, "priceCoin": 155, "priceDia": 1, "end": -1, "count": -1, "sequence": 0},
+        "carnival_14": {"furniId": "furni_carnival_box_01", "shopDisplay": 0, "priceCoin": 325, "priceDia": 2, "end": -1, "count": -1, "sequence": 0},
+        "carnival_15": {"furniId": "furni_carnival_ceilingLight_01", "shopDisplay": 0, "priceCoin": 85, "priceDia": 1, "end": -1, "count": -1, "sequence": 0},
+        "carnival_16": {"furniId": "furni_carnival_hanger_01", "shopDisplay": 0, "priceCoin": 335, "priceDia": 2, "end": -1, "count": -1, "sequence": 0},
+        "carnival_17": {"furniId": "furni_carnival_cabinet_01", "shopDisplay": 0, "priceCoin": 330, "priceDia": 2, "end": -1, "count": -1, "sequence": 0},
+        "carnival_18": {"furniId": "furni_carnival_trolley_01", "shopDisplay": 0, "priceCoin": 330, "priceDia": 2, "end": -1, "count": -1, "sequence": 0},
+        "carnival_19": {"furniId": "furni_carnival_wallpaper_01", "shopDisplay": 0, "priceCoin": 370, "priceDia": 2, "end": -1, "count": -1, "sequence": 0},
+        "carnival_20": {"furniId": "furni_carnival_floor_01", "shopDisplay": 0, "priceCoin": 370, "priceDia": 2, "end": -1, "count": -1, "sequence": 0}
     },
     "groups": {
         "pizza_2020": {
@@ -3318,6 +3343,84 @@
                 {"picId": "gangster_2022_4", "index": 3},
                 {"picId": "gangster_2022_5", "index": 4},
                 {"picId": "gangster_2022_6", "index": 5}
+            ]
+        },
+        "tailorShop_2024": {
+            "themeId": "furni_set_tailorShop",
+            "icon": "icon_furngroup_tailorShop_2024",
+            "sequence": 753,
+            "saleBegin": 1794816000,
+            "saleEnd": -1,
+            "decoration": 5000,
+            "goodList": [
+                {"goodId": "tailorShop_1", "count": 1, "sequence": 2},
+                {"goodId": "tailorShop_2", "count": 1, "sequence": 2},
+                {"goodId": "tailorShop_3", "count": 1, "sequence": 2},
+                {"goodId": "tailorShop_4", "count": 1, "sequence": 2},
+                {"goodId": "tailorShop_5", "count": 1, "sequence": 2}
+            ],
+            "eventGoodList": [
+                {"furniId": "furni_tailorShop_ceilingLight_01", "count": 2, "sequence": 1},
+                {"furniId": "furni_tailorShop_changingRoom_01", "count": 1, "sequence": 1},
+                {"furniId": "furni_tailorShop_shelf_01", "count": 1, "sequence": 1},
+                {"furniId": "furni_tailorShop_mirror_01", "count": 1, "sequence": 1},
+                {"furniId": "furni_tailorShop_wardrobe_01", "count": 1, "sequence": 3},
+                {"furniId": "furni_tailorShop_caneHolder_01", "count": 1, "sequence": 3},
+                {"furniId": "furni_tailorShop_stool_01", "count": 1, "sequence": 3},
+                {"furniId": "furni_tailorShop_collectioncabinet_01", "count": 1, "sequence": 3},
+                {"furniId": "furni_tailorShop_window_01", "count": 1, "sequence": 4},
+                {"furniId": "furni_tailorShop_pottedplant_01", "count": 1, "sequence": 4},
+                {"furniId": "furni_tailorShop_sofa_01", "count": 1, "sequence": 4},
+                {"furniId": "furni_tailorShop_coffeetable_01", "count": 1, "sequence": 4},
+                {"furniId": "furni_tailorShop_wallpaper_01", "count": 1, "sequence": 4},
+                {"furniId": "furni_tailorShop_floor_01", "count": 1, "sequence": 4}
+            ],
+            "imageList": [
+                {"picId": "tailorShop_2024_1", "index": 0},
+                {"picId": "tailorShop_2024_2", "index": 1},
+                {"picId": "tailorShop_2024_3", "index": 2},
+                {"picId": "tailorShop_2024_4", "index": 3},
+                {"picId": "tailorShop_2024_5", "index": 4},
+                {"picId": "tailorShop_2024_6", "index": 5}
+            ]
+        },
+        "carnival_2024": {
+            "themeId": "furni_set_carnival",
+            "icon": "icon_furngroup_carnival_2024",
+            "sequence": 752,
+            "saleBegin": 1794816000,
+            "saleEnd": -1,
+            "decoration": 5000,
+            "goodList": [
+                {"goodId": "carnival_1", "count": 1, "sequence": 1},
+                {"goodId": "carnival_2", "count": 1, "sequence": 1},
+                {"goodId": "carnival_3", "count": 1, "sequence": 1},
+                {"goodId": "carnival_4", "count": 1, "sequence": 1},
+                {"goodId": "carnival_5", "count": 1, "sequence": 3},
+                {"goodId": "carnival_6", "count": 1, "sequence": 2},
+                {"goodId": "carnival_7", "count": 1, "sequence": 2},
+                {"goodId": "carnival_8", "count": 1, "sequence": 2},
+                {"goodId": "carnival_9", "count": 1, "sequence": 3},
+                {"goodId": "carnival_10", "count": 1, "sequence": 2},
+                {"goodId": "carnival_11", "count": 1, "sequence": 3},
+                {"goodId": "carnival_12", "count": 1, "sequence": 3},
+                {"goodId": "carnival_13", "count": 1, "sequence": 2},
+                {"goodId": "carnival_14", "count": 1, "sequence": 3},
+                {"goodId": "carnival_15", "count": 1, "sequence": 4},
+                {"goodId": "carnival_16", "count": 1, "sequence": 4},
+                {"goodId": "carnival_17", "count": 1, "sequence": 4},
+                {"goodId": "carnival_18", "count": 1, "sequence": 4},
+                {"goodId": "carnival_19", "count": 1, "sequence": 1},
+                {"goodId": "carnival_20", "count": 1, "sequence": 4}
+            ],
+            "eventGoodList": [],
+            "imageList": [
+                {"picId": "carnival_2024_1", "index": 0},
+                {"picId": "carnival_2024_2", "index": 1},
+                {"picId": "carnival_2024_3", "index": 2},
+                {"picId": "carnival_2024_4", "index": 3},
+                {"picId": "carnival_2024_5", "index": 4},
+                {"picId": "carnival_2024_6", "index": 5}
             ]
         }
     }

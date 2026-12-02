@@ -24,7 +24,7 @@ from ..const.filepath import (
 from ..util.const_json_loader import const_json_loader
 from ..util import (
     gacha_bundle, gacha_history, gacha_linkage_asset, gacha_schedule, gacha_shop_bundle,
-    opening_crisis_assets, opening_weekly_supply, runtime_assets,
+    opening_crisis_assets, opening_weekly_supply, runtime_assets, stock_base,
 )
 from ..util.mod_loader import mod_loader, mod_windows_loader
 from ..util.helper import (
@@ -135,7 +135,7 @@ async def download_crisis_asset(res_version, source_version, asset_filename, *, 
         )
         match source:
             case DownloadAssetResult.SendFile(file_path=file_path):
-                if source_version == gacha_schedule.BASE_VERSION:
+                if source_version == gacha_schedule.base_version():
                     manifest = gacha_bundle.load_stock_manifest(file_path)
                 else:
                     manifest = json.loads(Path(file_path).read_bytes())
@@ -143,13 +143,16 @@ async def download_crisis_asset(res_version, source_version, asset_filename, *, 
                 pass
             case _:
                 return source
+        scripts_name = gacha_linkage_asset.asset_name()
+        if scripts_name is None:
+            return DownloadAssetResult.HttpStatusCode(status_code=503)
         index, scripts = await asyncio.gather(
             download_asset(
                 source_version, get_asset_filename(manifest["manifestName"]), "Android",
                 force_local=True, local_only=local_only, prepare=prepare,
             ),
             download_asset(
-                source_version, gacha_linkage_asset.ASSET_NAME, "Android",
+                source_version, scripts_name, "Android",
                 force_local=True, local_only=local_only, prepare=prepare,
             ),
         )
@@ -171,14 +174,14 @@ async def download_crisis_asset(res_version, source_version, asset_filename, *, 
 
 
 async def download_weekly_supply_asset(res_version, source_version, asset_filename, *, force_local, local_only, prepare):
-    path = opening_weekly_supply.asset_path()
-    if asset_filename not in (HOT_UPDATE_LIST_JSON, opening_weekly_supply.ASSET_NAME):
+    asset_name = opening_weekly_supply.asset_name()
+    if asset_filename not in (HOT_UPDATE_LIST_JSON, asset_name):
         return await download_asset(
             source_version, asset_filename, "Android", force_local=force_local, local_only=local_only,
         )
-    if not path.is_file():
+    if asset_name is None or not (path := opening_weekly_supply.asset_path()).is_file():
         return DownloadAssetResult.HttpStatusCode(status_code=503)
-    if asset_filename == opening_weekly_supply.ASSET_NAME:
+    if asset_filename == asset_name:
         return DownloadAssetResult.SendFile(file_path=path)
 
     source = await download_asset(
@@ -192,7 +195,7 @@ async def download_weekly_supply_asset(res_version, source_version, asset_filena
             pass
         case _:
             return source
-    entry = next((row for row in manifest["abInfos"] if row["name"] == opening_weekly_supply.ENTRY_NAME), None)
+    entry = next((row for row in manifest["abInfos"] if row["name"] == opening_weekly_supply.entry_name()), None)
     if entry is None:
         return DownloadAssetResult.HttpStatusCode(status_code=503)
     async with aiofiles.open(path, "rb") as f:
@@ -202,11 +205,11 @@ async def download_weekly_supply_asset(res_version, source_version, asset_filena
 
 
 def managed_generated_version(res_version):
-    suffix = res_version.removeprefix(opening_crisis_assets.VERSION_PREFIX)
+    suffix = res_version.removeprefix(opening_crisis_assets.version_prefix())
     return (
         runtime_assets.active_roots().generated is not None
         and suffix != res_version
-        and res_version != gacha_schedule.BASE_VERSION
+        and res_version != gacha_schedule.base_version()
         and re.fullmatch("[abcdef][0-9a-f]{7}", suffix) is not None
     )
 
@@ -218,7 +221,7 @@ def publication_files(res_version):
     inherited = runtime_assets.publication(parent) if parent is not None else None
     files = dict(inherited.files) if inherited else {}
     if weekly_source:
-        files[opening_weekly_supply.ASSET_NAME] = opening_weekly_supply.asset_path()
+        files[get_asset_filename(opening_weekly_supply.entry_name())] = opening_weekly_supply.asset_path()
         return files
 
     files.update(
@@ -272,10 +275,13 @@ async def prepare_managed_publication(res_version):
                 return result
         if json.loads(data).get("versionId") != res_version:
             return DownloadAssetResult.HttpStatusCode(status_code=503)
-        files = publication_files(res_version)
+        try:
+            files = publication_files(res_version)
+        except stock_base.StockError:
+            return DownloadAssetResult.HttpStatusCode(status_code=503)
         if not all(path is not None and Path(path).is_file() for path in files.values()):
             return DownloadAssetResult.HttpStatusCode(status_code=503)
-        path = runtime_assets.freeze_publication(res_version, data, gacha_schedule.BASE_VERSION, files)
+        path = runtime_assets.freeze_publication(res_version, data, gacha_schedule.base_version(), files)
         return DownloadAssetResult.SendFile(file_path=path)
 
 
@@ -335,9 +341,9 @@ async def download_asset_overlay(res_version, asset_filename, platform_name, *, 
     if local_gacha and not published and gacha_shop_bundle.has_publication(res_version):
         return DownloadAssetResult.HttpStatusCode(status_code=503)
     if published:
-        if asset_filename == gacha_bundle.ASSET_NAME:
+        if asset_filename == gacha_bundle.asset_name():
             return DownloadAssetResult.SendFile(file_path=gacha_bundle.asset_path(res_version))
-        if asset_filename == gacha_shop_bundle.ASSET_NAME:
+        if asset_filename == gacha_shop_bundle.asset_name():
             shop = gacha_shop_bundle.asset_path(res_version)
             if shop.is_file():
                 return DownloadAssetResult.SendFile(file_path=shop)

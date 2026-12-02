@@ -160,11 +160,26 @@ def bundle_receipt_items(items):
     ]
 
 
+# The pack's description promises every event-only piece; its table lists ceilingLamp_01 but omits ceilingLight_01.
+COLLECTION_EXTRAS = {
+    "uni_set_tailorShop": ({"id": "furni_tailorShop_ceilingLight_01", "count": 2, "type": "FURN"},),
+}
+
+
 def bundle_furniture_items(reward):
     if reward["type"] == "FURN":
         return (reward,)
     contents = const_json_loader[ITEM_TABLE]["uniCollectionInfo"][reward["id"]]["uniqueItem"]
-    return (item for _, item in contents)
+    return (*(item for _, item in contents), *COLLECTION_EXTRAS.get(reward["id"], ()))
+
+
+def grant_furniture_reward(player_data, reward, timestamp):
+    """Raise each furniture of a FURN or UNI_COLLECTION reward to its target stock."""
+    building = player_data["building"]
+    for item in bundle_furniture_items(reward):
+        item_id = item["id"]
+        if ensure_opening_furniture_stock(building["furniture"], item_id, item["count"]):
+            building["solution"]["furnitureTs"][item_id] = timestamp
 
 
 def buy_opening_bundle(player_data, good_id, currency, timestamp):
@@ -207,11 +222,7 @@ def buy_opening_bundle(player_data, good_id, currency, timestamp):
             for upfront in _monthly_card_good()["items"]:
                 grant_mission_reward(player_data, upfront, items)
         elif reward["type"] in ("UNI_COLLECTION", "FURN"):
-            building = player_data["building"]
-            for item in bundle_furniture_items(reward):
-                item_id = item["id"]
-                if ensure_opening_furniture_stock(building["furniture"], item_id, item["count"]):
-                    building["solution"]["furnitureTs"][item_id] = timestamp
+            grant_furniture_reward(player_data, reward, timestamp)
             items.append(reward)
         else:
             grant_mission_reward(player_data, reward, items)

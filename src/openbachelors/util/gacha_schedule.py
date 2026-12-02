@@ -6,18 +6,17 @@ from hashlib import sha256
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from ..const.filepath import CHARACTER_TABLE, CONFIG_JSON, GACHA_DATA, GACHA_TABLE, RES_EXCEL_DIRPATH, VERSION_JSON
+from ..const.filepath import CHARACTER_TABLE, CONFIG_JSON, GACHA_DATA, GACHA_TABLE, RES_EXCEL_DIRPATH
 from ..const.region import GAME_REGION, GameRegion
 from .const_json_loader import const_json_loader
 from .faketime import faketime
 from .runtime_assets import active_version, version_key
+from .stock_base import base_banners, base_client_version, base_version  # noqa: F401
 
 
 SCHEDULE_PATH = Path("admin_data/gacha_schedule.json")
 HISTORY_CATALOG = "data/gacha_history_catalog.json"
 SHOP_CLIENT_TABLE = RES_EXCEL_DIRPATH + "shop_client_table.json"
-BASE_VERSION = "26-11-13-06-37-23-89286612"
-CLIENT_VERSION = "2.7.91"
 OPEN_WINDOW = (1546300800, 2145916799)
 CLOSED_WINDOW = (2145916798, 2145916799)
 _effective_schedule = None
@@ -27,44 +26,62 @@ _preparing_schedule = ContextVar("preparing_gacha_schedule", default=None)
 RETIRED_POOLS = {"LINKAGE_17_0_1", "LINKAGE_36_0_1"}
 LINKAGE_NATIVE_UI_POOLS = {"LINKAGE_65_0_1", "LINKAGE_74_0_1", "LINKAGE_74_0_3", "LINKAGE_77_0_1"}
 
-# Date and summary locations in this resource revision's serialized GachaDB.
-POOL_FIELDS = {
-    "LIMITED_79_0_1": (128588, 128612, 210788, 210804, 128816),
-    "DOUBLE_79_0_5": (137532, 137556, 210484, 210500, 137608),
-    "NORM_79_0_4": (137708, 137732, 210564, 210580, 137760),
-    "DOUBLE_79_0_2": (138412, 138436, 210708, 210724, 138488),
-    "DOUBLE_78_0_2": (138588, 138612, 210868, 210884, 138664),
-}
+_table_pools = (None, frozenset())
 
 
 def history_catalog():
-    if HISTORY_CATALOG in const_json_loader:
-        return const_json_loader[HISTORY_CATALOG].copy()
-    return {}
+    """Pools a history source can restore: the catalog without the pools whose banner is in the base."""
+    if HISTORY_CATALOG not in const_json_loader:
+        return {}
+    banners = base_banners()
+    catalog = const_json_loader[HISTORY_CATALOG].copy()
+    return {pool_id: spec for pool_id, spec in catalog.items() if pool_id.lower() not in banners}
 
 
-def pool_fields(pool_id):
-    if pool_id in POOL_FIELDS:
-        return POOL_FIELDS[pool_id]
-    catalog = history_catalog()
-    return catalog[pool_id]["fields"] if pool_id in catalog else None
+def table_pool_ids():
+    global _table_pools
+    rows = const_json_loader[GACHA_TABLE]["gachaPoolClient"]
+    if _table_pools[0] is not rows.json_obj:
+        _table_pools = (rows.json_obj, frozenset(row["gachaPoolId"] for _, row in rows))
+    return _table_pools[1]
+
+
+def is_schedulable(pool_id):
+    """A current gacha pool whose banner is in the base or whose banner a history source can restore."""
+    if pool_id not in table_pool_ids():
+        return False
+    if pool_id.lower() in base_banners():
+        return True
+    return HISTORY_CATALOG in const_json_loader and pool_id in const_json_loader[HISTORY_CATALOG]
 
 
 def stock_schedule_supported():
     config = const_json_loader[CONFIG_JSON]
-    version = const_json_loader[VERSION_JSON]["version"]
     return (
         GAME_REGION == GameRegion.GAME_REGION_CN
         and "opening_mode" in config
-        and config["opening_mode"]
+        and bool(config["opening_mode"])
         and not config["mod"]
-        and version["clientVersion"] == CLIENT_VERSION
-        and version["resVersion"] == BASE_VERSION
     )
 
 
+def schedule_gate():
+    """Why the overlays are unavailable as a one-line Chinese reason, or None when they are supported."""
+    config = const_json_loader[CONFIG_JSON]
+    if GAME_REGION != GameRegion.GAME_REGION_CN:
+        return "资源覆盖仅支持国服。"
+    if "opening_mode" not in config or not config["opening_mode"]:
+        return "资源覆盖需要开启开荒存档模式。"
+    if config["mod"]:
+        return "资源覆盖不支持模组模式。"
+    selected = active_version()
+    if selected not in (None, base_version()):
+        return f"已选定的资源版本 {selected} 与当前版本 {base_version()} 不同。"
+    return None
+
+
 def schedule_supported():
-    return stock_schedule_supported() and active_version() in (None, BASE_VERSION)
+    return schedule_gate() is None
 
 
 def load_configured_schedule():
@@ -90,7 +107,7 @@ def load_schedule_for_settlement():
         desired = without_retired_pools(load_configured_schedule())
         schedule.update(
             (pool_id, "open") for pool_id, mode in desired.items()
-            if mode == "open" and pool_fields(pool_id) is not None
+            if mode == "open" and pool_id in table_pool_ids()
         )
     return schedule
 
@@ -139,17 +156,16 @@ def contract_shop_window(shop, mode):
 
 
 def open_contract_shop_windows(schedule):
-    supported = POOL_FIELDS.keys() | history_catalog().keys()
     return {
         pool_id: contract_shop_window(shop, "open")
         for _, shop in const_json_loader[SHOP_CLIENT_TABLE]["ls"]
-        if (pool_id := shop["gachaPoolId"]) in supported and schedule.get(pool_id) == "open"
+        if (pool_id := shop["gachaPoolId"]) and schedule.get(pool_id) == "open" and is_schedulable(pool_id)
     }
 
 
 def resource_versions(schedule):
     if not schedule:
-        return (BASE_VERSION,)
+        return (base_version(),)
     serialized = json.dumps(schedule, sort_keys=True)
     if namespace := version_key("gacha"):
         serialized += ":" + namespace
@@ -158,7 +174,7 @@ def resource_versions(schedule):
         generations.append(2)
     if open_contract_shop_windows(schedule):
         generations.append(3)
-    prefix = BASE_VERSION.rsplit("-", 1)[0]
+    prefix = base_version().rsplit("-", 1)[0]
     return tuple(
         f"{prefix}-b" + sha256(f"gacha-{generation}:{serialized}".encode()).hexdigest()[:7]
         for generation in reversed(generations)
@@ -171,11 +187,10 @@ def resource_version(schedule, *, previous=False):
 
 
 def schedule_pools():
-    supported = POOL_FIELDS.keys() | history_catalog().keys()
     return {
         row["gachaPoolId"]: row
         for _, row in const_json_loader[GACHA_TABLE]["gachaPoolClient"]
-        if row["gachaPoolId"] in supported
+        if is_schedulable(row["gachaPoolId"])
     }
 
 
@@ -189,7 +204,7 @@ def pool_window(pool, mode):
 
 def pool_is_live(pool, mode=None):
     pool_id = pool["gachaPoolId"]
-    if mode is None and (pool_id in RETIRED_POOLS or pool_fields(pool_id) is not None) and schedule_supported():
+    if mode is None and (pool_id in RETIRED_POOLS or is_schedulable(pool_id)) and schedule_supported():
         mode = load_schedule().get(pool_id)
     if pool_id in RETIRED_POOLS and mode != "open":
         return False
@@ -225,7 +240,7 @@ def list_schedule_pools(schedule, overrides):
                 limited.update(char_id for _, char_id in rate["char_id_lst"])
         limited.update(row["id"] for row in overrides.get(pool_id, ()) if row["id"] in limited_ids)
         display_name = pool["gachaPoolName"]
-        if pool["gachaRuleType"] == "DOUBLE":
+        if pool["gachaRuleType"] == "DOUBLE" and pool_id in featured:
             stars = featured[pool_id]["TIER_6"]["char_id_lst"]
             display_name = "标准选调 · " + " / ".join(characters[char_id]["name"] for _, char_id in stars)
         elif pool_id == "NORM_79_0_4":

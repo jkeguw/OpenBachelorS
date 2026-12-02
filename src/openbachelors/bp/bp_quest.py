@@ -70,21 +70,42 @@ async def quest_changeSquadName(player_data, request: Request):
     return response
 
 
+def opening_battle_start(player_data, request_json):
+    extra = player_data.extra_save.save_obj
+    previous = extra.get(BATTLE_ATTEMPT_KEY)
+    response = start_opening_battle(player_data, request_json)
+    attempt = extra.get(BATTLE_ATTEMPT_KEY)
+    if response["result"] == 0 and attempt is not previous:
+        remember_opening_battle_squad(
+            player_data, attempt, request_json.get("squad"), request_json.get("squadId"),
+        )
+    return response
+
+
+def opening_battle_finish(player_data, request_json):
+    data = request_json.get("data")
+    if not isinstance(data, str):
+        return battle_error("Missing battle result")
+    try:
+        summary = decode_battle_log(player_data, data)
+    except ValueError:
+        return battle_error("Invalid battle result")
+    response = settle_opening_battle(player_data, summary)
+    if response["result"] == 0:
+        attempt = player_data.extra_save.save_obj[BATTLE_ATTEMPT_KEY]
+        award_opening_battle_trust(player_data, attempt, summary)
+        record_opening_module_battle(player_data, attempt, summary)
+        record_opening_battle_missions(player_data, attempt)
+    return response
+
+
 @router.post("/quest/battleStart")
 @player_data_decorator
 async def quest_battleStart(player_data, request: Request):
     request_json = await request.json()
 
     if player_data.is_opening:
-        extra = player_data.extra_save.save_obj
-        previous = extra.get(BATTLE_ATTEMPT_KEY)
-        response = start_opening_battle(player_data, request_json)
-        attempt = extra.get(BATTLE_ATTEMPT_KEY)
-        if response["result"] == 0 and attempt is not previous:
-            remember_opening_battle_squad(
-                player_data, attempt, request_json.get("squad"), request_json.get("squadId"),
-            )
-        return response
+        return opening_battle_start(player_data, request_json)
 
     stage_id = request_json["stageId"]
     player_data.extra_save.save_obj["cur_stage_id"] = stage_id
@@ -106,20 +127,7 @@ async def quest_battleFinish(player_data, request: Request):
     request_json = await request.json()
 
     if player_data.is_opening:
-        data = request_json.get("data")
-        if not isinstance(data, str):
-            return battle_error("Missing battle result")
-        try:
-            summary = decode_battle_log(player_data, data)
-        except ValueError:
-            return battle_error("Invalid battle result")
-        response = settle_opening_battle(player_data, summary)
-        if response["result"] == 0:
-            attempt = player_data.extra_save.save_obj[BATTLE_ATTEMPT_KEY]
-            award_opening_battle_trust(player_data, attempt, summary)
-            record_opening_module_battle(player_data, attempt, summary)
-            record_opening_battle_missions(player_data, attempt)
-        return response
+        return opening_battle_finish(player_data, request_json)
 
     log_battle_log_if_necessary(player_data, request_json["data"])
 

@@ -50,8 +50,12 @@ input, select, textarea {
 }
 label input, label select { margin-top: 5px; }
 .weekly-supply-card { margin-top: 16px; }
-.weekly-supply-toggle { display: flex; align-items: center; gap: 8px; margin-top: 0; }
-.weekly-supply-toggle input { width: 18px; min-height: 18px; margin: 0; padding: 0; }
+.weekly-supply-toggle, .assist-toggle { display: flex; align-items: center; gap: 8px; margin-top: 0; }
+.weekly-supply-toggle input, .assist-toggle input { width: 18px; min-height: 18px; margin: 0; padding: 0; }
+#assist-groups { margin-top: 16px; }
+#assist-groups .assist-card + .assist-card { margin-top: 16px; }
+.assist-card .assist-toggle + .assist-toggle { margin-top: 12px; }
+.assist-bad { font-size: 13px; font-weight: 400; color: #9b261f; }
 textarea { resize: vertical; }
 button, .download {
   color: #fff; background: var(--accent); border: 1px solid transparent;

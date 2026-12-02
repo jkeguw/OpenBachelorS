@@ -39,7 +39,8 @@
                 "char_4010_etlchi",
                 "char_450_necras",
                 "char_4179_monstr",
-                "char_4193_lemuen"
+                "char_4193_lemuen",
+                "char_4152_morphs"
             ],
             "total_percent": 0.02
         },
@@ -82,7 +83,8 @@
                 "char_4173_nowell",
                 "char_4171_wulfen",
                 "char_4178_alanna",
-                "char_4187_graceb"
+                "char_4187_graceb",
+                "char_4240_roland"
             ],
             "total_percent": 0.08
         },
@@ -608,6 +610,30 @@
                     "char_4245_alga"
                 ],
                 "percent": 0.5
+            }
+        },
+        "SINGLE_80_0_1": {
+            "TIER_6": {
+                "char_id_lst": [
+                    "char_4152_morphs"
+                ],
+                "percent": 0.5
+            },
+            "TIER_5": {
+                "char_id_lst": [
+                    "char_4240_roland",
+                    "char_4105_almond"
+                ],
+                "percent": 0.25
+            }
+        },
+        "DOUBLE_80_0_2": {
+            "TIER_6": {
+                "char_id_lst": [
+                    "char_1043_leizi2",
+                    "char_4082_qiubai"
+                ],
+                "percent": 0.25
             }
         },
         "LINKAGE_65_0_1": {

@@ -16,6 +16,7 @@ from .bp import (
     bp_app,
     bp_aprilFool,
     bp_assetbundle,
+    bp_assist,
     bp_building,
     bp_businessCard,
     bp_campaignV2,
@@ -107,6 +108,7 @@ opening_item_use_dependencies = [Depends(bp_mission.require_opening_missions)]
 
 app.include_router(bp_account.router)
 app.include_router(bp_admin.router)
+app.include_router(bp_assist.router)
 app.include_router(bp_api.router)
 app.include_router(bp_app.router)
 app.include_router(bp_aprilFool.router)

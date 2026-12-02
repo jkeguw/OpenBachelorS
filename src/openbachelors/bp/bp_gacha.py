@@ -26,8 +26,9 @@ from ..util.helper import (
     get_char_str_tag_lst,
 )
 from ..util.faketime import faketime
-from ..util.gacha_schedule import RETIRED_POOLS, history_catalog, pool_fields, schedule_supported
+from ..util.gacha_schedule import RETIRED_POOLS, history_catalog, is_schedulable, schedule_supported
 from ..util.gacha_schedule import pool_is_live as opening_pool_is_live
+from ..util.gacha_supplements import pool_supplements
 from ..util.opening_base_clock import sync_opening_base_clock
 from ..util.opening_draw_history import record_draw
 from ..util.opening_guide import is_opening_feature_unlocked
@@ -585,7 +586,6 @@ def init_pool_id_gacha_type_dict():
 
 pool_id_gacha_type_dict, pool_id_is_classic_dict = init_pool_id_gacha_type_dict()
 
-OPENING_GACHA_SUPPLEMENTS = "data/gacha_opening_supplements.json"
 LOW_RARITY_SUPPLEMENT_RATE = 0.01
 
 
@@ -744,13 +744,10 @@ class AdvancedGachaSimpleManager(AdvancedGachaBasicManager):
             return gacha_data["normal_avail_char_info"]
 
     def get_opening_avail_char_info(self):
-        if (
-            not self.player_data.is_opening or not schedule_supported()
-            or OPENING_GACHA_SUPPLEMENTS not in const_json_loader
-        ):
+        if not self.player_data.is_opening or not schedule_supported():
             return None
-        pools = const_json_loader[OPENING_GACHA_SUPPLEMENTS]
-        if self.pool_id not in pools:
+        supplement_ids = pool_supplements(self.pool_id)
+        if not supplement_ids:
             return None
 
         source = self.override_avail_char_info
@@ -758,7 +755,7 @@ class AdvancedGachaSimpleManager(AdvancedGachaBasicManager):
             source = self.get_basic_avail_char_info()
         available = source.copy()
         characters = const_json_loader[CHARACTER_TABLE]
-        for _, char_id in pools[self.pool_id]:
+        for char_id in supplement_ids:
             tier = characters[char_id]["rarity"]
             if tier not in available:
                 available[tier] = {"char_id_lst": [], "total_percent": LOW_RARITY_SUPPLEMENT_RATE}
@@ -829,7 +826,7 @@ class AdvancedGachaSimpleManager(AdvancedGachaBasicManager):
 
     def get_avail_char_id(self, char_rarity_rank):
         avail_char_id_lst = self.get_avail_char_id_lst(char_rarity_rank)
-        if self.player_data.is_opening and pool_fields(self.pool_id) is not None:
+        if self.player_data.is_opening and is_schedulable(self.pool_id):
             up_char_info = self.get_up_char_info()
             if char_rarity_rank.name in up_char_info:
                 featured = {
@@ -2222,6 +2219,8 @@ async def gacha_getPoolDetail(player_data, request: Request):
     request_json = await request.json()
     if player_data.is_opening:
         pool_id = request_json.get("poolId")
+        if pool_id not in pool_id_gacha_type_dict:
+            return opening_gacha_error(400, "gacha_pool_unavailable")
         pool = get_opening_pool(pool_id)
         if (
             pool is not None

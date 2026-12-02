@@ -1,10 +1,11 @@
+import asyncio
 import logging
 from zipfile import BadZipFile
 
 from fastapi import HTTPException
 
 from ..bp import bp_admin, bp_config
-from . import gacha_schedule, runtime_assets
+from . import gacha_schedule, runtime_assets, stock_base
 from .opening_state_epoch import OPENING_STATE_EPOCH, read_opening_state_epoch
 from .player_data import migrate_opening_profiles
 
@@ -37,6 +38,7 @@ async def _prepare_embedded_assets(*, managed):
     async with bp_admin.pool_schedule_lock:
         if schedule:
             try:
+                schedule = await asyncio.to_thread(stock_base.effective_schedule, schedule)
                 if bp_admin.schedule_needs_publish(schedule):
                     await bp_admin.publish_pool_schedule(schedule, local_only=True, save_settings=False)
                 with gacha_schedule.preparing_schedule(schedule):

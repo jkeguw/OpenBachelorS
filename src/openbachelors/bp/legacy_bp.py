@@ -24,6 +24,7 @@ async def user_changeSecretary(player_data, request: Request):
     player_data["status"] = {
         "secretary": char_id,
         "secretarySkinId": skin_id,
+        "secretarySkinSp": bool(request_json.get("skinSp")),
     }
 
     response = {}

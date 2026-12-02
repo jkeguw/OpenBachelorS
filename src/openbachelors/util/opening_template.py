@@ -3,6 +3,7 @@ from ..const.filepath import (
     CHAR_PATCH_TABLE,
     CHARWORD_TABLE,
     GAMEDATA_CONST,
+    RETRO_TABLE,
     SKIN_TABLE,
     TMPL_JSON,
 )
@@ -121,6 +122,7 @@ def add_opening_operator(player_data, char_id, gain_time):
 
 def build_opening_player_data_template(timestamp):
     template = const_json_loader[TMPL_JSON].copy()
+    template["retro"]["coin"] = const_json_loader[RETRO_TABLE]["initRetroCoin"]
     max_ap = const_json_loader[GAMEDATA_CONST]["playerApMap"][0]
     template["status"].update(
         level=1,

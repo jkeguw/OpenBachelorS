@@ -1,24 +1,39 @@
 import json
 from pathlib import Path
-from struct import pack_into, unpack_from
-from zipfile import BadZipFile
+from struct import pack, pack_into
 
-from . import gacha_bundle, gacha_history, gacha_schedule
+from ..const.filepath import STAGE_TABLE
+from . import gacha_bundle, gacha_schedule, stock_base
+from .const_json_loader import const_json_loader
 from .helper import get_asset_filename
 from .runtime_assets import active_roots, generated_path, source_path as stock_path, version_key
+from .stock_base import StockError
 
 
 SETTINGS_PATH = Path("admin_data/weekly_supply.json")
-STOCK_VERSION = gacha_schedule.BASE_VERSION
-VERSION_PREFIX = STOCK_VERSION.rsplit("-", 1)[0] + "-"
-LOCAL_STOCK_VERSION = VERSION_PREFIX + "a0000000"
-ENTRY_NAME = "anon/e1e261f5e953e2feabf05954ab6e3ee3.bin"
-ASSET_NAME = get_asset_filename(ENTRY_NAME)
-STOCK_BUNDLE_SHA256 = "fac6acd4f8eea0c2888e775f133e21c919e9da3430d8a390c0ad4ec8d485549c"
-FORCE_OPEN_ROW = 4_919_912
-OFFICIAL_WINDOW = (1_790_668_800, 1_792_439_999)
 OPEN_WINDOW = gacha_schedule.OPEN_WINDOW
 WEEKLY_ZONES = tuple(f"weekly_{index}" for index in range(1, 10))
+
+
+def stock_version():
+    return gacha_schedule.base_version()
+
+
+def version_prefix():
+    return stock_version().rsplit("-", 1)[0] + "-"
+
+
+def local_stock_version():
+    key = version_key("weekly")
+    return version_prefix() + "a" + key if key else version_prefix() + "a0000000"
+
+
+def entry_name():
+    return stock_base.stock_index().locate("stage")
+
+
+def asset_name():
+    return stock_base.asset_filename("stage")
 
 
 def configured():
@@ -29,23 +44,79 @@ def configured():
 
 
 def source_path():
-    return stock_path(STOCK_VERSION, ASSET_NAME)
-
-
-def local_stock_version():
-    key = version_key("weekly")
-    return VERSION_PREFIX + "a" + key if key else LOCAL_STOCK_VERSION
+    return stock_path(stock_version(), get_asset_filename(entry_name()))
 
 
 def asset_path():
-    return generated_path(local_stock_version(), ASSET_NAME)
+    return generated_path(local_stock_version(), get_asset_filename(entry_name()))
+
+
+def current_row():
+    """The weekly force-open row with the latest start: (id, start, end)."""
+    rows = [
+        (row["startTime"], row["id"], row["endTime"])
+        for _, row in const_json_loader[STAGE_TABLE]["forceOpenTable"]
+        if tuple(zone for _, zone in row["forceOpenList"]) == WEEKLY_ZONES
+    ]
+    if not rows:
+        raise StockError("关卡表中没有资源关全开记录。")
+    start, row_id, end = max(rows)
+    return row_id, start, end
+
+
+def row_start_field(data, position, row_id):
+    """Start field position if the table holding `position` is the weekly row `row_id`, else None."""
+    found = stock_base.table_at(data, position)
+    if found is None:
+        return None
+    try:
+        id_field, start_field, end_field, list_field = [stock_base.field(data, found[0], slot) for slot in range(4)]
+        zones = tuple(stock_base.string(data, item) for item in stock_base.vector_slots(data, list_field))
+        matched = (
+            stock_base.string(data, id_field) == row_id and zones == WEEKLY_ZONES
+            and start_field == position and end_field == start_field + 8
+        )
+    except (*stock_base.PARSE_ERRORS, TypeError):
+        return None
+    return start_field if matched else None
+
+
+def locate_row(data):
+    """Position of the current row's start field in the stage table bundle, found by its id, zone list and window."""
+    row_id, start, end = current_row()
+    window = pack("<qq", start, end)
+    rows = []
+    position = data.find(window)
+    while position >= 0:
+        if (field_position := row_start_field(data, position, row_id)) is not None:
+            rows.append(field_position)
+        position = data.find(window, position + 1)
+    if len(rows) != 1:
+        raise StockError("关卡表中的资源关全开记录在客户端数据中找不到或不唯一。")
+    return rows[0]
+
+
+def read_stage_table(path=None):
+    name = entry_name()
+    return gacha_bundle.read_bundle(
+        stock_base.read_member_checked(path if path is not None else stock_base.local_path(name), name)
+    )
+
+
+def check():
+    """Read-only: the stage table bundle is locatable and holds the current weekly row."""
+    path = stock_base.local_path(entry_name())
+    return stock_base.memoized("weekly", [path], lambda: locate_row(read_stage_table(path)[2]))
 
 
 def unavailable_reason():
-    if not gacha_schedule.schedule_supported():
-        return "资源关全周开放需要开荒模式和国服 Android 2.7.91 的受支持资源版本。"
-    if not source_path().is_file() or not stock_path(STOCK_VERSION, "hot_update_list.json").is_file():
-        return "缺少原版关卡表或热更新清单，请安装带完整资源的启动器。"
+    if gate := gacha_schedule.schedule_gate():
+        return "资源关全周开放不可用：" + gate
+    try:
+        check()
+    except StockError as error:
+        stock_base.log_off("weekly-supply", str(error))
+        return str(error)
     return None
 
 
@@ -61,9 +132,7 @@ def zone_is_open(zone_id, timestamp):
 def prepare_asset():
     if reason := unavailable_reason():
         raise ValueError(reason)
-    manifest = gacha_bundle.load_stock_manifest(stock_path(STOCK_VERSION, "hot_update_list.json"))
-    if not any(row["name"] == ENTRY_NAME for row in manifest["abInfos"]):
-        raise ValueError("原始热更新清单缺少关卡表。")
+    gacha_bundle.load_stock_manifest(stock_path(stock_version(), "hot_update_list.json"))
     if active_roots().generated is None or not asset_path().is_file():
         gacha_schedule.write_atomic(asset_path(), build_asset(source_path()))
 
@@ -75,45 +144,29 @@ def save_settings(value):
 
 
 def build_asset(source):
-    try:
-        original = gacha_history.read_member(source, ENTRY_NAME, STOCK_BUNDLE_SHA256)
-    except (BadZipFile, ValueError) as error:
-        raise ValueError("原版关卡表与国服 Android 2.7.91 资源不符。") from error
-    header, directory, data = gacha_bundle.read_bundle(original)
-    fields = [gacha_history.field(data, FORCE_OPEN_ROW, slot) for slot in range(4)]
-    id_field, start_field, end_field, list_field = fields
-    zones = tuple(
-        gacha_history.string(data, item)
-        for item in gacha_history.vector_slots(data, list_field)
-    )
-    if (
-        gacha_history.string(data, id_field) != "27"
-        or zones != WEEKLY_ZONES
-        or unpack_from("<qq", data, start_field) != OFFICIAL_WINDOW
-        or end_field != start_field + 8
-    ):
-        raise ValueError("原版关卡表的资源关全开记录与预期不符。")
+    header, directory, data = read_stage_table(Path(source))
+    start_field = locate_row(data)
     pack_into("<qq", data, start_field, *OPEN_WINDOW)
-    return gacha_bundle.pack_asset(ENTRY_NAME, header, directory, data)
+    return gacha_bundle.pack_asset(entry_name(), header, directory, data)
 
 
 def active_resource_version(res_version):
     if not enabled():
         return res_version
-    if res_version == STOCK_VERSION:
+    if res_version == stock_version():
         return local_stock_version()
-    suffix = res_version.removeprefix(VERSION_PREFIX)
+    suffix = res_version.removeprefix(version_prefix())
     # The outer marker preserves whether the source contains CC and/or a gacha schedule.
     marker = {"b": "d", "c": "a", "f": "e"}[suffix[0]]
-    return VERSION_PREFIX + marker + suffix[1:]
+    return version_prefix() + marker + suffix[1:]
 
 
 def source_version(res_version):
     if res_version == local_stock_version():
-        return STOCK_VERSION
-    suffix = res_version.removeprefix(VERSION_PREFIX)
+        return stock_version()
+    suffix = res_version.removeprefix(version_prefix())
     if suffix != res_version and len(suffix) == 8:
         marker = {"a": "c", "d": "b", "e": "f"}.get(suffix[0])
         if marker is not None:
-            return VERSION_PREFIX + marker + suffix[1:]
+            return version_prefix() + marker + suffix[1:]
     return None

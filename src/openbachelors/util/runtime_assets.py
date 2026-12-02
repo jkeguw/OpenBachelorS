@@ -181,7 +181,7 @@ def validate_activation():
             raise ValueError("Managed asset manifest does not match the active resource version")
         if publication(version):
             raise ValueError("The selected resource version is already a local publication")
-    if version not in (None, gacha_schedule.BASE_VERSION):
+    if version not in (None, gacha_schedule.base_version()):
         if schedule or weekly or any(
             opening_crisis_assets.stock_overlay_available(roots) for roots in read_roots()
         ):

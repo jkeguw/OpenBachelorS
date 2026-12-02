@@ -63,3 +63,25 @@ def award_opening_operator(player_data, char_id, gain_time=None, *, classic=Fals
         "itemGet": items,
         "logInfo": {},
     }
+
+
+def award_opening_activity_potential(player_data, char_id, gain_time):
+    char_inst_id = get_char_num_id(char_id)
+    inst_id = str(char_inst_id)
+    chars = player_data["troop"]["chars"]
+    if inst_id not in chars:
+        return award_opening_operator(player_data, char_id, gain_time)
+
+    char = chars[inst_id]
+    rank = char["potentialRank"]
+    max_rank = const_json_loader[CHARACTER_TABLE][char_id]["maxPotentialLevel"]
+    delta = int(rank < max_rank)
+    if delta:
+        char["potentialRank"] = rank + delta
+    return {
+        "charInstId": char_inst_id,
+        "charId": char_id,
+        "isNew": 0,
+        "itemGet": [],
+        "potent": {"delta": delta, "now": rank + delta},
+    }
