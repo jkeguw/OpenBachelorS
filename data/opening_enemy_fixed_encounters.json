@@ -1,0 +1,8 @@
+{
+    "main_00-01": {
+        "levelId": "Obt/Main/level_main_00-01",
+        "enemyTotal": 11,
+        "enemies": ["enemy_1002_nsabr", "enemy_1007_slime"],
+        "provenance": "生成。国服固定编排见 ArknightsGamedata 4cf0cdfdfa28:cn/gamedata/levels/obt/main/level_main_00-01.json。2.8.01 实测战报 ENCOUNTER 分别为士兵 1、源石虫 10。"
+    }
+}

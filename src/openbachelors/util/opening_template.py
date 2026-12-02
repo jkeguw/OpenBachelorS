@@ -21,6 +21,18 @@ OPENING_CHAR_IDS = (
 )
 
 
+def record_opening_operator_groups(dex, inst_id, character):
+    teams = dex["teamV2"]
+    for field in ("nationId", "groupId", "teamId"):
+        group_id = character[field]
+        if group_id:
+            if group_id not in teams:
+                teams[group_id] = {}
+            members = teams[group_id]
+            if inst_id not in members or members[inst_id] <= 0:
+                members[inst_id] = 1
+
+
 def add_opening_operator(player_data, char_id, gain_time):
     char_num_id = get_char_num_id(char_id)
     inst_id = str(char_num_id)
@@ -95,12 +107,7 @@ def add_opening_operator(player_data, char_id, gain_time):
         "count": 1,
         "classicCount": 0,
     }
-    for field in ("nationId", "groupId", "teamId"):
-        group_id = character[field]
-        if group_id:
-            if group_id not in dex["teamV2"]:
-                dex["teamV2"][group_id] = {}
-            dex["teamV2"][group_id][inst_id] = 1
+    record_opening_operator_groups(dex, inst_id, character)
 
     player_data["building"]["chars"][inst_id] = {
         "charId": char_id,

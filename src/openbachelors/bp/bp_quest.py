@@ -8,6 +8,7 @@ from ..util.const_json_loader import const_json_loader
 from ..util.player_data import player_data_decorator
 from ..util.helper import (
     decode_battle_log,
+    decode_battle_replay,
     get_friend_uid_from_assist_lst_idx,
     get_assist_lst_idx_from_friend_uid,
     get_friend_uid_from_assist_lst_idx_ext,
@@ -20,6 +21,7 @@ from ..util.assist_ext import (
     profession_assist_lst_dict,
 )
 from ..util.opening_chapter_records import claim_opening_chapter_records
+from ..util.opening_enemy_archive import record_opening_enemy_encounters
 from ..util.opening_mission import (
     record_opening_battle_missions,
     refresh_opening_missions,
@@ -27,6 +29,7 @@ from ..util.opening_mission import (
 from ..util.opening_equipment import (
     award_opening_battle_trust,
     record_opening_module_battle,
+    record_opening_module_replay,
     remember_opening_battle_squad,
 )
 from ..util.opening_quest import (
@@ -78,6 +81,7 @@ def opening_battle_start(player_data, request_json):
     if response["result"] == 0 and attempt is not previous:
         remember_opening_battle_squad(
             player_data, attempt, request_json.get("squad"), request_json.get("squadId"),
+            request_json.get("assistFriend"),
         )
     return response
 
@@ -93,6 +97,10 @@ def opening_battle_finish(player_data, request_json):
     response = settle_opening_battle(player_data, summary)
     if response["result"] == 0:
         attempt = player_data.extra_save.save_obj[BATTLE_ATTEMPT_KEY]
+        if "battleData" not in summary and "battleData" in request_json:
+            summary["battleData"] = request_json["battleData"]
+        if not attempt["practice"]:
+            record_opening_enemy_encounters(player_data, attempt["stageId"], summary)
         award_opening_battle_trust(player_data, attempt, summary)
         record_opening_module_battle(player_data, attempt, summary)
         record_opening_battle_missions(player_data, attempt)
@@ -274,6 +282,10 @@ async def quest_saveBattleReplay(player_data, request: Request):
     await player_data.battle_replay_manager.save_battle_replay(stage_id, battle_replay)
 
     player_data["dungeon"]["stages"][stage_id]["hasBattleReplay"] = 1
+    if player_data.is_opening:
+        attempt = player_data.extra_save.save_obj.get(BATTLE_ATTEMPT_KEY)
+        if attempt and attempt["stageId"] == stage_id and not attempt.get("moduleReplayRecorded"):
+            record_opening_module_replay(player_data, attempt, decode_battle_replay(battle_replay))
 
     return response
 

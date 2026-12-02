@@ -8,6 +8,7 @@ from .const_json_loader import const_json_loader
 from .opening_crisis import opening_crisis_catalog
 from .opening_crisis_shop import CRISIS_SHOP_DATA
 from .opening_drops import DROP_BANDS, DROP_CHANNELS
+from .opening_handbook import team_collection_rewards
 from .opening_mission import ITEM_TABLE, mainline_outfit_mission_groups, side_story_mission_rules
 from .opening_quest import COMPLETE, first_battle_rewards, opening_stage_requirements
 from .opening_retro import (
@@ -220,6 +221,7 @@ def permanent_furniture_ids(timestamp):
     rewards = chain(
         _retro_rewards(timestamp, reachable), _stage_rewards(reachable), _mission_rewards(reachable),
         _story_review_rewards(timestamp), _bundle_rewards(timestamp), _crisis_rewards(timestamp, reachable),
+        (row["item"] for _, row in team_collection_rewards()),
         long_term_activity_furniture_rewards(timestamp, reachable),
     )
     collections = const_json_loader[ITEM_TABLE]["uniCollectionInfo"]

@@ -10,6 +10,7 @@ from ..util.const_json_loader import const_json_loader
 from ..util.faketime import faketime
 from ..util.helper import get_username_by_token
 from ..util.opening_ap import ApRecoveryError, buy_ap, use_ap_supplies
+from ..util.opening_handbook import claim_team_collection_reward
 from ..util.opening_item_use import ItemUseError, consume_opening_consumable
 from ..util.opening_mission import OPENING_RENAME_CARD_IDS
 from ..util.opening_profile_cosmetics import player_owns_opening_cosmetic
@@ -23,6 +24,15 @@ from ..util.player_data import (
 
 
 router = APIRouter()
+
+
+@router.post("/user/receiveTeamCollectionReward")
+@player_data_decorator
+async def user_receiveTeamCollectionReward(player_data, request: Request):
+    if not player_data.is_opening:
+        return JSONResponse({"detail": "Not Found"}, status_code=404)
+    payload = await request.json()
+    return {"items": claim_team_collection_reward(player_data, payload.get("rewardId"))}
 
 
 @router.post("/user/pay/order/v2/create/app_product")

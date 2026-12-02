@@ -28,6 +28,7 @@ from .opening_side_story import (
     side_story_can_enter,
     side_story_stage_is_open,
 )
+from .opening_story_review import refresh_opening_story_review
 from .opening_weekly_supply import zone_is_open
 
 
@@ -634,6 +635,7 @@ def settle_opening_battle(player_data, summary):
     response["unlockStages"] = unlock_opening_stages(
         player_data, stage_id, first_clear=first_pass
     )
+    refresh_opening_story_review(player_data, timestamp, stage_id=stage_id)
     return response
 
 
@@ -648,11 +650,13 @@ def finish_opening_story_stage(player_data, stage_id):
         first_clear = stage["completeTimes"] == 0
         stage["state"] = COMPLETE
         stage["completeTimes"] += 1
+        timestamp = int(faketime())
         rewards = first_battle_rewards(stage_config, "COMPLETE")
         award_first_battle_rewards(
-            player_data, rewards, response, int(faketime()), reward_key="rewards"
+            player_data, rewards, response, timestamp, reward_key="rewards"
         )
         response["unlockStages"] = unlock_opening_stages(
             player_data, stage_id, first_clear=first_clear
         )
+        refresh_opening_story_review(player_data, timestamp, stage_id=stage_id)
     return response

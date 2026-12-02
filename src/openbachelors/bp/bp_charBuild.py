@@ -9,6 +9,7 @@ from ..util.player_data import player_data_decorator, char_id_lst, player_data_t
 from ..util.helper import get_char_num_id
 from ..util.battle_log_logger import log_battle_log_if_necessary
 from ..util.faketime import faketime
+from ..util.opening_archive_battles import finish_opening_paradox, start_opening_paradox
 from ..util.opening_handbook import unlock_opening_handbook_story
 from ..util.opening_growth import (
     boost_opening_potential,
@@ -268,6 +269,10 @@ async def charBuild_addonStory_unlock(player_data, request: Request):
 @player_data_decorator
 async def charBuild_addonStage_battleStart(player_data, request: Request):
     request_json = await request.json()
+    if player_data.is_opening:
+        return start_opening_paradox(
+            player_data, request_json.get("charId"), request_json.get("stageId"),
+        )
 
     response = {
         "result": 0,
@@ -280,6 +285,8 @@ async def charBuild_addonStage_battleStart(player_data, request: Request):
 @player_data_decorator
 async def charBuild_addonStage_battleFinish(player_data, request: Request):
     request_json = await request.json()
+    if player_data.is_opening:
+        return finish_opening_paradox(player_data, request_json)
 
     log_battle_log_if_necessary(player_data, request_json["data"])
 

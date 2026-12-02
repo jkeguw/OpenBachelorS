@@ -10,6 +10,10 @@ from ..const.filepath import CONFIG_JSON, VERSION_JSON, ACTIVITY_TABLE
 from ..util.const_json_loader import const_json_loader
 from ..util.player_data import player_data_decorator
 from ..util.battle_log_logger import log_battle_log_if_necessary
+from ..util.faketime import faketime
+from ..util.opening_archive_battles import finish_opening_training, start_opening_training
+from ..util.opening_gallery import claim_opening_gallery_collection_reward, claim_opening_gallery_first_rewards
+from ..util.opening_medals import claim_opening_medal_reward
 from .bp_quest import opening_battle_finish, opening_battle_start
 
 router = APIRouter()
@@ -135,6 +139,8 @@ async def retro_typeAct20side_competitionFinish(player_data, request: Request):
 @player_data_decorator
 async def trainingGround_battleStart(player_data, request: Request):
     request_json = await request.json()
+    if player_data.is_opening:
+        return start_opening_training(player_data, request_json.get("stageId"))
     response = {
         "result": 0,
         "battleId": "00000000-0000-0000-0000-000000000000",
@@ -146,6 +152,8 @@ async def trainingGround_battleStart(player_data, request: Request):
 @player_data_decorator
 async def trainingGround_battleFinish(player_data, request: Request):
     request_json = await request.json()
+    if player_data.is_opening:
+        return finish_opening_training(player_data, request_json)
 
     log_battle_log_if_necessary(player_data, request_json["data"])
 
@@ -154,6 +162,17 @@ async def trainingGround_battleFinish(player_data, request: Request):
         "firstRewards": [],
     }
     return response
+
+
+@router.post("/medal/rewardMedal")
+@player_data_decorator
+async def medal_rewardMedal(player_data, request: Request):
+    if not player_data.is_opening:
+        raise HTTPException(status_code=404)
+    payload = await request.json()
+    return {"items": claim_opening_medal_reward(
+        player_data, payload.get("medalId"), payload.get("group"), int(faketime()),
+    )}
 
 
 @router.post("/medal/setCustomData")
@@ -879,6 +898,25 @@ async def invite_refreshInviteList(player_data, request: Request):
 
     response = {}
     return response
+
+
+@router.post("/gallery/getFirstRewards")
+@player_data_decorator
+async def gallery_getFirstRewards(player_data, request: Request):
+    if not player_data.is_opening:
+        raise HTTPException(status_code=404)
+    return {"rewards": claim_opening_gallery_first_rewards(player_data, int(faketime()))}
+
+
+@router.post("/gallery/getCollectionRewards")
+@player_data_decorator
+async def gallery_getCollectionRewards(player_data, request: Request):
+    if not player_data.is_opening:
+        raise HTTPException(status_code=404)
+    payload = await request.json()
+    return {"rewards": claim_opening_gallery_collection_reward(
+        player_data, payload.get("setId"), payload.get("missionId"), int(faketime()),
+    )}
 
 
 @router.post("/gallery/getThumbnailUrl")

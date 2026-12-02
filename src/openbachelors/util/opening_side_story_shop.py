@@ -11,6 +11,7 @@ from .opening_side_story import (
     side_story_shop_id,
     side_story_token_id,
     side_story_wallet,
+    sync_side_story_coin,
 )
 from .skin_reward import player_owns_skin
 from .stock_base import log_off
@@ -158,4 +159,5 @@ def buy_side_story_good(player_data, good_id, count, timestamp):
     else:
         history.append({"id": good_id, "count": count, "ts": timestamp})
     shop["info"] = history
+    sync_side_story_coin(player_data, shop["coin"])
     return {"shopId": shop_id, "itemList": items}

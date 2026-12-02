@@ -5,6 +5,44 @@ from .opening_equipment import FAVOR_TABLE
 from .opening_mission import grant_mission_reward
 
 
+def team_collection_rewards():
+    return const_json_loader[HANDBOOK_INFO_TABLE]["teamMissionList"]
+
+
+def claim_team_collection_reward(player_data, reward_id):
+    definitions = team_collection_rewards()
+    claimed = player_data["collectionReward"]["team"]
+    if not isinstance(reward_id, str) or reward_id not in definitions:
+        return []
+    if reward_id in claimed and claimed[reward_id] > 0:
+        return []
+
+    definition = definitions[reward_id]
+    groups = player_data["dexNav"]["teamV2"]
+    power_id = definition["powerId"]
+    if power_id not in groups:
+        return []
+    troop = player_data["troop"]
+    chars, trust = troop["chars"], troop["charGroup"]
+    char_ids = {
+        chars[inst_id]["charId"] for inst_id, present in groups[power_id]
+        if present and inst_id in chars
+    }
+    frames = [row["data"] for _, row in const_json_loader[FAVOR_TABLE]["favorFrames"]]
+    # The client sums the displayed trust percentages across owned members.
+    total = sum(
+        max((row["percent"] for row in frames if row["favorPoint"] <= trust[char_id]["favorPoint"]), default=0)
+        for char_id in char_ids if char_id in trust
+    )
+    if total < definition["favorPoint"]:
+        return []
+
+    items = []
+    grant_mission_reward(player_data, definition["item"], items)
+    claimed[reward_id] = 1
+    return items
+
+
 def meets_story_requirement(char, condition):
     kind = condition["unlockType"]
     if kind == "AWAKE":

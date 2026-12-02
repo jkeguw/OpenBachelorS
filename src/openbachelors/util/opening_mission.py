@@ -420,6 +420,8 @@ def apply_mission_changes(node, previous, current):
 
 
 def refresh_opening_missions(player_data, events=None):
+    from .opening_medals import refresh_opening_medals
+
     from .opening_modes import refresh_opening_modes
 
     timestamp = int(faketime())
@@ -442,6 +444,7 @@ def refresh_opening_missions(player_data, events=None):
     update_opening_missions(player_data, mission, timestamp, counters)
     if mission != previous:
         apply_mission_changes(player_data["mission"], previous, mission)
+    refresh_opening_medals(player_data, timestamp, counters.get("total"))
 
 
 def record_opening_mission_progress(player_data, event, amount=1):

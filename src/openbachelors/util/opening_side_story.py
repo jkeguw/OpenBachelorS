@@ -85,12 +85,27 @@ def side_story_wallet(player_data, shop_id):
     return shops[shop_id]
 
 
+def sync_side_story_coin(player_data, coin):
+    # The activity and mission screens read this field. The shop wallet owns the balance.
+    activities = player_data["activity"]
+    if ACTIVITY_TYPE not in activities:
+        activities[ACTIVITY_TYPE] = {}
+    side_stories = activities[ACTIVITY_TYPE]
+    if ACTIVITY_ID not in side_stories:
+        side_stories[ACTIVITY_ID] = {"coin": coin, "favorList": [], "news": {}, "campaignCnt": 0}
+        return
+    state = side_stories[ACTIVITY_ID]
+    if "coin" not in state or state["coin"] != coin:
+        state["coin"] = coin
+
+
 def grant_side_story_token(player_data, item_id, count):
     shop_id = side_story_shop_id()
     if not shop_id or item_id != side_story_token_id() or count <= 0:
         return False
     wallet = side_story_wallet(player_data, shop_id)
     wallet["coin"] += count
+    sync_side_story_coin(player_data, wallet["coin"])
     return True
 
 
@@ -146,14 +161,8 @@ def refresh_side_story_entry(player_data, timestamp):
     if not side_story_rewards_open(timestamp):
         return
     shop_id = side_story_shop_id()
-    if shop_id:
-        side_story_wallet(player_data, shop_id)
-    activities = player_data["activity"]
-    if ACTIVITY_TYPE not in activities:
-        activities[ACTIVITY_TYPE] = {}
-    side_stories = activities[ACTIVITY_TYPE]
-    if ACTIVITY_ID not in side_stories:
-        side_stories[ACTIVITY_ID] = {"coin": 0, "favorList": [], "news": {}, "campaignCnt": 0}
+    coin = side_story_wallet(player_data, shop_id)["coin"] if shop_id else 0
+    sync_side_story_coin(player_data, coin)
 
 
 def _refresh_side_story_archive(player_data, timestamp):

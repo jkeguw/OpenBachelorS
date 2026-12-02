@@ -277,6 +277,50 @@ def _backfill_medal_board_list(player_data, _timestamp):
     social["medalBoardList"] = boards
 
 
+def _backfill_opening_archive_unlocks(player_data, timestamp):
+    from ..const.filepath import CHARACTER_TABLE, SKIN_TABLE
+    from .const_json_loader import const_json_loader
+    from .opening_enemy_archive import backfill_opening_enemy_archive
+    from .opening_equipment import (
+        backfill_ordered_module_replays,
+        initialize_opening_equipment,
+        refresh_opening_module_missions,
+    )
+    from .opening_gallery import backfill_opening_gallery
+    from .opening_medals import refresh_opening_medals
+    from .opening_mission import OPENING_COUNTERS
+    from .opening_story_review import refresh_opening_story_review
+    from .opening_template import record_opening_operator_groups
+
+    dex = player_data["dexNav"]
+    if "teamV2" not in dex:
+        dex["teamV2"] = {}
+    characters = const_json_loader[CHARACTER_TABLE]
+    for instance, char in player_data["troop"]["chars"]:
+        char_id = char["charId"]
+        if char_id in characters:
+            record_opening_operator_groups(dex, instance, characters[char_id])
+            initialize_opening_equipment(char)
+
+    skin = player_data["skin"]
+    cosmetics = const_json_loader[SKIN_TABLE]["charSkins"]
+    owned = skin["characterSkins"]
+    for skin_id, gained_at in skin["skinTs"]:
+        if (
+            type(gained_at) is int and gained_at > 0 and skin_id in cosmetics
+            and (skin_id not in owned or owned[skin_id] <= 0)
+        ):
+            owned[skin_id] = 1
+
+    backfill_opening_enemy_archive(player_data)
+    refresh_opening_module_missions(player_data)
+    backfill_ordered_module_replays(player_data)
+    refresh_opening_story_review(player_data, timestamp)
+    totals = player_data.extra_save.save_obj.get(OPENING_COUNTERS, {}).get("total")
+    refresh_opening_medals(player_data, timestamp, totals)
+    backfill_opening_gallery(player_data, timestamp)
+
+
 # The profile marker is the number of migrations applied. Append new entries.
 OPENING_PROFILE_MIGRATIONS = (
     _backfill_opening_cosmetics,
@@ -292,6 +336,7 @@ OPENING_PROFILE_MIGRATIONS = (
     _recompute_sarkaz_over_weight,
     _rebase_sarkaz_weight_limit,
     _backfill_medal_board_list,
+    _backfill_opening_archive_unlocks,
 )
 
 

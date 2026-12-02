@@ -5,6 +5,10 @@ from ..const.filepath import STORY_REVIEW_META_TABLE, STORY_REVIEW_TABLE
 from ..util.const_json_loader import const_json_loader
 from ..util.faketime import faketime
 from ..util.opening_guide import refresh_opening_guide_progress
+from ..util.opening_medals import refresh_opening_medals
+from ..util.opening_story_review import (
+    refresh_opening_story_review, refresh_story_review_group, story_group_visible,
+)
 from ..util.player_data import player_data_decorator
 from .bp_retro import grant_retro_reward
 
@@ -26,7 +30,11 @@ async def storyreview_unlockStoryByCoin(player_data, request: Request):
         return {"unlockTs": 0}
     story_id = (await request.json()).get("storyId")
     group_id, story = story_review_entry(story_id)
-    if story is None or story["unLockType"] != "USE_ITEM":
+    now = int(faketime())
+    if (
+        story is None or story["unLockType"] != "USE_ITEM" or not story["storyCanShow"]
+        or not story_group_visible(const_json_loader[STORY_REVIEW_TABLE][group_id], now)
+    ):
         return {"unlockTs": 0}
     groups = player_data["storyreview"]["groups"]
     stories = groups[group_id]["stories"].copy() if group_id in groups else []
@@ -38,7 +46,6 @@ async def storyreview_unlockStoryByCoin(player_data, request: Request):
     if item_id not in inventory or inventory[item_id] < cost:
         return {"unlockTs": 0}
     inventory[item_id] -= cost
-    now = int(faketime())
     if unlocked is None:
         stories.append({"id": story_id, "uts": now, "rc": 0})
     else:
@@ -46,6 +53,7 @@ async def storyreview_unlockStoryByCoin(player_data, request: Request):
     if group_id not in groups:
         groups[group_id] = {"rts": -1, "stories": [], "trailRewards": []}
     groups[group_id]["stories"] = stories
+    refresh_opening_medals(player_data, now)
     return {"unlockTs": now}
 
 
@@ -55,6 +63,10 @@ async def storyreview_readStory(player_data, request: Request):
     story_id = (await request.json()).get("storyId")
     if player_data.is_opening:
         group_id, _ = story_review_entry(story_id)
+        if group_id is not None:
+            refresh_story_review_group(
+                player_data, group_id, const_json_loader[STORY_REVIEW_TABLE][group_id], int(faketime()),
+            )
         groups = player_data["storyreview"]["groups"]
         if group_id in groups:
             group = groups[group_id]
@@ -138,6 +150,7 @@ async def story_finishStory(player_data, request: Request):
     player_data["status"]["flags"][story_id] = 1
     if player_data.is_opening:
         refresh_opening_guide_progress(player_data)
+        refresh_opening_story_review(player_data, int(faketime()))
 
     response = {"items": []}
     return response

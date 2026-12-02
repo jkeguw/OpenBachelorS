@@ -41,6 +41,8 @@ def meets_phase_level(char, condition):
 
 
 def update_operator_skills_and_skin(char, old_phase=None):
+    from .opening_equipment import initialize_opening_equipment
+
     character_table = const_json_loader[CHARACTER_TABLE]
     patch_chars = const_json_loader[CHAR_PATCH_TABLE]["patchChars"]
     skins = const_json_loader[SKIN_TABLE]["buildinEvolveMap"]
@@ -78,6 +80,9 @@ def update_operator_skills_and_skin(char, old_phase=None):
                 and node[skin_field] == skin_map[old_phase_id]
             ):
                 node[skin_field] = skin_map[phase_id]
+
+    if old_phase is not None:
+        initialize_opening_equipment(char)
 
 
 def upgrade_opening_operator(player_data, char, exp_mats):
