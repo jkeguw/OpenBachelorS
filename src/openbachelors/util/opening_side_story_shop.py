@@ -1,6 +1,7 @@
 from ..const.filepath import ACTIVITY_TABLE, BUILDING_DATA, CHARACTER_TABLE, SKIN_TABLE
 from .const_json_loader import const_json_loader
-from .opening_mission import ITEM_TABLE, grant_mission_reward
+from .opening_activity_medals import record_opening_side_story_medal_spend
+from .opening_mission import ITEM_TABLE, grant_mission_reward, refresh_opening_mission_medals
 from .opening_shop import opening_good_remaining
 from .opening_side_story import (
     ACTIVITY_ID,
@@ -160,4 +161,6 @@ def buy_side_story_good(player_data, good_id, count, timestamp):
         history.append({"id": good_id, "count": count, "ts": timestamp})
     shop["info"] = history
     sync_side_story_coin(player_data, shop["coin"])
+    record_opening_side_story_medal_spend(player_data, price, timestamp)
+    refresh_opening_mission_medals(player_data, timestamp)
     return {"shopId": shop_id, "itemList": items}

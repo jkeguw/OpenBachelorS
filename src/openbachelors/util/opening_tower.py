@@ -169,6 +169,10 @@ def accept_opening_tower_layer(player_data, summary):
     ):
         return None
     del extra[TOWER_BATTLE]
+    if run_id and summary["completeState"] == 3:
+        layer = player_data["tower"]["current"]["layer"][coord]
+        if "try" in layer and layer["try"] == 1:
+            extra[TOWER_RUN].setdefault("perfectLayers", []).append(coord)
     return summary["completeState"] >= 2
 
 

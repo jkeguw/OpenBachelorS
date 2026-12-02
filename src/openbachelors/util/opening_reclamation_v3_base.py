@@ -121,14 +121,16 @@ def _in_range(origin, target, transfer):
     )
 
 
-def _base_rate(config, buildings):
+def _power_components(config, buildings):
     transfers = config["electricTransferData"]
-    components = [
+    return [
         (transfers[item_id], placement["pos"])
         for item_id, placements in buildings.items() if item_id in transfers
         for placement in placements
     ]
-    cores = [transfer for transfer, _ in components if transfer["calType"] == "FUNCTION"]
+
+
+def _base_energy(config, components, cores):
     supplies = [(transfer, pos) for transfer, pos in components if transfer["calType"] == "SUPPLY"]
     amplifiers = [(transfer, pos) for transfer, pos in components if transfer["calType"] == "AMPLIFY"]
     energy = sum(Decimal(transfer["skillParam"]) for transfer in cores)
@@ -146,7 +148,19 @@ def _base_rate(config, buildings):
             if _in_range(target, pos, amp):
                 power *= Decimal(amp["skillParam"])
         energy += power
-    energy = min(energy, config["gameConst"]["electricPowerMax"])
+    return min(energy, config["gameConst"]["electricPowerMax"])
+
+
+def base_energy(config, buildings):
+    components = _power_components(config, buildings)
+    cores = [transfer for transfer, _ in components if transfer["calType"] == "FUNCTION"]
+    return _base_energy(config, components, cores)
+
+
+def _base_rate(config, buildings):
+    components = _power_components(config, buildings)
+    cores = [transfer for transfer, _ in components if transfer["calType"] == "FUNCTION"]
+    energy = _base_energy(config, components, cores)
     constants = config["gameConst"]
     rates = {constants["basementGoldItemId"]: 0, constants["basementGoldExItemId"]: 0}
     # The native rate time unit is not available; use a local hourly rate.

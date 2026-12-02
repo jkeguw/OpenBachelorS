@@ -1,23 +1,27 @@
 from ..const.filepath import MEDAL_TABLE, RES_EXCEL_DIRPATH, STORY_REVIEW_TABLE
 from .const_json_loader import const_json_loader
+from .opening_guide import opening_items
 
 
 FAVOR_TABLE = RES_EXCEL_DIRPATH + "favor_table.json"
 OPERATOR_FIELDS = {"CharEvolveCount": "evolvePhase", "CharSkillCount": "mainSkillLvl"}
-MILESTONE_TEMPLATES = {
-    "PlayerLevel", "JoinGameDays", "CharNum", "RecruitCount", "CharFavorCount",
-    "GotChars", "CharPotential", "PassStageSome", "UnlockStoryGroup", *OPERATOR_FIELDS,
+COUNTER_TEMPLATES = {
+    "PlayerLevel", "JoinGameDays", "RecruitCount", "CharNum", "CharFavorCount",
+    "PassStageSome", "TotalCheckinCount", "CharSkillSpecCount", *OPERATOR_FIELDS,
 }
+MILESTONE_TEMPLATES = COUNTER_TEMPLATES | {"GotChars", "CharPotential", "CharEvolvePhase", "UnlockStoryGroup"}
+
+
+def medal_expiration_type(definition, timestamp):
+    for _, window in (definition["expireTimes"] or ()):
+        if (window["start"] < 0 or window["start"] <= timestamp) and (window["end"] < 0 or timestamp < window["end"]):
+            return window["type"]
+    return None
 
 
 def medal_in_window(definition, timestamp):
-    if definition["displayTime"] > timestamp:
-        return False
-    windows = definition["expireTimes"] or ()
-    return not windows or any(
-        window["start"] <= timestamp and (window["end"] < 0 or timestamp <= window["end"])
-        for _, window in windows
-    )
+    # INIT, TEMP and PERM are exclusion intervals. An INIT interval precedes release.
+    return definition["displayTime"] <= timestamp and medal_expiration_type(definition, timestamp) is None
 
 
 def story_group_unlocked(player_data, group_id):
@@ -32,54 +36,153 @@ def story_group_unlocked(player_data, group_id):
     return bool(required) and required <= unlocked
 
 
-def medal_milestone_met(player_data, template, params, counters, timestamp):
-    status = player_data["status"]
+def count_operator_specializations(char, minimum):
+    forms = (form for _, form in opening_items(char["tmpl"])) if "tmpl" in char else (char,)
+    return len({
+        skill["skillId"] for form in forms if "skills" in form for _, skill in form["skills"]
+        if skill["specializeLevel"] >= minimum
+    })
+
+
+def medal_counter_progress(player_data, template, params, counters, timestamp):
+    target = int(params[0])
     if template == "PlayerLevel":
-        return status["level"] >= int(params[0])
+        return player_data["status"]["level"], target
     if template == "JoinGameDays":
-        return status["registerTs"] > 0 and timestamp - status["registerTs"] >= int(params[0]) * 86400
+        registered_at = player_data["status"]["registerTs"]
+        return ((timestamp - registered_at) // 86400, target) if 0 < registered_at <= timestamp else None
     if template == "RecruitCount":
-        return counters.get("NormalGacha", 0) >= int(params[0])
-    if template == "UnlockStoryGroup":
-        return story_group_unlocked(player_data, params[0])
+        return (counters["NormalGacha"], target) if "NormalGacha" in counters else None
+    if template == "TotalCheckinCount":
+        checkin = player_data["checkIn"]
+        return (checkin["showCount"], target) if "showCount" in checkin else None
     if template == "PassStageSome":
         stage_ids = set(params[1].split(";"))
-        minimum = int(params[0])
         stages = player_data["dungeon"]["stages"]
-        return sum(stage_id in stages and stages[stage_id]["state"] >= minimum for stage_id in stage_ids) >= (
-            int(params[2]) if len(params) > 2 else len(stage_ids)
-        )
+        cleared = sum(stage_id in stages and stages[stage_id]["state"] >= target for stage_id in stage_ids)
+        return cleared, int(params[2]) if len(params) > 2 else len(stage_ids)
 
     chars = {char["charId"]: char for _, char in player_data["troop"]["chars"]}
     if template == "CharNum":
-        return len(chars) >= int(params[0])
-    if template == "GotChars":
-        return set(params[0].split(";")) <= chars.keys()
-    if template == "CharPotential":
-        return all(char_id in chars and chars[char_id]["potentialRank"] >= int(params[1])
-                   for char_id in params[0].split(";"))
+        return len(chars), target
+    minimum = int(params[1])
+    if template == "CharSkillSpecCount":
+        return sum(count_operator_specializations(char, minimum) for char in chars.values()), target
     if template == "CharFavorCount":
         favor = const_json_loader[FAVOR_TABLE]["favorFrames"]
         points = min((row["data"]["favorPoint"] for _, row in favor
-                      if row["data"]["percent"] >= int(params[1])), default=None)
-        return points is not None and sum(char["favorPoint"] >= points for char in chars.values()) >= int(params[0])
+                      if row["data"]["percent"] >= minimum), default=None)
+        return (sum(char["favorPoint"] >= points for char in chars.values()), target) if points is not None else None
     field = OPERATOR_FIELDS[template]
-    return sum(char[field] >= int(params[1]) for char in chars.values()) >= int(params[0])
+    return sum(char[field] >= minimum for char in chars.values()), target
 
 
-def refresh_opening_medals(player_data, timestamp, counters=None):
+def medal_milestone_met(player_data, template, params, counters, timestamp):
+    if template in COUNTER_TEMPLATES:
+        progress = medal_counter_progress(player_data, template, params, counters, timestamp)
+        return progress is not None and progress[0] >= progress[1]
+    if template == "UnlockStoryGroup":
+        return story_group_unlocked(player_data, params[0])
+
+    chars = {char["charId"]: char for _, char in player_data["troop"]["chars"]}
+    if template == "GotChars":
+        return set(params[0].split(";")) <= chars.keys()
+    if template == "CharEvolvePhase":
+        char = chars.get(params[0])
+        return char is not None and char["evolvePhase"] >= int(params[1])
+    return all(char_id in chars and chars[char_id]["potentialRank"] >= int(params[1])
+               for char_id in params[0].split(";"))
+
+
+def has_earned_medal(medals, medal_id):
+    if medal_id not in medals:
+        return False
+    record = medals[medal_id]
+    return "fts" in record and record["fts"] > 0
+
+
+def award_opening_medal(player_data, definition, timestamp, *, allow_outside_window=False):
+    medals = player_data["medal"]["medals"]
+    medal_id = definition["medalId"]
+    if timestamp <= 0 or has_earned_medal(medals, medal_id):
+        return False
+    if not allow_outside_window and not medal_in_window(definition, timestamp):
+        return False
+    origin = definition["originMedal"]
+    if origin and not has_earned_medal(medals, origin):
+        return False
+    if any(not has_earned_medal(medals, previous) for _, previous in (definition["preMedalIdList"] or ())):
+        return False
+    reward_time = -1 if definition["medalRewardGroup"] else timestamp
+    medals[medal_id] = {"id": medal_id, "val": [], "fts": timestamp, "rts": reward_time}
+    return True
+
+
+def stage_medal_needs_timed_evidence(rule):
+    # Dungeon stars do not establish which event window contained the clear.
+    return rule["template"] == "PassStageSome" and any(
+        window["type"] in {"TEMP", "PERM"} for _, window in (rule["expireTimes"] or ())
+    )
+
+
+def refresh_opening_medals(
+    player_data, timestamp, counters=None, *, excluded_medal_ids=(), templates=None, changed_char_id=None,
+):
+    medals = player_data["medal"]["medals"]
+    dependent_medals = []
+    counters = counters or {}
+    for _, rule in const_json_loader[MEDAL_TABLE]["medalList"]:
+        template, medal_id = rule["template"], rule["medalId"]
+        if templates is not None and template not in templates:
+            continue
+        if template not in MILESTONE_TEMPLATES and not (template is None and rule["preMedalIdList"]):
+            continue
+        if medal_id in excluded_medal_ids or has_earned_medal(medals, medal_id) or not medal_in_window(rule, timestamp):
+            continue
+        if stage_medal_needs_timed_evidence(rule):
+            continue
+        if changed_char_id is not None and template in {"GotChars", "CharPotential"}:
+            if changed_char_id not in rule["unlockParam"][0].split(";"):
+                continue
+        if template is not None and not medal_milestone_met(
+            player_data, template, rule["unlockParam"].copy(), counters, timestamp,
+        ):
+            continue
+        if rule["originMedal"] or rule["preMedalIdList"]:
+            dependent_medals.append(rule)
+        else:
+            award_opening_medal(player_data, rule, timestamp)
+
+    # An event's set medal can precede its prerequisites in the table.
+    while dependent_medals:
+        remaining = [rule for rule in dependent_medals if not award_opening_medal(player_data, rule, timestamp)]
+        if len(remaining) == len(dependent_medals):
+            break
+        dependent_medals = remaining
+
+
+def set_opening_medal_progress(player_data, medal_id, current, target):
+    medals = player_data["medal"]["medals"]
+    if not 0 < current < target or has_earned_medal(medals, medal_id):
+        return
+    values = [[current, target]]
+    if medal_id not in medals:
+        medals[medal_id] = {"id": medal_id, "val": values, "fts": -1, "rts": -1}
+    elif "val" not in medals[medal_id] or medals[medal_id]["val"].copy() != values:
+        medals[medal_id]["val"] = values
+
+
+def refresh_opening_medal_progress(player_data, timestamp, counters):
     medals = player_data["medal"]["medals"]
     for _, rule in const_json_loader[MEDAL_TABLE]["medalList"]:
         template, medal_id = rule["template"], rule["medalId"]
-        if template not in MILESTONE_TEMPLATES or (medal_id in medals and medals[medal_id]["fts"] > 0):
+        if template not in COUNTER_TEMPLATES or stage_medal_needs_timed_evidence(rule):
             continue
-        if not medal_in_window(rule, timestamp) or any(
-            earlier not in medals or medals[earlier]["fts"] <= 0 for _, earlier in (rule["preMedalIdList"] or ())
-        ):
+        if has_earned_medal(medals, medal_id) or not medal_in_window(rule, timestamp):
             continue
-        if medal_milestone_met(player_data, template, rule["unlockParam"].copy(), counters or {}, timestamp):
-            reward_time = -1 if rule["medalRewardGroup"] else timestamp
-            medals[medal_id] = {"id": medal_id, "val": [], "fts": timestamp, "rts": reward_time}
+        progress = medal_counter_progress(player_data, template, rule["unlockParam"], counters, timestamp)
+        if progress is not None:
+            set_opening_medal_progress(player_data, medal_id, *progress)
 
 
 def claim_opening_medal_reward(player_data, medal_id, group_id, timestamp):

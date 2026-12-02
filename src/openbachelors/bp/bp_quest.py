@@ -20,6 +20,7 @@ from ..util.assist_ext import (
     profession_lst,
     profession_assist_lst_dict,
 )
+from ..util.opening_activity_battle_medals import record_opening_activity_battle_medals
 from ..util.opening_chapter_records import claim_opening_chapter_records
 from ..util.opening_enemy_archive import record_opening_enemy_encounters
 from ..util.opening_mission import (
@@ -104,6 +105,7 @@ def opening_battle_finish(player_data, request_json):
         award_opening_battle_trust(player_data, attempt, summary)
         record_opening_module_battle(player_data, attempt, summary)
         record_opening_battle_missions(player_data, attempt)
+        record_opening_activity_battle_medals(player_data, attempt, summary)
     return response
 
 

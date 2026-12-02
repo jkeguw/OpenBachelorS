@@ -126,6 +126,25 @@ def _band_key(detail, squads, band_id):
     return detail["bandRef"][band_id]["normalBandId"]
 
 
+def opening_roguelike_medal_band_count(player_data, theme_id, detail, progress):
+    stored = player_data.extra_save.save_obj.get(BAND_PROGRESS, {}).get(theme_id, {})
+    variants = detail["bandRef"]
+    defaults = set()
+    verified = set()
+    for band_id in _squad_lists(detail):
+        desc = _text(detail, band_id)
+        if not desc:
+            if band_id not in variants:
+                defaults.add(band_id)
+            continue
+        if _evaluate(player_data, theme_id, detail, progress, stored, desc)[0] is True:
+            verified.add(variants[band_id]["normalBandId"] if band_id in variants else band_id)
+    # Selectable variant defaults and compatibility unlocks alone do not prove an earned squad.
+    if len(defaults) == 1:
+        verified.update(defaults)
+    return len(verified)
+
+
 def refresh_opening_roguelike_bands(player_data, theme_id, detail):
     """Keep the server-side unlock record and project it into `collect.band`; an unlocked squad never relocks."""
     outer = player_data["rlv2"]["outer"]

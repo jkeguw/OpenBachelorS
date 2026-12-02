@@ -11,6 +11,10 @@ from .opening_reclamation import (
     opening_reclamation_topics,
     refresh_opening_reclamation,
 )
+from .opening_reclamation_medals import (
+    record_opening_reclamation_expedition_tasks,
+    refresh_opening_reclamation_medals,
+)
 from .opening_reclamation_v3_dispatch import (
     dispatch_candidates,
     dispatch_choice,
@@ -54,7 +58,8 @@ def handle_opening_expedition(player, request, action):
     if not opening_reclamation_available(player):
         return {"result": 1, "error": "Reclamation is locked"}
 
-    refresh_opening_reclamation(player, int(faketime()))
+    timestamp = int(faketime())
+    refresh_opening_reclamation(player, timestamp)
     sandbox = player["sandboxPerm"]
     theme = sandbox["template"]["SANDBOX_V3"][topic_id]
     summary = sandbox["summary"]["SANDBOX_V3"][topic_id]
@@ -71,7 +76,10 @@ def handle_opening_expedition(player, request, action):
     except ReclamationExpeditionError as error:
         return {"result": 1, "error": str(error)}
     extra[EXPEDITION_KEY] = metadata
-    return response
+    if "error" not in response:
+        refresh_opening_reclamation_medals(player, timestamp, topic_id=topic_id)
+    # The decorator adds request-specific messages. Do not write them into cached replies.
+    return response.copy()
 
 
 def _current(theme):
@@ -579,6 +587,8 @@ def battle_finish(player, request, theme, summary, config, metadata):
         completed and not success and day < stage["maxDay"]
         and power >= stage["dayTargetValues"][day - 1]
     )
+    if completed:
+        record_opening_reclamation_expedition_tasks(config, stage, run, payload.get("statis"), day)
     if run.get("localBands"):
         if payload.get("giveUp"):
             run.pop("flaxCredit", None)

@@ -27,6 +27,7 @@ from .opening_roguelike_meta import (
     settle_opening_roguelike_meta,
     sync_opening_roguelike_talent_points,
 )
+from .opening_roguelike_medals import record_opening_roguelike_medal_run, refresh_opening_roguelike_medals
 from .opening_roguelike_mizuki_endings import MIZUKI_ASCENSION
 from .opening_roguelike_month_mission import settle_opening_roguelike_month_missions
 from .opening_roguelike_month_team import refresh_opening_month_teams, settle_opening_month_team
@@ -382,6 +383,9 @@ def settle_opening_roguelike(player_data):
         challenge = settle_opening_roguelike_challenge(player_data, theme, progress, brief, tasks)
     elif brief["mode"] == "CHALLENGE" and brief["predefined"] in (SAMI_MERCHANT, SAMI_TRAVELER):
         brief.update(innerMission=False, innerMissionProcess=[0, 1], innerMissionProcessAddition={})
+    if started:
+        record_opening_roguelike_medal_run(player_data, theme, progress, brief, record, run)
+    refresh_opening_roguelike_medals(player_data, int(faketime()), theme_id)
     summary = {
         "game": {
             "brief": brief, "record": record,
@@ -435,6 +439,7 @@ def claim_opening_roguelike_rewards(player_data, theme, reward_ids, purchase_cos
         return {"items": []}
 
     bp = player_data["rlv2"]["outer"][theme]["bp"]
+    point_before = bp["point"]
     purchased = purchase_cost is not None
     items = []
     for _, milestone in theme_config["milestones"]:
@@ -457,4 +462,6 @@ def claim_opening_roguelike_rewards(player_data, theme, reward_ids, purchase_cos
             sync_opening_roguelike_talent_points(player_data, theme)
         grant_opening_roguelike_reward(player_data, milestone, items)
         bp["reward"][reward_id] = 1
+    if bp["point"] > point_before:
+        refresh_opening_roguelike_medals(player_data, int(faketime()), theme)
     return {"items": items}

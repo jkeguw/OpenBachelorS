@@ -148,6 +148,7 @@ def _detail(current, stage, battle, run):
 
 
 def settle_game(player, request, theme, summary, config, metadata):
+    from .opening_reclamation_medals import record_opening_reclamation_expedition
     from .opening_reclamation_shop import reclamation_shop_issuance_remaining
     from .opening_reclamation_v3_progress import record_expedition
 
@@ -164,7 +165,8 @@ def settle_game(player, request, theme, summary, config, metadata):
 
     stage = _stage(config, current)
     node_id = current["nodeId"]
-    score = _score(theme, current, config, run, battle, stage, current["save"].copy())
+    snapshot = current["save"].copy()
+    score = _score(theme, current, config, run, battle, stage, snapshot)
     detail = _detail(current, stage, battle, run)
     drops = config["stageDropData"][stage["stageId"]]
     topic_id = request["topicId"]
@@ -188,6 +190,7 @@ def settle_game(player, request, theme, summary, config, metadata):
             player, token, theme, config,
             _scaled_rewards(drops["rewardHardItems"], score["totalScore"]), remaining,
         )
+    record_opening_reclamation_expedition(player, topic_id, theme, config, stage, run, battle, score, snapshot)
     if battle["success"]:
         theme["map"]["node"][node_id]["state"] = 2
         project_world(theme, config)

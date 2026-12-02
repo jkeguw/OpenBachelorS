@@ -79,6 +79,7 @@ from ..util.opening_roguelike_blackflow_refresh import (
     BLACKFLOW_REFRESH_RULE,
     blackflow_merchant_surcharge,
 )
+from ..util.opening_roguelike_medals import opening_roguelike_medal_squad
 from ..util.opening_roguelike_shop_event import as_battle_shop, is_shop_event, shop_content
 from ..util.opening_roguelike_shop_refresh import shop_refresh_fields, shop_refresh_goods, shop_refresh_quote
 from ..util.opening_roguelike_blackflow_vehicle import (
@@ -1190,7 +1191,7 @@ class Rlv2BasicManager:
         node_id = self.get_node_idx(position["x"], position["y"]) if position is not None else "0"
         record_opening_roguelike_fact(
             self.player_data, kind, floor=self.logical_floor(cursor["zone"]),
-            nodeId=node_id, **values,
+            zoneIndex=cursor["zone"], nodeId=node_id, **values,
         )
 
     def logical_floor(self, zone_index):
@@ -1705,8 +1706,13 @@ class Rlv2BasicManager:
             self.player_data, "item_gain", itemId=recipe["rewardId"], count=recipe["rewardCount"],
             source="alchemy",
         )
+        self.record_node_fact("alchemy_complete")
 
     def leave_node(self, *, advance_floor=False):
+        if self.player_data.is_opening and self.theme_id != "rogue_6":
+            node = self.get_current_node()
+            if node["type"] != GRID_EMPTY and not self.node_requires_battle(node):
+                self.record_node_fact("node_complete")
         if seed := self.procedural_seed():
             current = self.player_data["rlv2"]["current"]
             cursor = current["player"]["cursor"]
@@ -1716,11 +1722,13 @@ class Rlv2BasicManager:
                 grid = current["module"]["gridZone"]["zones"][zone["id"]]
                 grid["nodes"][node["index"]]["state"] = 2
             if advance_floor or "zone_end" in node:
+                zone_id = current["map"]["zones"][str(cursor["zone"])]["id"]
                 zone_index = cursor["zone"] + 1
                 floor = zone_index - self.get_zone_idx(0) + 1
                 self.add_procedural_floor(floor, seed)
                 cursor["zone"] = zone_index
                 cursor["position"] = null
+                record_opening_roguelike_fact(self.player_data, "zone_exit", zoneId=zone_id)
                 record_opening_roguelike_fact(self.player_data, "floor_enter", floor=floor)
                 progress = self.player_data.extra_save.save_obj[RUN_PROGRESS]
                 if (
@@ -1739,18 +1747,15 @@ class Rlv2BasicManager:
         node_pos_x, node_pos_y = cursor_pos["x"], cursor_pos["y"]
         node_idx = self.get_node_idx(node_pos_x, node_pos_y)
 
-        if (
-            "zone_end"
-            in self.player_data["rlv2"]["current"]["map"]["zones"][str(zone_idx)][
-                "nodes"
-            ][node_idx]
-        ):
+        zone = self.player_data["rlv2"]["current"]["map"]["zones"][str(zone_idx)]
+        if "zone_end" in zone["nodes"][node_idx]:
             zone_idx += 1
             if str(zone_idx) not in self.player_data["rlv2"]["current"]["map"]["zones"]:
                 zone_idx = self.get_zone_idx(0)
             self.player_data["rlv2"]["current"]["player"]["cursor"]["zone"] = zone_idx
             self.player_data["rlv2"]["current"]["player"]["cursor"]["position"] = null
             if self.player_data.is_opening:
+                record_opening_roguelike_fact(self.player_data, "zone_exit", zoneId=zone["id"])
                 record_opening_roguelike_fact(
                     self.player_data, "floor_enter", floor=zone_idx - self.get_zone_idx(0) + 1,
                 )
@@ -2622,8 +2627,10 @@ class Rlv2BasicManager:
             elif stage["isElite"]:
                 battle_type = "cntBattleElite"
             record_opening_roguelike_visit(self.player_data, battle_type, killed)
+            squad = opening_roguelike_medal_squad(current, self.request_json) if won else []
             self.record_node_fact(
                 "battle_finish", stageId=stage_id, won=won, kills=killed, remainingLife=remaining_hp,
+                squad=squad,
             )
             if special is not None:
                 if won:
@@ -4826,6 +4833,7 @@ class Rlv2Theme4BasicManager(NodeSceneRoute, Rlv2BasicManager):
             "floor": floor, "zone": zone["index"], "phase": "in", "parentCursor": copy_mission_state(cursor),
         }
         self.record_node_fact("choice_resolve", sceneId=scene_id, choiceId=choice)
+        self.record_node_fact("node_complete")
         self.response["items"] = []
         self.stamp_node_refresh(zone)
         current["map"]["zones"][str(zone["index"])] = zone

@@ -5,6 +5,7 @@ from math import ceil
 from ..const.filepath import BUILDING_DATA
 from .const_json_loader import const_json_loader
 from .opening_building import building_error, inventory_count, opening_building_available
+from .opening_building_medals import record_opening_recycle_medals
 from .opening_drops import grant_battle_item
 
 
@@ -151,6 +152,8 @@ def settle_recycle_rooms(player_data, slot_ids, timestamp):
             rewards.extend(products)
             room["productList"] = []
             update_recycle_room(player_data, slot, room, timestamp)
+    if rewards:
+        record_opening_recycle_medals(player_data, len(rewards), timestamp)
     return {"rewards": rewards}
 
 

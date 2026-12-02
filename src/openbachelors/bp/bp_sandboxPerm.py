@@ -607,6 +607,8 @@ def get_sandbox_manager(player_data, topic_id, request_json, response):
 
 
 def _opening_v2_action(player_data, request_json, action):
+    from ..util.opening_reclamation_medals import refresh_opening_reclamation_medals
+
     if not player_data.is_opening:
         raise HTTPException(status_code=404)
     if not opening_reclamation_available(player_data):
@@ -616,7 +618,10 @@ def _opening_v2_action(player_data, request_json, action):
         return {"result": 1, "error": "Unknown Reclamation Algorithm V2 topic"}
     timestamp = int(faketime())
     refresh_opening_reclamation(player_data, timestamp)
-    return action(OpeningReclamationV2(player_data, timestamp), request_json)
+    response = action(OpeningReclamationV2(player_data, timestamp), request_json)
+    if "error" not in response:
+        refresh_opening_reclamation_medals(player_data, timestamp, topic_id=topic_id)
+    return response
 
 
 def _opening_v2_battle_action(player_data, request_json, action):

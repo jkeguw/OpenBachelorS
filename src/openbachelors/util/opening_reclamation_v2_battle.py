@@ -279,7 +279,7 @@ def start_reclamation_battle(world, manager):
         troop["usedChar"] = [*troop["usedChar"].copy(), *operators]
     attempt = {
         "id": battle_id, "topic": V2_TOPIC, "node": node_id, "squad": index,
-        "day": game["day"], "raidIds": raid_ids, "visit": visit, "spent": ap_cost,
+        "day": game["day"], "raidIds": raid_ids, "visit": visit, "spent": ap_cost, "operators": operators,
         "start": start,
     }
     if rift:
@@ -635,6 +635,8 @@ def _finish_rift_battle(world, rift, dungeon, attempt, output, *, won, retreat):
 
 
 def finish_reclamation_battle(world, manager):
+    from .opening_reclamation_medals import record_opening_reclamation_v2_battle
+
     rift = active_rift(world)
     error = None if rift else world._require_playable_world()
     if error:
@@ -674,7 +676,10 @@ def finish_reclamation_battle(world, manager):
     retreat = result.get("giveUp") == 1
     won = result["completeState"] >= PASSED and not retreat
     if rift:
-        return _finish_rift_battle(world, rift, dungeon, attempt, output, won=won, retreat=retreat)
+        finish = _finish_rift_battle(world, rift, dungeon, attempt, output, won=won, retreat=retreat)
+        if finish.get("success") is True:
+            record_opening_reclamation_v2_battle(world.player_data, V2_TOPIC, attempt)
+        return finish
     main = dungeon
     node_id = attempt["node"]
     node = main["map"]["node"][node_id]
@@ -755,4 +760,6 @@ def finish_reclamation_battle(world, manager):
         "costItems": costs,
     }
     attempt["finish"] = finish
+    if finish["success"]:
+        record_opening_reclamation_v2_battle(world.player_data, V2_TOPIC, attempt)
     return dict(finish)

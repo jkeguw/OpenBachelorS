@@ -321,6 +321,12 @@ def _backfill_opening_archive_unlocks(player_data, timestamp):
     backfill_opening_gallery(player_data, timestamp)
 
 
+def _backfill_opening_activity_medal_awards(player_data, timestamp):
+    from .opening_activity_medals import backfill_opening_activity_medals
+
+    backfill_opening_activity_medals(player_data, timestamp)
+
+
 # The profile marker is the number of migrations applied. Append new entries.
 OPENING_PROFILE_MIGRATIONS = (
     _backfill_opening_cosmetics,
@@ -337,6 +343,7 @@ OPENING_PROFILE_MIGRATIONS = (
     _rebase_sarkaz_weight_limit,
     _backfill_medal_board_list,
     _backfill_opening_archive_unlocks,
+    _backfill_opening_activity_medal_awards,
 )
 
 

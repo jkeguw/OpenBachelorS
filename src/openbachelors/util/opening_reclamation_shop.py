@@ -209,6 +209,25 @@ def _record_purchase(shop, good, count, timestamp):
     shop["info"] = history
 
 
+def reclamation_skin_purchase_time(player_data, shop_id, skin_id):
+    if shop_id not in SHOP_CATALOG or not player_owns_skin(player_data, skin_id):
+        return None
+    if "tshop" not in player_data or player_data["tshop"] is None or shop_id not in player_data["tshop"]:
+        return None
+    shop = player_data["tshop"][shop_id]
+    if shop is None or "info" not in shop or shop["info"] is None:
+        return None
+    good_ids = {
+        good["goodId"] for group in _catalog_groups(shop_id) for good in group
+        if "item" in good and good["item"]["type"] == "CHAR_SKIN" and good["item"]["id"] == skin_id
+    }
+    return min((
+        row["ts"] for _, row in shop["info"]
+        if row["id"] in good_ids and row["count"] > 0
+        and "ts" in row and type(row["ts"]) is int and row["ts"] > 0
+    ), default=None)
+
+
 def buy_opening_reclamation_good(player_data, shop_id, good_id, count, timestamp):
     if type(count) is not int or count <= 0:
         return {"result": 1, "error": "Invalid count"}
@@ -245,4 +264,8 @@ def buy_opening_reclamation_good(player_data, shop_id, good_id, count, timestamp
     earned = []
     _grant(player_data, item, earned, timestamp)
     _record_purchase(shop, good, count, timestamp)
+    if item["type"] == "CHAR_SKIN":
+        from .opening_reclamation_medals import refresh_opening_reclamation_medals
+
+        refresh_opening_reclamation_medals(player_data, timestamp, topic_id=shop_id)
     return {"shopId": shop_id, "itemList": earned}

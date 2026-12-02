@@ -2,6 +2,7 @@ from math import ceil
 
 from ..const.filepath import BUILDING_DATA, TMPL_JSON
 from .const_json_loader import const_json_loader
+from .opening_building_medals import record_opening_manufacture_medals, refresh_opening_building_medals
 from .opening_guide import is_opening_feature_unlocked
 from .opening_mission import refresh_opening_missions
 from .opening_production import factory_staff_bonus, power_staff_bonus
@@ -611,6 +612,7 @@ def sync_opening_building(player_data, timestamp):
     if any(slot["roomId"] == "MEETING" and slot["level"] > 0 for _, slot in building["roomSlots"]):
         grant_opening_meeting_furniture(building)
     sync_opening_base_clock(player_data, timestamp)
+    refresh_opening_building_medals(player_data, timestamp)
     return {"ts": timestamp}
 
 
@@ -671,6 +673,7 @@ def settle_opening_manufacture(player_data, slot_ids, timestamp):
     inventory = player_data["inventory"]
     formulas = const_json_loader[BUILDING_DATA]["manufactFormulas"]
     events = {}
+    settled_runs = 0
     for slot_id, room in rooms["MANUFACTURE"]:
         if slot_ids and slot_id not in slot_ids:
             continue
@@ -684,12 +687,14 @@ def settle_opening_manufacture(player_data, slot_ids, timestamp):
             item_id = formula["itemId"]
             count = output * formula["count"]
             inventory[item_id] = inventory_count(inventory, item_id) + count
+            settled_runs += output
             event = f"ManufactureItem:{item_id}"
             events[event] = events.get(event, 0) + count
             room["outputSolutionCnt"] = 0
             update_opening_factory(player_data, slot, room, timestamp)
     if events:
         events["ManufactureItem"] = 1
+        record_opening_manufacture_medals(player_data, settled_runs, timestamp)
         refresh_opening_missions(player_data, events)
     return response
 

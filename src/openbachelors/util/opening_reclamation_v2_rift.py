@@ -784,6 +784,10 @@ def settle_rift(world, _request, *, final_battle=None):
     finished = info["fixFinish"].copy()
     reservation = info["reservation"]
     rift_id = reservation["rift"]
+    if done:
+        from .opening_reclamation_medals import record_opening_reclamation_rift_clear
+
+        record_opening_reclamation_rift_clear(world.player_data, "sandbox_1", theme)
     revisit = _revisit_preparation(world, reservation)
     if revisit is not None:
         items, score = fixed2_revisit_award()

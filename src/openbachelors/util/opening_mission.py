@@ -3,6 +3,11 @@ from copy import deepcopy
 from ..const.filepath import ACTIVITY_TABLE, BUILDING_DATA, CHARACTER_TABLE, RES_EXCEL_DIRPATH, STAGE_TABLE
 from .const_json_loader import ConstJson, ConstJsonLike, const_json_loader
 from .faketime import faketime
+from .opening_activity_medals import (
+    record_opening_side_story_medal_claim,
+    record_opening_side_story_medal_clear,
+    refresh_opening_activity_medals,
+)
 from .opening_drops import grant_battle_item
 from .opening_guide import (
     initial_open_server_v3,
@@ -419,9 +424,14 @@ def apply_mission_changes(node, previous, current):
                 node[key] = value
 
 
-def refresh_opening_missions(player_data, events=None):
+def refresh_opening_mission_medals(player_data, timestamp, counters=None, *, battle_reward_window=None):
     from .opening_medals import refresh_opening_medals
 
+    excluded = refresh_opening_activity_medals(player_data, timestamp, battle_reward_window=battle_reward_window)
+    refresh_opening_medals(player_data, timestamp, counters, excluded_medal_ids=excluded)
+
+
+def refresh_opening_missions(player_data, events=None, *, evaluate_medals=True, battle_reward_window=None):
     from .opening_modes import refresh_opening_modes
 
     timestamp = int(faketime())
@@ -444,7 +454,10 @@ def refresh_opening_missions(player_data, events=None):
     update_opening_missions(player_data, mission, timestamp, counters)
     if mission != previous:
         apply_mission_changes(player_data["mission"], previous, mission)
-    refresh_opening_medals(player_data, timestamp, counters.get("total"))
+    if evaluate_medals:
+        refresh_opening_mission_medals(
+            player_data, timestamp, counters.get("total"), battle_reward_window=battle_reward_window,
+        )
 
 
 def record_opening_mission_progress(player_data, event, amount=1):
@@ -462,17 +475,20 @@ def record_opening_battle_missions(player_data, attempt):
         "CompleteStageAnyType:2": 1,
         "EnemyKillInAnyStage": attempt["killCnt"],
     }
+    battle_reward_window = None
     if state == 3:
         events["CompleteStageAnyType:3"] = 1
-        extra_runs = attempt.get("battleTimes", 1) - 1
-        if extra_runs > 0 and is_side_story_stage(attempt["stageId"]):
-            events[f"SideStoryAutoDeploy:{attempt['stageId']}"] = extra_runs
+        if is_side_story_stage(attempt["stageId"]):
+            battle_reward_window = record_opening_side_story_medal_clear(player_data, attempt, int(faketime()))
+            extra_runs = attempt.get("battleTimes", 1) - 1
+            if extra_runs > 0:
+                events[f"SideStoryAutoDeploy:{attempt['stageId']}"] = extra_runs
     stage = const_json_loader[STAGE_TABLE]["stages"][attempt["stageId"]]
     if stage["bossMark"] and attempt["killCnt"]:
         events["StageWithEnemyKill"] = 1
     if attempt["usedAssist"]:
         events["StageWithAssistChar"] = 1
-    refresh_opening_missions(player_data, events)
+    refresh_opening_missions(player_data, events, battle_reward_window=battle_reward_window)
 
 
 def grant_mission_consumable(player_data, item_id, count, expiration):
@@ -621,11 +637,12 @@ def claim_opening_side_story_missions(player_data, activity_id, mission_ids):
     rules = active_side_story_missions(player_data, timestamp)
     if not rules:
         return []
-    refresh_opening_missions(player_data)
+    refresh_opening_missions(player_data, evaluate_medals=False)
     activity = player_data["mission"]["missions"]["ACTIVITY"]
     token_id = side_story_token_id()
     shop_exists = bool(side_story_shop_id())
     items = []
+    claimed = False
     for mission_id in mission_ids:
         if not isinstance(mission_id, str) or mission_id not in rules or mission_id not in activity:
             continue
@@ -656,6 +673,10 @@ def claim_opening_side_story_missions(player_data, activity_id, mission_ids):
             else:
                 grant_mission_reward(player_data, reward, items)
         mission["state"] = 3
+        record_opening_side_story_medal_claim(player_data, mission_id, timestamp)
+        claimed = True
+    if claimed:
+        refresh_opening_mission_medals(player_data, timestamp)
     return items
 
 

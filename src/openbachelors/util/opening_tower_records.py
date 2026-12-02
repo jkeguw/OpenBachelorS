@@ -1,9 +1,12 @@
-from ..const.filepath import CLIMB_TOWER_TABLE
+from ..const.filepath import CLIMB_TOWER_TABLE, MEDAL_TABLE
 from .const_json_loader import const_json_loader
+from .faketime import faketime
+from .opening_medals import award_opening_medal
 from .opening_tower import TOWER_RUN
 
 
 TOWER_NO_ASSIST_RECORDS = "opening_tower_no_assist_records"
+TOWER_PERFECT_RECORDS = "opening_tower_perfect_records"
 
 
 def tower_record(player_data, tower_id):
@@ -82,8 +85,40 @@ def opening_tower_cleared_layers(layers, stage_ids):
     return cleared
 
 
+def _refresh_opening_tower_medals(player_data, definitions, timestamp):
+    records = player_data["tower"]["outer"]["towers"]
+    if not records:
+        return
+    perfect_times = player_data.extra_save.save_obj.get(TOWER_PERFECT_RECORDS, {})
+    for _, medal in const_json_loader[MEDAL_TABLE]["medalList"]:
+        if medal["template"] != "PassTower":
+            continue
+        tower_id, perfect, hard = medal["unlockParam"].copy()
+        if tower_id not in definitions or tower_id not in records:
+            continue
+        info = definitions[tower_id]
+        if info["towerType"] != "NORMAL":
+            continue
+        layers = info["hardLevels" if hard == "1" else "levels"]
+        best_key = "hardBest" if hard == "1" else "best"
+        record = records[tower_id]
+        if not layers or best_key not in record or record[best_key] < len(layers):
+            continue
+        # The saved best proves completion, but only a recorded first-try run proves the hidden condition.
+        earned_at = perfect_times.get(tower_id) if perfect == "1" else timestamp
+        if earned_at is not None:
+            award_opening_medal(player_data, medal, earned_at)
+
+
 def refresh_opening_tower_records(player_data):
     table = const_json_loader[CLIMB_TOWER_TABLE]
+    timestamp = int(faketime())
+    new_record = _record_opening_tower_clear(player_data, table, timestamp)
+    _refresh_opening_tower_medals(player_data, table["towers"], timestamp)
+    return new_record
+
+
+def _record_opening_tower_clear(player_data, table, timestamp):
     tower = player_data["tower"]
     current = tower["current"]
     status = current["status"]
@@ -118,6 +153,8 @@ def refresh_opening_tower_records(player_data):
 
     extra = player_data.extra_save.save_obj
     run = extra.get(TOWER_RUN, {})
+    if completed and not hard and run.get("perfectLayers") == list(range(cleared)):
+        extra.setdefault(TOWER_PERFECT_RECORDS, {}).setdefault(tower_id, timestamp)
     season_id = run.get("seasonId")
     if season_id in table["seasonInfos"] and run.get("usedAssist") is False:
         seasons = extra.setdefault(TOWER_NO_ASSIST_RECORDS, {})

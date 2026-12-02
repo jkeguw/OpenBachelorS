@@ -2,6 +2,7 @@ from ..const.filepath import HANDBOOK_INFO_TABLE, MEDAL_TABLE
 from .const_json_loader import const_json_loader
 from .helper import get_char_num_id
 from .opening_equipment import FAVOR_TABLE
+from .opening_medals import award_opening_medal, medal_in_window
 from .opening_mission import grant_mission_reward
 
 
@@ -59,16 +60,26 @@ def meets_story_requirement(char, condition):
     return False
 
 
-def award_story_medals(player_data, char_id, story_id, timestamp):
-    medals = player_data["medal"]["medals"]
+def award_story_medals(player_data, story_times, timestamp):
+    if not story_times:
+        return
     for _, definition in const_json_loader[MEDAL_TABLE]["medalList"]:
         if definition["template"] != "CharStoryUnlock":
             continue
-        if definition["unlockParam"].copy() != [char_id, story_id]:
-            continue
-        medal_id = definition["medalId"]
-        if medal_id not in medals:
-            medals[medal_id] = {"id": medal_id, "val": [], "fts": timestamp, "rts": timestamp}
+        key = tuple(value for _, value in definition["unlockParam"])
+        unlocked_at = story_times.get(key)
+        if type(unlocked_at) is int and 0 < unlocked_at <= timestamp and medal_in_window(definition, timestamp):
+            award_opening_medal(player_data, definition, unlocked_at)
+
+
+def refresh_opening_handbook_medals(player_data, timestamp):
+    addons = player_data["troop"]["addon"]
+    story_times = {
+        (char_id, story_id): story["fts"]
+        for char_id, addon in addons if addon and "story" in addon and addon["story"]
+        for story_id, story in addon["story"] if story and "fts" in story
+    }
+    award_story_medals(player_data, story_times, timestamp)
 
 
 def unlock_opening_handbook_story(player_data, char_id, story_id, timestamp):
@@ -104,5 +115,5 @@ def unlock_opening_handbook_story(player_data, char_id, story_id, timestamp):
     if "story" not in addons[char_id]:
         addons[char_id]["story"] = {}
     addons[char_id]["story"][story_id] = {"fts": timestamp, "rts": timestamp}
-    award_story_medals(player_data, char_id, story_id, timestamp)
+    award_story_medals(player_data, {(char_id, story_id): timestamp}, timestamp)
     return rewards, None

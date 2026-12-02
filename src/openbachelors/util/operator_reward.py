@@ -2,6 +2,7 @@ from ..const.filepath import CHARACTER_TABLE
 from .const_json_loader import const_json_loader
 from .faketime import faketime
 from .helper import get_char_num_id
+from .opening_medals import refresh_opening_medals
 from .opening_template import add_opening_operator
 
 
@@ -56,6 +57,10 @@ def award_opening_operator(player_data, char_id, gain_time=None, *, classic=Fals
         current = inventory[item_id] if item_id in inventory else 0
         inventory[item_id] = current + 1
         items.append({"type": "MATERIAL", "id": item_id, "count": 1})
+    if is_new:
+        refresh_opening_medals(
+            player_data, gain_time, templates={"CharNum", "GotChars"}, changed_char_id=char_id,
+        )
     return {
         "charInstId": char_inst_id,
         "charId": char_id,
@@ -78,6 +83,9 @@ def award_opening_activity_potential(player_data, char_id, gain_time):
     delta = int(rank < max_rank)
     if delta:
         char["potentialRank"] = rank + delta
+        refresh_opening_medals(
+            player_data, gain_time, templates={"CharPotential"}, changed_char_id=char_id,
+        )
     return {
         "charInstId": char_inst_id,
         "charId": char_id,

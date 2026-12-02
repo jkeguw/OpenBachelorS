@@ -5,6 +5,7 @@ from ..const.filepath import CAMPAIGN_TABLE, GAMEDATA_CONST, MEDAL_TABLE, STAGE_
 from .const_json_loader import const_json_loader
 from .opening_drops import load_stage_drop_multiplier, scaled_drop_count
 from .opening_equipment import add_opening_squad_trust, remember_opening_battle_squad
+from .opening_medals import award_opening_medal
 from .opening_quest import add_battle_exp, has_cleared_opening_stage, refresh_player_opening_ap
 from .opening_sweep import campaign_week_start
 
@@ -52,7 +53,7 @@ def refresh_opening_campaign_fee(campaign, config):
         campaign["campaignTotalFee"] = fee_floor
 
 
-def refresh_opening_campaign(player_data, timestamp):
+def refresh_opening_campaign(player_data, timestamp, *, reconcile_medals=True):
     config = const_json_loader[CAMPAIGN_TABLE]
     campaign = player_data["campaignsV2"]
     conditions = config["campaignConstTable"]
@@ -63,6 +64,8 @@ def refresh_opening_campaign(player_data, timestamp):
         campaign["lastRefreshTs"] = week
         campaign["campaignCurrentFee"] = 0
     refresh_opening_campaign_fee(campaign, config)
+    if reconcile_medals:
+        _award_campaign_fee_medals(player_data, campaign, timestamp)
 
     stages = const_json_loader[STAGE_TABLE]["stages"]
     permanent = [
@@ -207,20 +210,51 @@ def record_opening_campaign_missions(campaign, stage, kills):
         campaign["missions"] = {**missions, **reached}
 
 
-def award_opening_campaign_medal(player_data, stage_id, instance, milestones, timestamp):
-    if instance["maxKills"] < milestones[-1]["killCnt"]:
-        return
+def _award_campaign_fee_medals(player_data, campaign, timestamp):
+    fee = campaign["campaignTotalFee"]
+    for _, definition in const_json_loader[MEDAL_TABLE]["medalList"]:
+        if definition["template"] == "CampaignsDiamondLimit" and fee >= int(definition["unlockParam"][0]):
+            award_opening_medal(player_data, definition, timestamp)
+
+
+def _campaign_medal_complete(instance, milestones):
+    if not milestones or "maxKills" not in instance or "rewardStatus" not in instance:
+        return False
     progress = instance["rewardStatus"].copy()
-    if len(progress) != len(milestones) or not all(state == 1 for state in progress):
+    return (
+        instance["maxKills"] >= milestones[len(milestones) - 1]["killCnt"]
+        and len(progress) == len(milestones)
+        and all(state == 1 for state in progress)
+    )
+
+
+def award_opening_campaign_medal(player_data, stage_id, instance, milestones, timestamp):
+    if not _campaign_medal_complete(instance, milestones):
         return
 
     for _, definition in const_json_loader[MEDAL_TABLE]["medalList"]:
         if definition["template"] == "CampaignsComplete" and definition["unlockParam"].copy() == [stage_id]:
-            medals = player_data["medal"]["medals"]
-            medal_id = definition["medalId"]
-            if medal_id not in medals:
-                medals[medal_id] = {"id": medal_id, "val": [], "fts": timestamp, "rts": timestamp}
+            award_opening_medal(player_data, definition, timestamp)
             return
+
+
+def reconcile_opening_campaign_medals(player_data, timestamp):
+    config = const_json_loader[CAMPAIGN_TABLE]
+    campaign = player_data["campaignsV2"]
+    required_stage = config["campaignConstTable"]["systemPreposedStage"]
+    if "instances" not in campaign or not has_cleared_opening_stage(player_data, required_stage):
+        return
+    instances = campaign["instances"]
+    campaigns = config["campaigns"]
+    stages = const_json_loader[STAGE_TABLE]["stages"]
+    for _, definition in const_json_loader[MEDAL_TABLE]["medalList"]:
+        if definition["template"] != "CampaignsComplete":
+            continue
+        stage_id, = definition["unlockParam"].copy()
+        if stage_id in instances and stage_id in campaigns and stage_id in stages and _campaign_medal_complete(
+            instances[stage_id], campaigns[stage_id]["breakLadders"],
+        ):
+            award_opening_medal(player_data, definition, timestamp)
 
 
 def settle_opening_campaign(player_data, battle_data, timestamp):
@@ -303,7 +337,7 @@ def settle_opening_campaign(player_data, battle_data, timestamp):
 
 
 def claim_opening_campaign_break(player_data, payload, timestamp):
-    campaign = refresh_opening_campaign(player_data, timestamp)
+    campaign = refresh_opening_campaign(player_data, timestamp, reconcile_medals=False)
     stage_id = payload["stageId"]
     if stage_id not in campaign["instances"]:
         return {"result": 0, "feeAdd": 0, "items": []}
@@ -326,7 +360,8 @@ def claim_opening_campaign_break(player_data, payload, timestamp):
     if claimed:
         instance["rewardStatus"] = progress
         refresh_opening_campaign_fee(campaign, config)
-    award_opening_campaign_medal(player_data, stage_id, instance, milestones, timestamp)
+        _award_campaign_fee_medals(player_data, campaign, timestamp)
+        award_opening_campaign_medal(player_data, stage_id, instance, milestones, timestamp)
     return {"result": 0, "feeAdd": campaign["campaignTotalFee"] - fee_before, "items": items}
 
 

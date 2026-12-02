@@ -1,5 +1,6 @@
 from ..const.filepath import RES_EXCEL_DIRPATH
 from .const_json_loader import const_json_loader
+from .opening_medals import refresh_opening_medals
 from .opening_mission import grant_mission_reward, opening_mission_day
 from .opening_profile_cosmetics import CosmeticGrantResult, grant_opening_cosmetic
 from .opening_shop import opening_shop_month
@@ -56,7 +57,8 @@ def claim_opening_daily_checkin(player_data, now):
     checkin["canCheckIn"] = 0
     checkin["checkInHistory"] = checkin["checkInHistory"].copy() + [0]
     checkin["checkInRewardIndex"] = index + 1
-    checkin["showCount"] += 1
+    checkin["showCount"] = (checkin["showCount"] if "showCount" in checkin else 0) + 1
+    refresh_opening_medals(player_data, now, templates={"TotalCheckinCount"})
     return items
 
 
@@ -67,7 +69,8 @@ def claim_opening_long_term_checkin(player_data, group_id, now):
     received = checkin["longTermRecvRecord"]
     if (
         group is None or group_id in received or now < group["startTs"]
-        or checkin["showCount"] < group["days"] or player_data["status"]["level"] < group["level"]
+        or "showCount" not in checkin or checkin["showCount"] < group["days"]
+        or player_data["status"]["level"] < group["level"]
     ):
         return []
     items = []

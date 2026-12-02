@@ -54,6 +54,8 @@ from ..const.filepath import (
     CHAR_META_TABLE,
 )
 from .const_json_loader import const_json_loader, ConstJson, ConstJsonLike, SavableThing
+from .opening_building_medals import opening_furniture_stock_increases, refresh_opening_furniture_acquisition_medals
+from .opening_medals import has_earned_medal
 from .battle_replay_manager import BattleReplayManager, DBBattleReplayManager
 from .extra_save import BasicExtraSave, ExtraSave, DBExtraSave
 from .faketime import faketime
@@ -1499,6 +1501,30 @@ def handle_message(player_data, json_response):
             break
 
 
+def pending_opening_medal_awards(player_data):
+    if not player_data.is_opening:
+        return []
+    pending_medals = player_data.sav_pending_delta_json.modified_dict.get("medal", {}).get("medals", {})
+    return [medal_id for medal_id, record in pending_medals.items() if record.get("fts", -1) > 0]
+
+
+def handle_opening_medal_message(player_data, json_response, previous_pending_awards):
+    if "errorCode" in json_response:
+        return
+    pending_awards = [
+        medal_id for medal_id in pending_opening_medal_awards(player_data) if medal_id not in previous_pending_awards
+    ]
+    if not pending_awards:
+        return
+    # The saved layer does not contain this request's pending medal writes.
+    saved_medals = player_data.json_with_delta["medal"]["medals"]
+    medal_ids = [medal_id for medal_id in pending_awards if not has_earned_medal(saved_medals, medal_id)]
+    if medal_ids:
+        json_response.setdefault("pushMessage", []).append(
+            {"path": "medalFinish", "payload": {"idList": medal_ids}}
+        )
+
+
 def serialize_opening_player_request(func):
     @wraps(func)
     async def wrapper(*args, **kwargs):
@@ -1548,12 +1574,22 @@ def player_data_decorator(func):
     async def wrapper(*args, **kwargs):
         request = kwargs.get("request")
         player_data = await PlayerData.create(request=request)
+        # Migrated awards can already be pending when the handler starts.
+        previous_pending_awards = set(pending_opening_medal_awards(player_data))
+        previous_furniture = opening_furniture_stock_increases(player_data)
         json_response = await func(player_data, *args, **kwargs)
 
         if not isinstance(json_response, dict):
             return json_response
 
+        # Receipt-bearing handlers can reuse their stored return value on retry.
+        json_response = json_response.copy()
+        if "pushMessage" in json_response:
+            json_response["pushMessage"] = json_response["pushMessage"].copy()
+        if player_data.is_opening:
+            refresh_opening_furniture_acquisition_medals(player_data, int(faketime()), previous_furniture)
         handle_message(player_data, json_response)
+        handle_opening_medal_message(player_data, json_response, previous_pending_awards)
 
         delta_response = player_data.build_delta_response()
         await player_data.save()

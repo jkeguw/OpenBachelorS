@@ -2,6 +2,7 @@ from math import ceil
 
 from ..const.filepath import BUILDING_DATA, CHARACTER_TABLE, CHAR_PATCH_TABLE
 from .const_json_loader import const_json_loader
+from .faketime import faketime
 from .opening_base_decor import refresh_opening_room_comfort
 from .opening_base_trust import sync_opening_trust
 from .opening_building import (
@@ -14,6 +15,7 @@ from .opening_building import (
     sync_opening_power,
     update_opening_factory,
 )
+from .opening_building_medals import record_opening_workshop_medals
 from .opening_growth import meets_phase_level, spend_upgrade_cost
 from .opening_mission import refresh_opening_missions
 from .opening_production import active_production_skills
@@ -188,6 +190,7 @@ def synthesize_opening_workshop(player_data, slot_id, formula_id, times):
     events = {f"WorkshopSynthesis:{item_id}": produced}
     if additional:
         events["WorkshopExBonus"] = sum(item["count"] for item in additional)
+    record_opening_workshop_medals(player_data, formula_id, formula["formulaType"], int(faketime()))
     refresh_opening_missions(player_data, events)
     return {
         "results": {"type": "MATERIAL", "id": item_id, "count": produced},

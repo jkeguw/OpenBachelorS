@@ -20,18 +20,25 @@ from ..util.player_data import (
 from ..util.mail_helper import get_player_mailbox
 from ..util.helper import get_username_by_token
 from ..util.faketime import faketime
+from ..util.opening_activity_medals import refresh_opening_activity_medal_progress
 from ..util.opening_ap import refresh_expired_ap_supplies
+from ..util.opening_building_medals import refresh_opening_building_medals
+from ..util.opening_campaign import reconcile_opening_campaign_medals
 from ..util.opening_clue_transfer import refresh_opening_clue_flag
 from ..util.opening_cosmetic_progress import refresh_opening_retro_backgrounds
 from ..util.opening_equipment import refresh_opening_module_missions
 from ..util.opening_story_review import refresh_opening_story_review
 from ..util.opening_guide import refresh_opening_guide_progress
-from ..util.opening_mission import refresh_opening_missions
+from ..util.opening_handbook import refresh_opening_handbook_medals
+from ..util.opening_medals import refresh_opening_medal_progress, set_opening_medal_progress
+from ..util.opening_mission import OPENING_COUNTERS, refresh_opening_missions
 from ..util.opening_profile_cosmetics import grant_opening_cosmetic
 from ..util.opening_quest import refresh_player_opening_ap, unlock_opening_stages
 from ..util.opening_recharge import refresh_opening_cash_progress
 from ..util.opening_recal_rune import refresh_opening_recal_rune
+from ..util.opening_reclamation_medals import refresh_opening_reclamation_medals
 from ..util.opening_retro import refresh_opening_retro_coins
+from ..util.opening_roguelike_medals import refresh_opening_roguelike_medals
 from ..util.opening_roguelike_recruit import refresh_opening_recruit_quotes
 from ..util.opening_signin import refresh_opening_daily_checkin
 from ..util.opening_social import get_opening_public_uid, refresh_opening_social_status
@@ -50,6 +57,18 @@ router = APIRouter()
 # The 2026 Thank-You Celebration uses a half-open window in China time.
 CELEBRATION_BACKGROUND_START = 1_793_505_600
 CELEBRATION_BACKGROUND_END = 1_795_896_000
+SYNC_MEDAL = 1024
+
+
+def refresh_saved_mode_medals(player_data, timestamp, *, include_progress=False):
+    refresh_opening_building_medals(player_data, timestamp, include_progress=include_progress)
+    reconcile_opening_campaign_medals(player_data, timestamp)
+    refresh_opening_reclamation_medals(
+        player_data, timestamp, progress_writer=set_opening_medal_progress if include_progress else None,
+    )
+    refresh_opening_roguelike_medals(player_data, timestamp)
+    if include_progress:
+        refresh_opening_activity_medal_progress(player_data, timestamp)
 
 
 @router.post("/account/login")
@@ -93,7 +112,9 @@ async def account_syncData(request: Request):
         unlock_opening_stages(player_data)
         refresh_opening_story_review(player_data, t)
         refresh_opening_module_missions(player_data)
+        refresh_opening_handbook_medals(player_data, t)
         refresh_opening_missions(player_data)
+        refresh_saved_mode_medals(player_data, t)
         initialize_open_linkage_pity(player_data)
         refresh_opening_recruit_quotes(player_data)
         refresh_opening_blackflow_trade_shop(player_data)
@@ -144,6 +165,12 @@ async def account_syncStatus(player_data, request: Request):
         refresh_opening_daily_checkin(player_data, timestamp)
         refresh_opening_social_status(player_data)
         refresh_opening_clue_flag(player_data, timestamp)
+        modules = request_json.get("modules", 0) if isinstance(request_json, dict) else 0
+        if type(modules) is int and modules >= 0 and modules & SYNC_MEDAL:
+            refresh_opening_missions(player_data)
+            totals = player_data.extra_save.save_obj.get(OPENING_COUNTERS, {}).get("total", {})
+            refresh_opening_medal_progress(player_data, timestamp, totals)
+            refresh_saved_mode_medals(player_data, timestamp, include_progress=True)
     response = {"result": {}}
     return response
 

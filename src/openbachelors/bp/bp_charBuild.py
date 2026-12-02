@@ -17,6 +17,7 @@ from ..util.opening_growth import (
     upgrade_opening_operator,
     upgrade_opening_skill,
 )
+from ..util.opening_medals import refresh_opening_medals
 from ..util.opening_mission import (
     record_opening_mission_progress,
     refresh_opening_missions,
@@ -96,7 +97,12 @@ async def charBuild_boostPotential(player_data, request: Request):
     error = boost_opening_potential(
         player_data, char, request_json["targetRank"], request_json["itemId"]
     )
-    return opening_growth_error(error) if error else {"result": 1}
+    if error:
+        return opening_growth_error(error)
+    refresh_opening_medals(
+        player_data, int(faketime()), templates={"CharPotential"}, changed_char_id=char["charId"],
+    )
+    return {"result": 1}
 
 
 @router.post("/charBuild/setDefaultSkill")
