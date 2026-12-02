@@ -26,6 +26,10 @@ UNREDEEMED_ORDER = 0
 CASH_SHOP_TYPE, GP_SHOP_TYPE = 0, 2
 
 
+def create_order_error(message: str):
+    return JSONResponse({"result": 1, "error": message, "errMsg": message})
+
+
 @router.post("/pay/createOrder")
 @player_data_decorator
 async def pay_createOrder(player_data, request: Request):
@@ -34,7 +38,7 @@ async def pay_createOrder(player_data, request: Request):
     payload = await request.json()
     product = opening_pay_product(payload.get("goodId"))
     if product is None or str(payload.get("storeId")) != str(product.store_id):
-        return JSONResponse({"result": 1, "error": "未找到该充值档位"})
+        return create_order_error("未找到该充值档位")
 
     now = int(faketime())
     if isinstance(product, CashProduct):
@@ -43,7 +47,7 @@ async def pay_createOrder(player_data, request: Request):
         try:
             group, items = buy_opening_bundle(player_data, product.good_id, "CASH", now)
         except ValueError as error:
-            return JSONResponse({"result": 1, "error": str(error)})
+            return create_order_error(str(error))
         order_id, order = record_paid_opening_order(
             player_data, product, now, bundleGroup=group, items=items,
             amount=product.price * 100, productName=product.name,

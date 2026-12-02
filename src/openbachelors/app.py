@@ -26,6 +26,7 @@ from .bp import (
     bp_charBuild_vouchers,
     bp_charRotation,
     bp_common,
+    bp_communication_channel,
     bp_config,
     bp_crisisV2,
     bp_depot,
@@ -124,6 +125,7 @@ app.include_router(
 app.include_router(bp_charBuild_vouchers.router, dependencies=opening_item_use_dependencies)
 app.include_router(bp_charRotation.router)
 app.include_router(bp_common.router)
+app.include_router(bp_communication_channel.router)
 app.include_router(bp_config.router)
 app.include_router(bp_crisisV2.router)
 app.include_router(bp_depot.router)

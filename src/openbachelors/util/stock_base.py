@@ -18,6 +18,8 @@ BANNER = re.compile(r"ui/gacha/([^/]+?)(?:\.[0-9a-f]{6})?\.ab")
 HASH_SUFFIX = re.compile(r"\.[0-9a-f]{6}(?=\.[a-z]+$)")
 ADDRESS_PREFIXES = ("gamedata/excel/", "arts/ui/stage/")
 ASSET_PATTERNS = {
+    "activity": r"gamedata/excel/activity_table[0-9a-f]{6}",
+    "zone": r"gamedata/excel/zone_table[0-9a-f]{6}",
     "gacha": r"gamedata/excel/gacha_table[0-9a-f]{6}",
     "shop": r"gamedata/excel/shop_client_table[0-9a-f]{6}",
     "stage": r"gamedata/excel/stage_table[0-9a-f]{6}",
@@ -25,7 +27,8 @@ ASSET_PATTERNS = {
     "hub": r"arts/ui/stage/\[uc\]homeentry/entry_hub",
 }
 ASSET_LABELS = {
-    "gacha": "卡池数据", "shop": "契约交换所数据", "stage": "关卡表", "crisis": "危机合约数据", "hub": "终端入口索引",
+    "activity": "活动表", "zone": "区域表", "gacha": "卡池数据", "shop": "契约交换所数据",
+    "stage": "关卡表", "crisis": "危机合约数据", "hub": "终端入口索引",
 }
 # Role of each shared banner dependency by its internal CAB; the bundle name is derived from the index.
 SHARED_BANNER_CABS = {
@@ -108,13 +111,15 @@ def table_at(data, ref):
     return None
 
 
-def references(data):
+def references(data, targets=None):
     """Map each position to the positions of the 4-byte relative offsets that point at it."""
     words = unpack_from(f"<{len(data) // 4}I", data, 0)
     result = defaultdict(list)
     for i, word in enumerate(words):
-        if word:
-            result[i * 4 + word].append(i * 4)
+        position = i * 4
+        target = position + word
+        if word and (targets is None or target in targets):
+            result[target].append(position)
     return result
 
 

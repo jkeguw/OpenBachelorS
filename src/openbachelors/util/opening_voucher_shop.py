@@ -1,6 +1,7 @@
+import logging
 from datetime import datetime, timedelta, timezone
 
-from ..const.filepath import CHARACTER_TABLE, GACHA_DATA, GACHA_TABLE, GAMEDATA_CONST
+from ..const.filepath import ACTIVITY_TABLE, CHARACTER_TABLE, GACHA_DATA, GACHA_TABLE, GAMEDATA_CONST, SKIN_TABLE
 from .const_json_loader import const_json_loader
 from .gacha_schedule import (
     SHOP_CLIENT_TABLE, contract_shop_window, load_schedule, load_schedule_for_settlement,
@@ -11,10 +12,15 @@ from .opening_mission import (
 )
 from .opening_shop import MONTHLY_RESET_OFFSET, opening_good_remaining, opening_shop_month
 from .operator_reward import award_opening_operator
+from .skin_reward import player_owns_skin
 
 
 VOUCHER_DATA = "data/opening_voucher_shop.json"
 CLASSIC_RULES = {"CLASSIC", "CLASSIC_DOUBLE"}
+VOUCHER_SKIN_IDS = ("char_151_myrtle@epoque#12", "char_492_quercu@epoque#17")
+VOUCHER_SKIN_ACTIVITY = "act56side"
+VOUCHER_SKIN_RECOMMENDATION = "tag_1255"
+logger = logging.getLogger(__name__)
 POTENTIAL_TOKEN_VALUES = {
     "TIER_1": ("4005", 1),
     "TIER_2": ("4005", 1),
@@ -73,6 +79,65 @@ def voucher_good(good_id, item_id, count, price, slot, limit=-1, start=-1, end=-
     }
 
 
+def voucher_skin_item(skin_id):
+    skins = const_json_loader[SKIN_TABLE]["charSkins"]
+    if skin_id in skins and "displaySkin" in skins[skin_id]:
+        display = skins[skin_id]["displaySkin"]
+        if display is not None and "skinName" in display and display["skinName"]:
+            return display["skinName"], {"id": skin_id, "count": 1, "type": "CHAR_SKIN"}
+    return None
+
+
+def voucher_skin_content_present():
+    return VOUCHER_SKIN_ACTIVITY in const_json_loader[ACTIVITY_TABLE]["basicInfo"]
+
+
+def voucher_skin_release_time():
+    activities = const_json_loader[ACTIVITY_TABLE]["basicInfo"]
+    if VOUCHER_SKIN_ACTIVITY not in activities:
+        return None
+    activity = activities[VOUCHER_SKIN_ACTIVITY]
+    if "startTime" not in activity or "endTime" not in activity:
+        return None
+    start, end = activity["startTime"], activity["endTime"]
+    # This recommendation advertises the activity update in announcement 4913.
+    for _, row in const_json_loader[SHOP_CLIENT_TABLE]["recommendList"] or ():
+        if "tagId" not in row or row["tagId"] != VOUCHER_SKIN_RECOMMENDATION:
+            continue
+        params = row["templateParam"] if "templateParam" in row else None
+        furniture = params["normalFurnParam"] if params and "normalFurnParam" in params else None
+        if furniture and "actId" in furniture and furniture["actId"] == VOUCHER_SKIN_ACTIVITY:
+            release = furniture["showStartTs"] if "showStartTs" in furniture else None
+            if all(type(value) is int for value in (start, release, end)) and 0 <= start <= release <= end:
+                return release
+    return None
+
+
+def voucher_skins(timestamp):
+    release = voucher_skin_release_time()
+    if release is None:
+        if voucher_skin_content_present():
+            logger.warning("Skipping voucher skins: current activity release time is missing")
+        return
+    if timestamp < release:
+        return
+    for skin_id in VOUCHER_SKIN_IDS:
+        skin = voucher_skin_item(skin_id)
+        if skin is None:
+            logger.warning("Skipping voucher skin %s: current skin definition is missing", skin_id)
+        else:
+            yield release, *skin
+
+
+def voucher_pool_window(pool):
+    if "openTime" not in pool or "endTime" not in pool:
+        return None
+    start, end = pool["openTime"], pool["endTime"]
+    if type(start) is int and type(end) is int and 0 <= start <= end:
+        return start, end
+    return None
+
+
 def classic_ticket_catalog(timestamp):
     month = opening_shop_month(timestamp)
     end = opening_shop_month(month + MONTHLY_RESET_OFFSET + 32 * 86400)
@@ -104,21 +169,30 @@ def classic_ticket_catalog(timestamp):
 def classic_goods(timestamp):
     goods = []
     for _, pool in const_json_loader[GACHA_TABLE]["gachaPoolClient"]:
-        if (
-            pool["gachaRuleType"] not in CLASSIC_RULES
-            or not pool["openTime"] <= timestamp <= pool["endTime"]
-            or not pool["dynMeta"]
-        ):
+        if pool["gachaRuleType"] not in CLASSIC_RULES or not pool["dynMeta"]:
+            continue
+        window = voucher_pool_window(pool)
+        if window is None:
+            logger.warning("Skipping voucher pool %s: invalid current headhunting pool window", pool["gachaPoolId"])
+            continue
+        if not window[0] <= timestamp <= window[1]:
             continue
         meta = pool["dynMeta"]
         operators = [meta["main6RarityCharId"], meta["rare5CharList"][0]]
         goods.extend(
             voucher_good(
                 f"KS_{pool['gachaPoolId']}_{char_id}", char_id, 1, price, slot, 1,
-                pool["openTime"], pool["endTime"],
+                *window,
             )
             for slot, (char_id, price) in enumerate(zip(operators, (1800, 450)), 1)
         )
+    for slot, (release, name, item) in enumerate(voucher_skins(timestamp), 4):
+        goods.append({
+            "goodId": f"KS_skin_{item['id']}", "displayName": name,
+            "originPrice": 400, "price": 400, "discount": 0,
+            "slotId": slot, "availCount": 1, "item": item, "priority": 0, "number": slot,
+            "goodStartTime": release, "goodEndTime": -1, "disableMax": False,
+        })
     return goods
 
 
@@ -349,7 +423,11 @@ def listed_voucher_goods(player_data, category, goods):
     if category in ("CLASSIC", "REP"):
         shop = voucher_shop(player_data, category)
         for good in goods:
-            good["availCount"] = opening_good_remaining(shop, good)
+            item = good["item"]
+            good["availCount"] = (
+                0 if item["type"] == "CHAR_SKIN" and player_owns_skin(player_data, item["id"])
+                else opening_good_remaining(shop, good)
+            )
     return goods
 
 
@@ -379,6 +457,8 @@ def buy_voucher_good(player_data, category, goods, good_id, count, timestamp):
     if good is None or type(count) is not int or count <= 0:
         return {"result": 1, "error": "Unknown shop good"}
     item = good["item"]
+    if item["type"] == "CHAR_SKIN" and player_owns_skin(player_data, item["id"]):
+        return {"result": 1, "error": "Good sold out"}
     if good["availCount"] >= 0:
         shop = voucher_shop(player_data, category)
         remaining = opening_good_remaining(shop, good)

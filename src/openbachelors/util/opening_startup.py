@@ -19,7 +19,7 @@ async def _prepare_android_version(*, managed, check_schedule_manifest=False):
         if roots.release is None or roots.generated is None:
             raise ValueError("Managed asset roots are missing")
         runtime_assets.validate_activation()
-    version = (await bp_config.prepare_android_assets())["resVersion"]
+    version = (await bp_config.prepare_android_assets(save_settings=False))["resVersion"]
     if managed or check_schedule_manifest:
         try:
             await bp_admin.verify_local_android_manifest(version)

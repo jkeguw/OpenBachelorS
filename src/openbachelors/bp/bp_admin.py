@@ -23,6 +23,9 @@ from ..util.gacha_schedule import SHOP_CLIENT_TABLE
 from ..util.helper import get_asset_filename, is_valid_asset_filename
 from ..util.opening_draw_history import DRAW_HISTORY_LIMIT, group_draw_history, list_draw_history
 from ..util.opening_drops import STAGE_DROPS_PATH, load_stage_drop_multiplier
+from ..util.opening_shop_diagnostics import shop_overlay_items
+from ..util.opening_side_story import side_story_missing_stages
+from ..util.opening_side_story_reopen import ACTIVITY_ID, apply_reopen_setting, build_reopen_window, reopen_settings
 from ..util.player_data import is_opening_mode
 from .bp_assetbundle import DownloadAssetResult, HOT_UPDATE_LIST_JSON, download_asset
 from .bp_config import prepare_android_assets
@@ -32,6 +35,7 @@ WEB_ROOT = Path(__file__).resolve().parents[1] / "web" / "admin"
 logger = logging.getLogger(__name__)
 pool_schedule_lock = asyncio.Lock()
 weekly_supply_lock = asyncio.Lock()
+side_story_reopen_lock = asyncio.Lock()
 assist_lock = asyncio.Lock()
 
 
@@ -92,6 +96,12 @@ class StageDropDraft(BaseModel):
 
 class WeeklySupplyDraft(BaseModel):
     enabled: StrictBool
+
+
+class SideStoryReopenDraft(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    battleEndTime: StrictInt | None
 
 
 AssistDraft = create_model(
@@ -185,6 +195,32 @@ async def update_weekly_supply_settings(draft: WeeklySupplyDraft):
 @router.get("/api/assist")
 async def assist_settings():
     return opening_assist.admin_view()
+
+
+@router.get("/api/side-story-reopen")
+async def side_story_reopen_settings():
+    return await asyncio.to_thread(reopen_settings)
+
+
+@router.put("/api/side-story-reopen")
+async def update_side_story_reopen(draft: SideStoryReopenDraft):
+    from ..util.opening_side_story_assets import reopen_publication_ready
+
+    async with side_story_reopen_lock:
+        try:
+            window = build_reopen_window(draft.battleEndTime) if draft.battleEndTime is not None else None
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
+        version = await prepare_android_assets(reopen=window)
+        res_version = version["resVersion"]
+        if window is not None and not await asyncio.to_thread(reopen_publication_ready, res_version, window):
+            raise HTTPException(status_code=503, detail="活动资源尚未发布，原重开设置仍有效。")
+        try:
+            await asyncio.to_thread(apply_reopen_setting, window, res_version)
+        except OSError as error:
+            logger.warning("Could not save the side-story reopening setting: %s", error)
+            raise HTTPException(status_code=500, detail="保存活动重开时间失败。") from error
+        return await side_story_reopen_settings()
 
 
 @router.put("/api/assist")
@@ -350,6 +386,17 @@ async def overlays():
     configured = await asyncio.to_thread(gacha_schedule.load_configured_schedule)
     gate = gacha_schedule.schedule_gate()
     items = await asyncio.to_thread(stock_base.overlay_items, configured, gate)
+    local_items = await asyncio.to_thread(lambda: side_story_missing_stages() + shop_overlay_items())
+    for item in local_items:
+        stock_base.log_off(item["id"], item["reason"])
+    items.extend(local_items)
+    reopen = await side_story_reopen_settings()
+    if reopen["configuredBattleEndTime"] is not None:
+        item_id = f"activity-reopen:{ACTIVITY_ID}"
+        reason = reopen["unavailableReason"]
+        if reason is not None:
+            stock_base.log_off(item_id, reason)
+        items.append({"id": item_id, "state": "off" if reason else "on", "reason": reason})
     return {
         "base": {
             "resVersion": gacha_schedule.base_version(), "clientVersion": gacha_schedule.base_client_version(),

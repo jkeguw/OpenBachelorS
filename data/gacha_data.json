@@ -205,7 +205,8 @@
                 "char_479_sleach",
                 "char_430_fartth",
                 "char_420_flamtl",
-                "char_206_gnosis"
+                "char_206_gnosis",
+                "char_4046_ebnhlz"
             ],
             "total_percent": 0.02
         },
@@ -499,6 +500,23 @@
                     "char_436_whispr"
                 ],
                 "percent": 0.166666672
+            }
+        },
+        "CLASSIC_DOUBLE_79_0_2": {
+            "TIER_6": {
+                "char_id_lst": [
+                    "char_264_f12yin",
+                    "char_4046_ebnhlz"
+                ],
+                "percent": 0.25
+            },
+            "TIER_5": {
+                "char_id_lst": [
+                    "char_214_kafka",
+                    "char_356_broca",
+                    "char_140_whitew"
+                ],
+                "percent": 0.16666666666666666
             }
         },
         "SINGLE_62_0_1": {

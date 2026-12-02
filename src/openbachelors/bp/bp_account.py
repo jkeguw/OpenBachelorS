@@ -22,6 +22,7 @@ from ..util.helper import get_username_by_token
 from ..util.faketime import faketime
 from ..util.opening_ap import refresh_expired_ap_supplies
 from ..util.opening_clue_transfer import refresh_opening_clue_flag
+from ..util.opening_equipment import refresh_opening_module_missions
 from ..util.opening_guide import refresh_opening_guide_progress
 from ..util.opening_mission import refresh_opening_missions
 from ..util.opening_profile_cosmetics import grant_opening_cosmetic
@@ -85,6 +86,7 @@ async def account_syncData(request: Request):
         refresh_opening_cash_progress(player_data)
         refresh_contract_wallet(player_data, t)
         unlock_opening_stages(player_data)
+        refresh_opening_module_missions(player_data)
         refresh_opening_missions(player_data)
         initialize_open_linkage_pity(player_data)
         refresh_opening_recruit_quotes(player_data)

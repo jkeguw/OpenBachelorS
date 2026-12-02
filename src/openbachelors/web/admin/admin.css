@@ -49,7 +49,7 @@ input, select, textarea {
   color: inherit; border-radius: 6px; padding: 8px 10px;
 }
 label input, label select { margin-top: 5px; }
-.weekly-supply-card { margin-top: 16px; }
+.weekly-supply-card, .side-story-reopen-card { margin-top: 16px; }
 .weekly-supply-toggle, .assist-toggle { display: flex; align-items: center; gap: 8px; margin-top: 0; }
 .weekly-supply-toggle input, .assist-toggle input { width: 18px; min-height: 18px; margin: 0; padding: 0; }
 #assist-groups { margin-top: 16px; }

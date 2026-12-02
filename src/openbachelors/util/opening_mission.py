@@ -1,6 +1,6 @@
 from copy import deepcopy
 
-from ..const.filepath import CHARACTER_TABLE, RES_EXCEL_DIRPATH, STAGE_TABLE
+from ..const.filepath import ACTIVITY_TABLE, BUILDING_DATA, CHARACTER_TABLE, RES_EXCEL_DIRPATH, STAGE_TABLE
 from .const_json_loader import ConstJson, ConstJsonLike, const_json_loader
 from .faketime import faketime
 from .opening_drops import grant_battle_item
@@ -16,7 +16,18 @@ from .opening_profile_cosmetics import (
     CosmeticGrantResult,
     grant_opening_cosmetic,
 )
+from .opening_side_story import (
+    ACTIVITY_ID,
+    grant_side_story_token,
+    is_side_story_stage,
+    side_story_can_enter,
+    side_story_rewards_open,
+    side_story_shop_id,
+    side_story_token_id,
+)
+from .opening_side_story_reopen import reopened_reward_end
 from .skin_reward import grant_opening_skin
+from .stock_base import log_off
 
 
 MISSION_TABLE = RES_EXCEL_DIRPATH + "mission_table.json"
@@ -246,6 +257,44 @@ def mainline_outfit_mission_groups():
             yield group_id, rules
 
 
+def side_story_mission_rules(timestamp):
+    if not side_story_rewards_open(timestamp):
+        return {}
+    table = const_json_loader[ACTIVITY_TABLE]
+    group = next((group for _, group in table["missionGroup"] if group["id"] == ACTIVITY_ID), None)
+    if group is None or not group["startTs"] <= timestamp <= reopened_reward_end(group["endTs"]):
+        return {}
+    rules = {rule["id"]: rule for _, rule in table["missionData"] if rule["missionGroup"] == ACTIVITY_ID}
+    return {mission_id: rules[mission_id] for _, mission_id in group["missionIds"] if mission_id in rules}
+
+
+def active_side_story_missions(player_data, timestamp):
+    return side_story_mission_rules(timestamp) if side_story_can_enter(player_data) else {}
+
+
+def update_side_story_missions(player_data, missions, timestamp, stages, counters):
+    rules = active_side_story_missions(player_data, timestamp)
+    if not rules:
+        return
+    activity = missions.setdefault("ACTIVITY", {})
+    current_stages = const_json_loader[STAGE_TABLE]["stages"]
+    for mission_id, rule in rules.items():
+        if activity.get(mission_id, {}).get("state") == 3:
+            continue
+        params = rule["param"]
+        stage_ids = [stage_id for stage_id in params[1].split("^") if stage_id in current_stages]
+        threshold = int(params[2])
+        if rule["template"] == "CompleteAnyStage":
+            achieved = any(stages.get(stage_id, {}).get("state", 0) >= threshold for stage_id in stage_ids)
+            activity[mission_id] = mission_progress(2, 1, int(achieved))
+        elif rule["template"] == "CompleteStageAct":
+            count = sum(
+                stages.get(stage_id, {}).get("completeTimes", 0) + counters.get(f"SideStoryAutoDeploy:{stage_id}", 0)
+                for stage_id in stage_ids
+            )
+            activity[mission_id] = mission_progress(2, threshold, count)
+
+
 def update_opening_missions(player_data, mission, timestamp, counters):
     table = const_json_loader[MISSION_TABLE]
     stages = {
@@ -254,6 +303,7 @@ def update_opening_missions(player_data, mission, timestamp, counters):
     }
     missions = mission["missions"]
     lifetime = counters.get("total", {})
+    update_side_story_missions(player_data, missions, timestamp, stages, lifetime)
     update_opening_guide(player_data, mission, stages, lifetime)
     guide = missions["GUIDE"]
     guide_groups = sorted(
@@ -411,6 +461,9 @@ def record_opening_battle_missions(player_data, attempt):
     }
     if state == 3:
         events["CompleteStageAnyType:3"] = 1
+        extra_runs = attempt.get("battleTimes", 1) - 1
+        if extra_runs > 0 and is_side_story_stage(attempt["stageId"]):
+            events[f"SideStoryAutoDeploy:{attempt['stageId']}"] = extra_runs
     stage = const_json_loader[STAGE_TABLE]["stages"][attempt["stageId"]]
     if stage["bossMark"] and attempt["killCnt"]:
         events["StageWithEnemyKill"] = 1
@@ -540,6 +593,66 @@ def claim_opening_missions(player_data, mission_ids):
         else:
             continue
         claim_opening_mission(player_data, mission_id, rule, kind, items)
+    return items
+
+
+def grant_side_story_furniture(player_data, reward, items):
+    from .opening_building import ensure_opening_furniture_stock
+
+    definitions = const_json_loader[BUILDING_DATA]["customData"]["furnitures"]
+    item_id = reward["id"]
+    if item_id not in definitions or definitions[item_id]["isOnly"] != 1:
+        grant_mission_reward(player_data, reward, items)
+        return
+    furniture = player_data["building"]["furniture"]
+    owned = furniture[item_id]["count"] if item_id in furniture else 0
+    target = reward["count"]
+    if ensure_opening_furniture_stock(furniture, item_id, target):
+        items.append({**reward.copy(), "count": target - owned})
+
+
+def claim_opening_side_story_missions(player_data, activity_id, mission_ids):
+    if activity_id != ACTIVITY_ID:
+        return []
+    timestamp = int(faketime())
+    rules = active_side_story_missions(player_data, timestamp)
+    if not rules:
+        return []
+    refresh_opening_missions(player_data)
+    activity = player_data["mission"]["missions"]["ACTIVITY"]
+    token_id = side_story_token_id()
+    shop_exists = bool(side_story_shop_id())
+    items = []
+    for mission_id in mission_ids:
+        if not isinstance(mission_id, str) or mission_id not in rules or mission_id not in activity:
+            continue
+        mission = activity[mission_id]
+        if mission["state"] != 2 or not all(
+            progress["value"] >= progress["target"] for _, progress in mission["progress"]
+        ):
+            continue
+        rewards = rules[mission_id]["rewards"]
+        if any(
+            reward["type"] == "ACTIVITY_ITEM"
+            and (not shop_exists or reward["id"] != token_id or reward["count"] <= 0)
+            for _, reward in rewards
+        ):
+            log_off(f"activity-mission:{mission_id}", "当前活动无法发放任务代币。")
+            continue
+        for _, reward in rewards:
+            if reward["type"] == "ACTIVITY_ITEM":
+                if grant_side_story_token(player_data, reward["id"], reward["count"]):
+                    items.append(reward.copy())
+            elif reward["type"] == "CHAR":
+                from .operator_reward import award_opening_operator
+
+                operator = award_opening_operator(player_data, reward["id"], timestamp)
+                items.append({**reward.copy(), "charGet": operator})
+            elif reward["type"] == "FURN":
+                grant_side_story_furniture(player_data, reward, items)
+            else:
+                grant_mission_reward(player_data, reward, items)
+        mission["state"] = 3
     return items
 
 

@@ -1,3 +1,4 @@
+import asyncio
 import json
 import re
 from datetime import datetime
@@ -10,7 +11,10 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from ..const.json_const import true, false, null
 from ..const.filepath import CONFIG_JSON, VERSION_JSON, VERSION_WINDOWS_JSON
 from ..util.const_json_loader import const_json_loader
-from ..util import gacha_bundle, gacha_schedule, opening_crisis_assets, opening_weekly_supply, runtime_assets
+from ..util import (
+    gacha_bundle, gacha_schedule, opening_crisis_assets, opening_side_story_assets,
+    opening_side_story_reopen, opening_weekly_supply, runtime_assets, stock_base,
+)
 from ..util.runtime_announcement import BRANCH, CHINA_TIME, format_china_time, read_runtime_announcement
 from ..util.server_url import get_server_url
 from . import bp_assetbundle
@@ -21,6 +25,7 @@ RUNTIME_ANNOUNCEMENT_ID = "900001"
 RUNTIME_ANNOUNCEMENT_PATH = "/announce/Android/announcement/local-runtime.html"
 GAME_VERSION_PATTERN = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
 VERSION_FORMAT_DETAIL = "must be three dot-separated non-negative integers"
+_SAVED_REOPEN = object()
 
 
 @router.get("/config/prod/official/network_config")
@@ -71,7 +76,7 @@ async def config_prod_official_remote_config(request: Request):
     return {}
 
 
-async def prepare_android_assets():
+async def prepare_android_assets(*, reopen=_SAVED_REOPEN, save_settings=True):
     version = const_json_loader[VERSION_JSON]["version"].copy()
     if explicit := runtime_assets.active_version():
         version["resVersion"] = explicit
@@ -83,6 +88,24 @@ async def prepare_android_assets():
         result = await bp_assetbundle.prepare_managed_publication(version["resVersion"])
         if not isinstance(result, bp_assetbundle.DownloadAssetResult.SendFile):
             raise HTTPException(status_code=503, detail="Managed asset publication is incomplete")
+    use_saved = reopen is _SAVED_REOPEN
+    window = opening_side_story_reopen.configured_reopen() if use_saved else reopen
+    if window is None:
+        return version
+    try:
+        reopened_version = await asyncio.to_thread(opening_side_story_assets.publish_reopen, version["resVersion"], window)
+    except stock_base.StockError as error:
+        if not use_saved:
+            raise HTTPException(status_code=503, detail=str(error)) from error
+        if opening_side_story_reopen.configured_reopen() == window:
+            opening_side_story_assets.report_reopen_problem(window, str(error))
+        return version
+    opening_side_story_assets.report_reopen_problem(window, None)
+    if use_saved and save_settings:
+        opening_side_story_reopen.record_reopen_publication(window, reopened_version)
+        if opening_side_story_reopen.configured_reopen() != window:
+            return version
+    version["resVersion"] = reopened_version
     return version
 
 

@@ -1,3 +1,4 @@
+import logging
 from functools import cache
 from typing import NamedTuple
 
@@ -21,11 +22,14 @@ from .opening_monthly_subscription import (
     claim_opening_monthly_card_reward,
     opening_monthly_card_daily_group,
 )
-from .opening_shop import MONTHLY_RESET_OFFSET, opening_good_remaining, opening_shop_month
+from .opening_shop import (
+    MONTHLY_RESET_OFFSET, SHOP_CLIENT_TABLE, opening_good_remaining, opening_shop_month, shop_carousel_window,
+)
 
 
 BUNDLE_TABLE = "data/opening_shop_bundles.json"
 BUNDLE_MONTH = "opening_bundle_month"
+logger = logging.getLogger(__name__)
 
 
 class CashBundle(NamedTuple):
@@ -59,26 +63,66 @@ def _monthly_card_good():
     return next(good for good in bundle_catalog()["monthlySub"] if good["goodId"] == MONTHLY_CARD_GOOD_ID)
 
 
-@cache
 def cash_bundle_products():
     goods = [good for _, good in bundle_goods().values()]
     goods.extend(bundle_catalog()["monthlySub"])
     return {
         good["goodId"]: CashBundle(good["goodId"], good["storeId"], good["price"], good["displayName"])
         for good in goods if good["currencyUnit"] == "CASH"
+        and (not good.get("carouselWindow") or carousel_bundle_issue(good) is None)
     }
 
 
+def carousel_bundle_issue(good):
+    table = const_json_loader[SHOP_CLIENT_TABLE]
+    good_id = good["goodId"]
+    shop_defs = table["shopGPDataDict"]
+    if good_id not in shop_defs or shop_defs[good_id]["giftPackageId"] != good["giftPackageId"]:
+        return "Missing current bundle definition"
+    items = const_json_loader[ITEM_TABLE]["items"]
+    if any(item["id"] not in items or items[item["id"]]["itemType"] != item["type"]
+           for item in good["items"]):
+        return "Missing current bundle contents"
+    for _, recommendation in table["recommendList"] or ():
+        if "templateType" not in recommendation or recommendation["templateType"] != "NORGIFT":
+            continue
+        params = recommendation["templateParam"] if "templateParam" in recommendation else None
+        offer = params["normalGiftParam"] if params is not None and "normalGiftParam" in params else None
+        if offer is not None and "goodId" in offer and offer["goodId"] == good_id:
+            if (
+                "price" in offer and "availCount" in offer
+                and (offer["price"], offer["availCount"]) == (good["price"], good["availCount"])
+            ):
+                break
+    else:
+        return "Missing matching bundle price and limit"
+    if shop_carousel_window("GIFTPACKAGE", good_id) is None:
+        return "Missing bundle carousel window"
+    return None
+
+
+def bundle_sale_window(good, timestamp=None):
+    if good.get("carouselWindow"):
+        return shop_carousel_window("GIFTPACKAGE", good["goodId"], timestamp)
+    start, end = good.get("startDateTime", -1), good.get("endDateTime", -1)
+    if timestamp is None or ((start < 0 or start <= timestamp) and (end < 0 or timestamp <= end)):
+        return start, end
+    return None
+
+
 def bundle_on_sale(good, timestamp):
-    start = good.get("startDateTime", -1)
-    end = good.get("endDateTime", -1)
-    return (start < 0 or start <= timestamp) and (end < 0 or timestamp <= end)
+    if good.get("carouselWindow") and (issue := carousel_bundle_issue(good)):
+        logger.warning("Skipping bundle %s: %s", good["goodId"], issue)
+        return False
+    return bundle_sale_window(good, timestamp) is not None
 
 
-def client_bundle(good):
+def client_bundle(good, timestamp=None):
     if good["currencyUnit"] == "CASH":
         row = good.copy()
         row.pop("storeId")
+        if row.pop("carouselWindow", False):
+            row["startDateTime"], row["endDateTime"] = bundle_sale_window(good, timestamp)
         row["gpTicketIdList"] = gift_package_ticket_ids(good["goodId"])
         return row
     return good
@@ -110,7 +154,7 @@ def opening_bundle_catalog(timestamp):
         ],
         "levelGP": catalog["levelGP"],
         "oneTimeGP": [
-            client_bundle(good)
+            client_bundle(good, timestamp)
             for good in catalog["oneTimeGP"]
             if bundle_on_sale(good, timestamp)
         ],

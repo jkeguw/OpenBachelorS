@@ -4,7 +4,7 @@ from fastapi import HTTPException
 from fastapi import Request
 
 from ..const.json_const import true, false, null
-from ..const.filepath import CONFIG_JSON, VERSION_JSON
+from ..const.filepath import CONFIG_JSON, GAMEDATA_CONST, VERSION_JSON
 from ..util.const_json_loader import const_json_loader
 from ..util.faketime import faketime
 from ..util.opening_base_visits import receive_opening_social_point
@@ -113,13 +113,60 @@ async def social_setAssistCharList(player_data, request: Request):
 @player_data_decorator
 async def social_setCardShowMedal(player_data, request: Request):
     request_json = await request.json()
+    social = player_data["social"]
 
-    player_data["social"]["medalBoard"]["type"] = request_json["type"]
-    player_data["social"]["medalBoard"]["custom"] = request_json["customIndex"]
-    player_data["social"]["medalBoard"]["template"] = request_json["templateGroup"]
+    if "medalBoardList" in request_json:
+        requested = request_json["medalBoardList"]
+        limit_key = "friendNameCardShowMedalGroupCountLimit"
+        consts = const_json_loader[GAMEDATA_CONST]
+        if not isinstance(requested, list) or limit_key not in consts or len(requested) > consts[limit_key]:
+            raise HTTPException(status_code=400, detail="Invalid medal board list")
+        boards = [_requested_medal_board(item) for item in requested]
+        social["medalBoardList"] = boards
+        # The client falls back to the legacy board when the list is empty.
+        social["medalBoard"] = boards[0] if boards else {"type": "EMPTY", "custom": None, "template": None}
+    else:
+        board = _requested_medal_board(request_json)
+        social["medalBoard"] = board
+        if "medalBoardList" in social:
+            existing = social["medalBoardList"]
+            boards = existing.copy() if existing is not None else []
+            social["medalBoardList"] = _replace_legacy_medal_board(boards, board)
+    return {}
 
-    response = {}
-    return response
+
+def _medal_board_selection(board):
+    if board.get("type") in (1, "CUSTOM"):
+        return "CUSTOM", board.get("custom") or None
+    if board.get("type") in (2, "TEMPLATE"):
+        return "TEMPLATE", board.get("template") or None
+    return None
+
+
+def _replace_legacy_medal_board(boards, board):
+    selection = _medal_board_selection(board)
+    if selection is None:
+        return boards[1:]
+    others = [other for other in boards if _medal_board_selection(other) != selection]
+    if len(others) == len(boards):
+        # A new legacy choice replaces the first slot. A selected board moves there.
+        others = boards[1:]
+    return [board, *others]
+
+
+def _requested_medal_board(payload):
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="Invalid medal board")
+    kind = payload.get("type")
+    custom = payload.get("customIndex")
+    template = payload.get("templateGroup")
+    if type(kind) not in (int, str) or kind not in (0, 1, 2, "EMPTY", "CUSTOM", "TEMPLATE"):
+        raise HTTPException(status_code=400, detail="Invalid medal board type")
+    if (custom is not None and not isinstance(custom, str)) or (
+        template is not None and not isinstance(template, str)
+    ):
+        raise HTTPException(status_code=400, detail="Invalid medal board selection")
+    return {"type": kind, "custom": custom, "template": template}
 
 
 @router.post("/social/setStarFriendList")

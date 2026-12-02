@@ -1,10 +1,36 @@
 from datetime import UTC, datetime
 
+from ..const.filepath import RES_EXCEL_DIRPATH
+from .const_json_loader import const_json_loader
 from .opening_mission import grant_mission_reward, record_opening_mission_progress
+from .opening_side_story_reopen import reopened_battle_end
 
 
 SHOP_MONTHS = "opening_shop_months"
+SHOP_CLIENT_TABLE = RES_EXCEL_DIRPATH + "shop_client_table.json"
 MONTHLY_RESET_OFFSET = 4 * 3600
+SIDE_STORY_REOPEN_CAROUSELS = {
+    ("FURNSHOP", "mfsRoom_2026"),
+    ("GIFTPACKAGE", "GP_Once_524"),
+    ("GIFTPACKAGE", "GP_Once_525"),
+}
+
+
+def shop_carousel_window(command, good_id, timestamp=None):
+    for _, carousel in const_json_loader[SHOP_CLIENT_TABLE]["carousels"] or ():
+        for _, item in carousel["items"] or ():
+            if "cmd" not in item or "param1" not in item or item["cmd"] != command or item["param1"] != good_id:
+                continue
+            if "startTime" not in item or "endTime" not in item:
+                continue
+            start, end = item["startTime"], item["endTime"]
+            if type(start) is not int or type(end) is not int or not 0 <= start <= end:
+                continue
+            if (command, good_id) in SIDE_STORY_REOPEN_CAROUSELS:
+                end = reopened_battle_end(end)
+            if timestamp is None or start <= timestamp <= end:
+                return start, end
+    return None
 
 
 def opening_shop_month(timestamp):

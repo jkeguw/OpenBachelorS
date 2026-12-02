@@ -10,6 +10,7 @@ from .opening_profile_cosmetics import (
     CosmeticGrantResult,
     grant_opening_cosmetic,
 )
+from .opening_side_story import grant_side_story_token, is_side_story_token, side_story_battle_token
 
 
 STAGE_DROPS_PATH = Path("admin_data/stage_drops.json")
@@ -43,6 +44,8 @@ STATUS_REWARD_FIELDS = {
 
 def grant_battle_item(player_data, item):
     item_type, item_id, count = item["type"], item["id"], item["count"]
+    if item_type == "ACTIVITY_ITEM":
+        return grant_side_story_token(player_data, item_id, count)
     if item_type in COSMETIC_TYPES:
         return count > 0 and grant_opening_cosmetic(
             player_data, item_type, item_id, int(faketime()), source="battle"
@@ -113,9 +116,13 @@ def single_battle_drops(stage, completed, rng, multiplier):
     drops = stage["stageDropInfo"]
     if not drops:
         return
+    if token := side_story_battle_token(stage, "NORMAL"):
+        yield "rewards", token
     reward_key = "completeRewards" if completed else "passRewards"
     if drops[reward_key] is not None:
         for item in drops[reward_key].copy():
+            if is_side_story_token(stage, item):
+                continue
             if multiplier == 1 or item["type"] == "DIAMOND" or item["type"] in COSMETIC_TYPES:
                 yield "rewards", item
             elif count := scaled_drop_count(item["count"], multiplier, rng):
@@ -129,7 +136,7 @@ def single_battle_drops(stage, completed, rng, multiplier):
     deferred_cosmetics = []
     for _, drop in drops["displayDetailRewards"] or ():
         drop_type, item_id, item_type = drop["dropType"], drop["id"], drop["type"]
-        if drop_type not in DROP_CHANNELS:
+        if drop_type not in DROP_CHANNELS or is_side_story_token(stage, drop):
             continue
         if item_type == "GOLD" and stage["goldGain"]:
             continue

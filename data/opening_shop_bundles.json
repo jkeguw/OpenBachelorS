@@ -1170,6 +1170,49 @@
                 "Tab_permPackage_24"
             ],
             "storeId": 9181
+        },
+        {
+            "goodId": "GP_Once_524",
+            "giftPackageId": "Once_524",
+            "priority": 45,
+            "displayName": "术师芯片礼包",
+            "currencyUnit": "CASH",
+            "currencyAvailableList": ["CASH"],
+            "price": 30,
+            "originPrice": 30,
+            "discount": 0,
+            "availCount": 1,
+            "carouselWindow": true,
+            "items": [
+                {"id": "3253", "count": 4, "type": "MATERIAL"},
+                {"id": "3251", "count": 5, "type": "MATERIAL"},
+                {"id": "3303", "count": 45, "type": "MATERIAL"},
+                {"id": "3302", "count": 25, "type": "MATERIAL"},
+                {"id": "3301", "count": 10, "type": "MATERIAL"}
+            ],
+            "specialItemInfos": {},
+            "tab": ["Tab_limitTime_86"],
+            "storeId": 1000524
+        },
+        {
+            "goodId": "GP_Once_525",
+            "giftPackageId": "Once_525",
+            "priority": 46,
+            "displayName": "月夜梦城资金箱",
+            "currencyUnit": "CASH",
+            "currencyAvailableList": ["CASH"],
+            "price": 45,
+            "originPrice": 45,
+            "discount": 0,
+            "availCount": 1,
+            "carouselWindow": true,
+            "items": [
+                {"id": "4002", "count": 13, "type": "DIAMOND"},
+                {"id": "4001", "count": 300000, "type": "GOLD"}
+            ],
+            "specialItemInfos": {},
+            "tab": ["Tab_limitTime_86"],
+            "storeId": 1000525
         }
     ]
 }

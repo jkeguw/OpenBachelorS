@@ -1,4 +1,18 @@
 {
+    "DOUBLE_78_0_2": {
+        "version": "26-11-13-06-37-23-89286612",
+        "index": "2a7d87762a96cd779cd81028335beed3.idx",
+        "indexSha256": "b21f28ffe6b26c2089cb61ddc26f4348a3fd05afb387cc9a7098caa495b2481a",
+        "compactIndexSha256": "239dcab87692f1d906283cb77a8d89d4d39e1deef1c1b4ce7abc0cabdbf3ec8b",
+        "bannerSha256": "5eeac628f0e841869a7aaf3884c729f2eb1872b9d3d616080583f5367b4bad6e",
+        "bannerHash": "ac73c92cb8dea2b1118ee967202f4255",
+        "dependencies": {
+            "[uc]shaders.ab": "[uc]shaders.ab",
+            "arts/[pack]cmgachapool.ab": "arts/[pack]cmgachapool.ab",
+            "anon/12d257c4e2903e954f4f90d4d2c2f6cb.bin": "CAB-967586173c51ac60f86de17c3e4b1a32",
+            "anon/e4562f0c159b799ada716b4d12ef0003.bin": "CAB-658d74aab777086fc32b93f385be999a"
+        }
+    },
     "LINKAGE_65_0_1": {
         "version": "25-09-02-13-38-25_e2b043",
         "index": "f472ec47b8aab401db56d2f5ef8b8f3f.idx",

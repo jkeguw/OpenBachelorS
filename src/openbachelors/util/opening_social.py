@@ -1,8 +1,9 @@
 import json
 from pathlib import Path
 
-from ..const.filepath import OPENING_SAV_DIRPATH
+from ..const.filepath import MEDAL_TABLE, OPENING_SAV_DIRPATH
 from .admin_players import profile_view
+from .const_json_loader import const_json_loader
 from .faketime import faketime
 from .opening_base_visits import (
     active_info_share_end,
@@ -106,6 +107,47 @@ def has_opening_visit_today(player_data, uid):
     return visits.get(uid) == opening_mission_day(int(faketime()))
 
 
+def _friend_medal_template(profile, group_id):
+    table = const_json_loader[MEDAL_TABLE]
+    group = next((
+        group for _, category in table["medalTypeData"]
+        for _, group in category["groupData"] or ()
+        if group["groupId"] == group_id
+    ), None)
+    if group is None:
+        return None
+
+    group_medals = group["medalId"].copy()
+    upgrades = {
+        medal["medalId"]: medal["advancedMedal"]
+        for _, medal in table["medalList"]
+        if medal["medalId"] in group_medals and medal["advancedMedal"]
+    }
+    owned = profile["medal"]["medals"]
+    medal_list = [
+        medal_id
+        for base_id in group_medals
+        for medal_id in (base_id, upgrades.get(base_id))
+        if medal_id and medal_id in owned and owned[medal_id]["fts"] > 0
+    ]
+    return {"groupId": group_id, "medalList": medal_list}
+
+
+def _friend_medal_board(profile, board):
+    if board:
+        kind = board.get("type")
+        if kind in (1, "CUSTOM"):
+            layouts = profile["medal"]["custom"]["customs"]
+            index = board.get("custom")
+            if index and index in layouts:
+                return {"type": kind, "custom": layouts[index].copy(), "template": None}
+        if kind in (2, "TEMPLATE") and board.get("template"):
+            template = _friend_medal_template(profile, board["template"])
+            if template is not None:
+                return {"type": kind, "custom": None, "template": template}
+    return {"type": "EMPTY", "custom": None, "template": None}
+
+
 def opening_friend_card(profile, uid, recent=False, *, info_share=0, info_share_visited=0):
     status = copy_mission_state(profile["status"])
     social = copy_mission_state(profile["social"])
@@ -138,7 +180,8 @@ def opening_friend_card(profile, uid, recent=False, *, info_share=0, info_share_
         "furnCnt": sum(1 for _ in opening_items(profile["building"]["furniture"])),
         "resume": status["resume"],
         "teamV2": copy_mission_state(profile["dexNav"]["teamV2"]),
-        "medalBoard": social["medalBoard"],
+        "medalBoard": _friend_medal_board(profile, social.get("medalBoard")),
+        "medalBoardList": [_friend_medal_board(profile, board) for board in social.get("medalBoardList") or ()],
         "nameCardStyle": style,
         "equipStatus": {},
         "magazineBoard": [],

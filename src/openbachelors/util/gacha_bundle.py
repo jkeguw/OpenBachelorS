@@ -4,7 +4,7 @@ import re
 from hashlib import md5
 from pathlib import Path
 from struct import pack, pack_into, unpack_from
-from zipfile import ZIP_DEFLATED, ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from ..const.filepath import GACHA_TABLE
 from . import gacha_shop_bundle, stock_base
@@ -200,7 +200,7 @@ def build_asset(source, schedule):
     return pack_asset(entry_name(), header, directory, data)
 
 
-def pack_asset(name, header, directory, data):
+def pack_asset(name, header, directory, data, *, stable=False):
     # Ship a stored UnityFS block inside a compressed download archive.
     index = bytes(16) + pack(">IIIH", 1, len(data), len(data), 0) + directory
     prefix_size = (len(header) + 35) & ~15
@@ -209,7 +209,7 @@ def pack_asset(name, header, directory, data):
     bundle = header.ljust(prefix_size, b"\0") + index.ljust(index_size, b"\0") + data
     result = io.BytesIO()
     with ZipFile(result, "w", ZIP_DEFLATED) as archive:
-        archive.writestr(name, bundle)
+        archive.writestr(ZipInfo(name) if stable else name, bundle, ZIP_DEFLATED)
     return result.getvalue()
 
 

@@ -8,6 +8,8 @@ from ..util.const_json_loader import const_json_loader
 from ..util.player_data import player_data_decorator, char_id_lst, player_data_template
 from ..util.helper import get_char_num_id
 from ..util.battle_log_logger import log_battle_log_if_necessary
+from ..util.faketime import faketime
+from ..util.opening_handbook import unlock_opening_handbook_story
 from ..util.opening_growth import (
     boost_opening_potential,
     evolve_opening_operator,
@@ -248,6 +250,18 @@ async def charBuild_changeCharTemplate(player_data, request: Request):
 
     response = {}
     return response
+
+
+@router.post("/charBuild/addonStory/unlock")
+@player_data_decorator
+async def charBuild_addonStory_unlock(player_data, request: Request):
+    if not player_data.is_opening:
+        return JSONResponse({"detail": "Not Found"}, status_code=404)
+    payload = await request.json()
+    rewards, error = unlock_opening_handbook_story(
+        player_data, payload.get("charId"), payload.get("storyId"), int(faketime())
+    )
+    return opening_growth_error(error) if error else {"rewards": rewards}
 
 
 @router.post("/charBuild/addonStage/battleStart")

@@ -5,9 +5,11 @@ from ..util.opening_mission import (
     claim_opening_main_missions,
     claim_opening_mainline_outfit_group,
     claim_opening_missions,
+    claim_opening_side_story_missions,
     exchange_opening_mission_rewards,
     refresh_opening_missions,
 )
+from ..util.opening_side_story import ACTIVITY_ID
 from ..util.player_data import is_opening_mode, player_data_decorator
 
 
@@ -17,6 +19,33 @@ def require_opening_missions():
 
 
 router = APIRouter(dependencies=[Depends(require_opening_missions)])
+
+
+@router.post("/activity/confirmActivityMission")
+@player_data_decorator
+async def activity_confirmActivityMission(player_data, request: Request):
+    payload = await request.json()
+    return {"items": claim_opening_side_story_missions(player_data, payload.get("activityId"), [payload.get("missionId")])}
+
+
+@router.post("/activity/confirmActivityMissionList")
+@player_data_decorator
+async def activity_confirmActivityMissionList(player_data, request: Request):
+    payload = await request.json()
+    mission_ids = payload.get("missionIds")
+    if not isinstance(mission_ids, list):
+        return {"items": []}
+    return {"items": claim_opening_side_story_missions(player_data, payload.get("activityId"), mission_ids)}
+
+
+@router.post("/mission/confirmMultiGroupMissionList")
+@player_data_decorator
+async def mission_confirmMultiGroupMissionList(player_data, request: Request):
+    payload = await request.json()
+    mission_ids = payload.get("missionIds") if isinstance(payload, dict) else None
+    if not isinstance(mission_ids, list):
+        return {"items": []}
+    return {"items": claim_opening_side_story_missions(player_data, ACTIVITY_ID, mission_ids)}
 
 
 @router.post("/mission/confirmMission")

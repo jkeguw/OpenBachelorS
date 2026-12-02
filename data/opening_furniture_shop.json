@@ -1,4 +1,20 @@
 {
+    "carouselGroups": {
+        "mfsRoom_2026": {
+            "themeId": "furni_set_mfsRoom",
+            "icon": "icon_furngroup_mfsRoom_2026",
+            "sequence": 754,
+            "priceCoin": 315,
+            "imageList": [
+                {"picId": "mfsRoom_2026_1", "index": 0},
+                {"picId": "mfsRoom_2026_2", "index": 1},
+                {"picId": "mfsRoom_2026_3", "index": 2},
+                {"picId": "mfsRoom_2026_4", "index": 3},
+                {"picId": "mfsRoom_2026_5", "index": 4},
+                {"picId": "mfsRoom_2026_6", "index": 5}
+            ]
+        }
+    },
     "goods": {
         "s1_01_1": {"furniId": "furni_s1_bed_01", "shopDisplay": 0, "priceCoin": 250, "priceDia": 0, "end": -1, "count": -1, "sequence": 0},
         "s1_01_2": {"furniId": "furni_s1_nightstand_01", "shopDisplay": 0, "priceCoin": 95, "priceDia": 0, "end": -1, "count": -1, "sequence": 0},

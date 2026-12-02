@@ -2,6 +2,7 @@ import random
 import json
 
 from fastapi import APIRouter
+from fastapi import HTTPException
 from fastapi import Request
 
 from ..const.json_const import true, false, null
@@ -161,8 +162,11 @@ async def medal_setCustomData(player_data, request: Request):
     request_json = await request.json()
 
     custom_data = request_json["data"]
+    index = request_json.get("index") or "1"
+    if not isinstance(index, str):
+        raise HTTPException(status_code=400, detail="Invalid custom medal layout index")
 
-    player_data["medal"]["custom"]["customs"]["1"] = custom_data
+    player_data["medal"]["custom"]["customs"][index] = custom_data
 
     response = {}
     return response

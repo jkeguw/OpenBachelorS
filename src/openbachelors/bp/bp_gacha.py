@@ -826,7 +826,9 @@ class AdvancedGachaSimpleManager(AdvancedGachaBasicManager):
 
     def get_avail_char_id(self, char_rarity_rank):
         avail_char_id_lst = self.get_avail_char_id_lst(char_rarity_rank)
-        if self.player_data.is_opening and is_schedulable(self.pool_id):
+        # Classic double pools share a client banner, so the schedule cannot identify them.
+        is_classic_double = self.is_classic and self.gacha_type == "double"
+        if is_classic_double or (self.player_data.is_opening and is_schedulable(self.pool_id)):
             up_char_info = self.get_up_char_info()
             if char_rarity_rank.name in up_char_info:
                 featured = {

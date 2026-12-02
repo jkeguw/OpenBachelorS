@@ -7510,6 +7510,7 @@
     "event": {},
     "charRotation": {
         "current": "1",
+        "presetRandom": false,
         "preset": {
             "1": {
                 "name": "未命名界面配置",

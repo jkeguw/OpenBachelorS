@@ -24,6 +24,9 @@ const gachaHistoryPlayer = el("gacha-history-player");
 const stageDropForm = el("stage-drop-form");
 const stageDropMultiplier = el("stage-drop-multiplier");
 const weeklySupplySwitch = el("weekly-supply-enabled");
+const sideStoryReopenForm = el("side-story-reopen-form");
+const sideStoryBattleEnd = el("side-story-battle-end");
+const sideStoryReopenReset = el("side-story-reopen-reset");
 let sending = false;
 let historyRequest = 0;
 let identityRequest = 0;
@@ -45,6 +48,8 @@ let stageDropsReady = false;
 let stageDropsBusy = false;
 let weeklySupplyBusy = false;
 let weeklySupplySettings = null;
+let sideStoryReopenSettings = null;
+let sideStoryReopenBusy = false;
 let assistView = null;
 let assistRequest = 0;
 let assistRevealTimer;
@@ -902,6 +907,44 @@ async function updateWeeklySupply(enabled) {
 
 weeklySupplySwitch.addEventListener("change", () => updateWeeklySupply(weeklySupplySwitch.checked));
 
+function chinaTimeInput(timestamp) {
+  if (timestamp == null) return "";
+  const date = new Date((timestamp + 8 * 3600) * 1000);
+  return Number.isFinite(date.getTime()) ? date.toISOString().slice(0, 19) : "";
+}
+
+async function updateSideStoryReopen(battleEndTime) {
+  if (sideStoryReopenBusy) return;
+  sideStoryReopenBusy = true;
+  const save = sideStoryReopenForm.querySelector('button[type="submit"]');
+  sideStoryBattleEnd.disabled = save.disabled = sideStoryReopenReset.disabled = true;
+  const saving = battleEndTime !== undefined;
+  note("side-story-reopen-status", saving ? "发布资源中…" : "读取中…");
+  try {
+    sideStoryReopenSettings = saving
+      ? await api("side-story-reopen", "PUT", { battleEndTime })
+      : await api("side-story-reopen");
+    const { configuredBattleEndTime, rewardEndTime, unavailableReason } = sideStoryReopenSettings;
+    sideStoryBattleEnd.value = chinaTimeInput(configuredBattleEndTime);
+    const rewardEnd = chinaTimeInput(rewardEndTime).replace("T", " ");
+    if (unavailableReason) note("side-story-reopen-status", unavailableReason, true);
+    else note("side-story-reopen-status", rewardEnd ? `领奖与兑换至 ${rewardEnd}（UTC+8）` : "使用活动原时段。");
+  } catch (error) {
+    note("side-story-reopen-status", error.message, true);
+  } finally {
+    sideStoryReopenBusy = false;
+    sideStoryBattleEnd.disabled = save.disabled = !sideStoryReopenSettings;
+    sideStoryReopenReset.disabled = sideStoryReopenSettings?.configuredBattleEndTime == null;
+  }
+}
+
+sideStoryReopenForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const timestamp = Date.parse(`${sideStoryBattleEnd.value}+08:00`) / 1000;
+  if (Number.isSafeInteger(timestamp)) updateSideStoryReopen(timestamp);
+});
+sideStoryReopenReset.addEventListener("click", () => updateSideStoryReopen(null));
+
 function assistToggle(key, label) {
   const box = document.createElement("input");
   box.type = "checkbox";
@@ -1022,6 +1065,7 @@ for (const button of document.querySelectorAll("nav button")) {
     if (button.dataset.panel === "stage-drops") {
       updateStageDrops();
       updateWeeklySupply();
+      updateSideStoryReopen();
     }
     if (button.dataset.panel === "assist") refreshAssist();
   });

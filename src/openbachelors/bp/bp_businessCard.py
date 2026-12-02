@@ -72,6 +72,7 @@ async def businessCard_getOtherPlayerNameCard(player_data, request: Request):
             "avatar": {"type": "ICON", "id": "avatar_def_01"},
             "assistCharList": [assist_char_obj, null, null],
             "medalBoard": {"type": "EMPTY", "custom": null, "template": null},
+            "medalBoardList": [],
             "nameCardStyle": {
                 "componentOrder": ["module_sign", "module_assist", "module_medal"],
                 "skin": {"selected": "nc_rhodes_default", "state": {}, "tmpl": {}},

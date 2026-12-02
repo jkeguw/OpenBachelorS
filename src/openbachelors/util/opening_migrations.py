@@ -265,6 +265,18 @@ def _rebase_sarkaz_weight_limit(player_data, _timestamp):
     progress[LIMIT_MODEL] = 2
 
 
+def _backfill_medal_board_list(player_data, _timestamp):
+    social = player_data["social"]
+    if "medalBoardList" in social and social["medalBoardList"] is not None:
+        return
+
+    legacy = social["medalBoard"] if "medalBoard" in social else None
+    boards = []
+    if legacy is not None and "type" in legacy and legacy["type"] in (1, 2, "CUSTOM", "TEMPLATE"):
+        boards.append({key: legacy[key] if key in legacy else None for key in ("type", "custom", "template")})
+    social["medalBoardList"] = boards
+
+
 # The profile marker is the number of migrations applied. Append new entries.
 OPENING_PROFILE_MIGRATIONS = (
     _backfill_opening_cosmetics,
@@ -279,6 +291,7 @@ OPENING_PROFILE_MIGRATIONS = (
     _convert_stored_free_recruit_flags,
     _recompute_sarkaz_over_weight,
     _rebase_sarkaz_weight_limit,
+    _backfill_medal_board_list,
 )
 
 
