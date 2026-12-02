@@ -15,24 +15,22 @@ LEGACY_DOBERMANN_MISSIONS = ("uniequip_002_doberm_1", "uniequip_002_doberm_2")
 FAVOR_TABLE = RES_EXCEL_DIRPATH + "favor_table.json"
 logger = logging.getLogger(__name__)
 
+BATTLE_COUNT_MODULE_MISSIONS = {
+    "EquipmentBattleCharDamage", "EquipmentBattleCharKilled", "EquipmentDeployCharAndKillCnt",
+    "EquipmentDeployCharOrder", "EquipmentDeployStage", "EquipmentEventBattleMore",
+    "EquipmentSkillCastBattle", "EquipmentSquadProStage", "EquipmentSquadStarStage",
+}
+
 MISSION_TARGET_PARAMETER = {
-    "EquipmentBattleCharDamage": 0,
-    "EquipmentBattleCharKilled": 0,
+    **dict.fromkeys(BATTLE_COUNT_MODULE_MISSIONS, 0),
     "EquipmentCharKilled": 1,
     "EquipmentDamageTotal": 1,
     "EquipmentDamageTotalWithToken": 1,
     "EquipmentDamageTypeTotal": 1,
-    "EquipmentDeployCharAndKillCnt": 0,
-    "EquipmentDeployCharOrder": 0,
-    "EquipmentDeployStage": 0,
     "EquipmentDeployTotal": 0,
     "EquipmentElementBurst": 1,
-    "EquipmentEventBattleMore": 0,
     "EquipmentEventTotal": 2,
     "EquipmentSkillCast": 2,
-    "EquipmentSkillCastBattle": 0,
-    "EquipmentSquadProStage": 0,
-    "EquipmentSquadStarStage": 0,
 }
 
 STAGE_MODULE_MISSIONS = {
@@ -218,7 +216,6 @@ def award_opening_battle_trust(player_data, attempt, summary):
     stage = const_json_loader[STAGE_TABLE]["stages"][attempt["stageId"]]
     completed = attempt["completeState"] >= 3
     amount = stage["completeFavor" if completed else "passFavor"]
-    battle_times = attempt.get("battleTimes", 1) if completed else 1
     boost = ()
     if is_side_story_stage(attempt["stageId"]) and side_story_stage_is_open(
         stage, attempt["stageConfigTs"], battle_end=attempt.get("sideStoryBattleEnd"),
@@ -226,7 +223,7 @@ def award_opening_battle_trust(player_data, attempt, summary):
         data = side_story_local_rewards()
         if data is not None:
             boost = data["favorOperators"].copy()
-    add_opening_squad_trust(troop, squad, amount, battle_times=battle_times, boost=boost)
+    add_opening_squad_trust(troop, squad, amount, battle_times=attempt["settledBattleTimes"], boost=boost)
 
 
 def add_opening_squad_trust(troop, squad, amount, *, battle_times=1, boost=()):
@@ -449,7 +446,9 @@ def record_dobermann_module_battle(player_data, attempt, squad):
     total, stage_mission = LEGACY_DOBERMANN_MISSIONS
     missions = const_json_loader[UNIEQUIP_TABLE]["missionList"]
     if total in missions:
-        add_module_mission_count(player_data, total, 1, module_mission_target(missions[total]))
+        add_module_mission_count(
+            player_data, total, attempt["settledBattleTimes"], module_mission_target(missions[total]),
+        )
     if attempt["stageId"] == "main_01-12" and attempt["completeState"] == 3:
         add_module_mission_count(player_data, stage_mission, 1, 1)
 
@@ -499,6 +498,8 @@ def record_opening_module_battle(player_data, attempt, summary):
                 except (IndexError, ValueError):
                     logger.warning("Invalid module objective parameters for %s", mission_id)
                     continue
+                if rule["template"] in BATTLE_COUNT_MODULE_MISSIONS:
+                    delta *= attempt["settledBattleTimes"]
                 add_module_mission_count(player_data, mission_id, delta, target)
 
 

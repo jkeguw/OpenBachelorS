@@ -9,55 +9,16 @@ from .opening_crisis import opening_crisis_catalog
 from .opening_crisis_shop import CRISIS_SHOP_DATA
 from .opening_drops import DROP_BANDS, DROP_CHANNELS
 from .opening_handbook import team_collection_rewards
-from .opening_mission import ITEM_TABLE, mainline_outfit_mission_groups, side_story_mission_rules
+from .opening_mission import ITEM_TABLE, mainline_outfit_mission_groups
 from .opening_quest import COMPLETE, first_battle_rewards, opening_stage_requirements
 from .opening_retro import (
     MAINLINE_RETRO_TYPE, RETRO_UNLOCK_STAGE, opening_retro_reward_supported, opening_retro_stars,
 )
 from .opening_shop_bundles import bundle_furniture_items, bundle_goods, bundle_on_sale
-from .opening_side_story import ENTRY_REQUIREMENT, is_side_story_stage, side_story_battle_token, side_story_stage_is_open
-from .opening_side_story_reopen import active_reopen
-from .opening_side_story_shop import side_story_exchange_furniture
 from .opening_template import OPENING_STAGE_ID
 
 
 FURNITURE_REWARD_TYPES = {"FURN", "UNI_COLLECTION"}
-
-
-def long_term_activity_furniture_rewards(timestamp, reachable=None):
-    window = active_reopen()
-    if window is None or timestamp > window.battle_end:
-        return
-    rules = side_story_mission_rules(timestamp)
-    if not rules:
-        return
-    reachable = reachable_permanent_stages(timestamp) if reachable is None else reachable
-    if ENTRY_REQUIREMENT not in reachable:
-        return
-    stage_table = const_json_loader[STAGE_TABLE]
-    zone_table = const_json_loader[ZONE_TABLE]
-    pending = {
-        stage_id: (stage, opening_stage_requirements(stage_id, stage, stage_table, zone_table))
-        for stage_id, stage in stage_table["stages"]
-        if is_side_story_stage(stage_id) and side_story_stage_is_open(stage, timestamp)
-    }
-    cleared = set(reachable)
-    activity_stages = {}
-    while ready := [
-        stage_id for stage_id, (_, requirements) in pending.items()
-        if requirements and all(any(predecessor in cleared for predecessor in choices)
-                                for choices, _ in requirements)
-    ]:
-        for stage_id in ready:
-            activity_stages[stage_id] = pending.pop(stage_id)[0]
-            cleared.add(stage_id)
-    for rule in rules.values():
-        if rule["template"] == "CompleteAnyStage" and any(
-            stage_id in activity_stages for stage_id in rule["param"][1].split("^")
-        ):
-            yield from (reward for _, reward in rule["rewards"] if reward["type"] in FURNITURE_REWARD_TYPES)
-    if any(side_story_battle_token(stage, "NORMAL") for stage in activity_stages.values()):
-        yield from side_story_exchange_furniture()
 
 
 def reachable_permanent_stages(timestamp):
@@ -218,11 +179,11 @@ def permanent_furniture_ids(timestamp):
         if furniture_id in furniture and furniture[furniture_id]["quantity"] > 0
     } if "furniM_set_basicRoom" in themes else set()
     reachable = reachable_permanent_stages(timestamp)
+    # Timed activity rewards remain limited even when the activity is reopened locally.
     rewards = chain(
         _retro_rewards(timestamp, reachable), _stage_rewards(reachable), _mission_rewards(reachable),
         _story_review_rewards(timestamp), _bundle_rewards(timestamp), _crisis_rewards(timestamp, reachable),
         (row["item"] for _, row in team_collection_rewards()),
-        long_term_activity_furniture_rewards(timestamp, reachable),
     )
     collections = const_json_loader[ITEM_TABLE]["uniCollectionInfo"]
     for reward in rewards:

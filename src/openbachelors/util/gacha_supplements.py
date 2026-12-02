@@ -5,6 +5,7 @@ from . import gacha_schedule
 from .const_json_loader import ConstJson, const_json_loader
 
 SUPPLEMENTS = "data/gacha_opening_supplements.json"
+UP_SUPPLEMENTS = "data/gacha_opening_up_supplements.json"
 ROLE_PREFIX = "role:"
 ROLES = {"standard": ("DOUBLE", "标准选调")}
 
@@ -76,3 +77,10 @@ def pool_supplements(pool_id):
             if row is not None and role_problem(name) is None and plays_role(row, name):
                 char_ids.extend(stored_list(name))
     return char_ids
+
+
+def pool_up_supplements(pool_id):
+    if UP_SUPPLEMENTS not in const_json_loader:
+        return []
+    data = const_json_loader[UP_SUPPLEMENTS]
+    return data[pool_id].copy() if pool_id in data else []

@@ -617,10 +617,11 @@ def settle_opening_battle(player_data, summary):
     first_pass = stage["completeTimes"] == 0
     first_complete = stage["state"] < COMPLETE and complete_state == COMPLETE
     stage["state"] = max(stage["state"], complete_state)
-    stage["completeTimes"] += 1
+    stage["completeTimes"] += battle_times
     attempt.update(
         firstClear=first_pass,
         completeTimes=stage["completeTimes"],
+        settledBattleTimes=battle_times,
         killCnt=summary.get("killCnt", 0),
     )
     award_battle_rewards(

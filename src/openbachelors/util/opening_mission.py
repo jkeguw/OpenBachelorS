@@ -293,6 +293,7 @@ def update_side_story_missions(player_data, missions, timestamp, stages, counter
             achieved = any(stages.get(stage_id, {}).get("state", 0) >= threshold for stage_id in stage_ids)
             activity[mission_id] = mission_progress(2, 1, int(achieved))
         elif rule["template"] == "CompleteStageAct":
+            # Older profiles recorded bonus clears separately from completeTimes.
             count = sum(
                 stages.get(stage_id, {}).get("completeTimes", 0) + counters.get(f"SideStoryAutoDeploy:{stage_id}", 0)
                 for stage_id in stage_ids
@@ -471,23 +472,21 @@ def record_opening_battle_missions(player_data, attempt):
         return
     if state < 2:
         return
+    battle_times = attempt["settledBattleTimes"]
     events = {
-        "CompleteStageAnyType:2": 1,
+        "CompleteStageAnyType:2": battle_times,
         "EnemyKillInAnyStage": attempt["killCnt"],
     }
     battle_reward_window = None
     if state == 3:
-        events["CompleteStageAnyType:3"] = 1
+        events["CompleteStageAnyType:3"] = battle_times
         if is_side_story_stage(attempt["stageId"]):
             battle_reward_window = record_opening_side_story_medal_clear(player_data, attempt, int(faketime()))
-            extra_runs = attempt.get("battleTimes", 1) - 1
-            if extra_runs > 0:
-                events[f"SideStoryAutoDeploy:{attempt['stageId']}"] = extra_runs
     stage = const_json_loader[STAGE_TABLE]["stages"][attempt["stageId"]]
     if stage["bossMark"] and attempt["killCnt"]:
-        events["StageWithEnemyKill"] = 1
+        events["StageWithEnemyKill"] = battle_times
     if attempt["usedAssist"]:
-        events["StageWithAssistChar"] = 1
+        events["StageWithAssistChar"] = battle_times
     refresh_opening_missions(player_data, events, battle_reward_window=battle_reward_window)
 
 

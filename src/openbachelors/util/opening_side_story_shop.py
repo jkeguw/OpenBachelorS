@@ -96,12 +96,6 @@ def _owns_exclusive_item(player_data, item):
     return False
 
 
-def side_story_exchange_furniture():
-    for good in _side_story_goods():
-        if good["item"]["type"] == "FURN":
-            yield good["item"]
-
-
 def side_story_market_listing(player_data, timestamp):
     if not _market_open(player_data, timestamp):
         return {"result": 1, "error": "Activity rewards are unavailable"}

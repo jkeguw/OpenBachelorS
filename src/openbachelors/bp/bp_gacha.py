@@ -28,7 +28,7 @@ from ..util.helper import (
 from ..util.faketime import faketime
 from ..util.gacha_schedule import RETIRED_POOLS, history_catalog, is_schedulable, schedule_supported
 from ..util.gacha_schedule import pool_is_live as opening_pool_is_live
-from ..util.gacha_supplements import pool_supplements
+from ..util.gacha_supplements import pool_supplements, pool_up_supplements
 from ..util.opening_base_clock import sync_opening_base_clock
 from ..util.opening_draw_history import record_draw
 from ..util.opening_guide import is_opening_feature_unlocked
@@ -667,7 +667,14 @@ class AdvancedGachaSimpleManager(AdvancedGachaBasicManager):
         self.override_avail_char_info = self.get_override_avail_char_info()
 
         self.override_up_char_info = self.get_override_up_char_info()
-        self.opening_avail_char_info = self.get_opening_avail_char_info()
+        self.opening_avail_char_info = None
+        self.opening_up_char_info = None
+        if self.player_data.is_opening and schedule_supported():
+            up_supplements = pool_up_supplements(pool_id)
+            self.opening_avail_char_info = self.get_opening_avail_char_info(
+                (*pool_supplements(pool_id), *up_supplements)
+            )
+            self.opening_up_char_info = self.get_opening_up_char_info(up_supplements)
 
     def get_override_avail_char_info(self):
         gacha_data = const_json_loader[GACHA_DATA]
@@ -743,10 +750,7 @@ class AdvancedGachaSimpleManager(AdvancedGachaBasicManager):
         else:
             return gacha_data["normal_avail_char_info"]
 
-    def get_opening_avail_char_info(self):
-        if not self.player_data.is_opening or not schedule_supported():
-            return None
-        supplement_ids = pool_supplements(self.pool_id)
+    def get_opening_avail_char_info(self, supplement_ids):
         if not supplement_ids:
             return None
 
@@ -765,6 +769,28 @@ class AdvancedGachaSimpleManager(AdvancedGachaBasicManager):
                 ids.append(char_id)
         return ConstJson(available)
 
+    def get_opening_up_char_info(self, supplement_ids):
+        if not supplement_ids:
+            return None
+
+        characters = const_json_loader[CHARACTER_TABLE]
+        by_tier = {}
+        for char_id in supplement_ids:
+            by_tier.setdefault(characters[char_id]["rarity"], []).append(char_id)
+
+        rate_up = self.get_original_up_char_info().copy()
+        for tier, char_ids in by_tier.items():
+            original = rate_up.get(tier)
+            if original:
+                original_ids = original["char_id_lst"]
+                share = original["percent"] * len(original_ids)
+                char_ids = list(dict.fromkeys((*original_ids, *char_ids)))
+            else:
+                available = self.opening_avail_char_info[tier]["char_id_lst"].copy()
+                share = 1.0 if set(char_ids) == set(available) else 0.5
+            rate_up[tier] = {"char_id_lst": char_ids, "percent": share / len(char_ids)}
+        return ConstJson(rate_up)
+
     def get_avail_char_info(self):
         if self.opening_avail_char_info is not None:
             return self.opening_avail_char_info
@@ -773,6 +799,11 @@ class AdvancedGachaSimpleManager(AdvancedGachaBasicManager):
         return self.get_basic_avail_char_info()
 
     def get_up_char_info(self):
+        if self.opening_up_char_info is not None:
+            return self.opening_up_char_info
+        return self.get_original_up_char_info()
+
+    def get_original_up_char_info(self):
         if self.override_up_char_info is not None:
             return self.override_up_char_info
         gacha_data = const_json_loader[GACHA_DATA]
@@ -1041,7 +1072,7 @@ class AdvancedGachaDoubleManager(AdvancedGachaSimpleManager):
     def __init__(self, player_data, request_json, response, pool_id, gacha_type):
         super().__init__(player_data, request_json, response, pool_id, gacha_type)
 
-        up_char_info = self.get_up_char_info()
+        up_char_info = self.get_original_up_char_info()
 
         self.is_valid_pool = True
         if (
@@ -1056,7 +1087,7 @@ class AdvancedGachaDoubleManager(AdvancedGachaSimpleManager):
     def get_double_char_id_lst(self):
         double_char_id_lst_key = f"advanced_gacha_double_char_id_lst_{self.pool_id}"
         if double_char_id_lst_key not in self.player_data.extra_save.save_obj:
-            up_char_info = self.get_up_char_info()
+            up_char_info = self.get_original_up_char_info()
             char_id_lst = up_char_info[CharRarityRank.TIER_6.name]["char_id_lst"].copy()
             random.shuffle(char_id_lst)
             self.player_data.extra_save.save_obj[double_char_id_lst_key] = char_id_lst
@@ -1164,7 +1195,7 @@ class AdvancedGachaSingleManager(AdvancedGachaSimpleManager):
     def __init__(self, player_data, request_json, response, pool_id, gacha_type):
         super().__init__(player_data, request_json, response, pool_id, gacha_type)
 
-        up_char_info = self.get_up_char_info()
+        up_char_info = self.get_original_up_char_info()
 
         self.is_valid_pool = True
         if (
@@ -1631,7 +1662,8 @@ class AdvancedGachaLinkageManager(AdvancedGachaSimpleManager):
             self.state_rule = self.archived_pool["linkageRuleId"]
             self.guarantee_count = self.archived_pool["linkageParam"]["guaranteeTarget6Count"]
 
-        up_char_info = self.get_up_char_info()
+        # Opening rate-up additions do not participate in the original guarantees.
+        up_char_info = self.get_original_up_char_info()
 
         self.is_valid_pool = True
         if (
@@ -1801,6 +1833,21 @@ class AdvancedGachaLinkageManager(AdvancedGachaSimpleManager):
             },
         ]
 
+    def opening_five_star_guarantee_names(self):
+        tier = CharRarityRank.TIER_5.name
+        if (
+            not self.is_valid_pool or self.opening_up_char_info is None
+            or tier not in self.opening_up_char_info
+            or len(self.opening_up_char_info[tier]["char_id_lst"]) == len(self.linkage_tier_5_char_id_lst)
+        ):
+            return None
+        characters = const_json_loader[CHARACTER_TABLE]
+        return "或".join(characters[char_id]["name"] for char_id in self.linkage_tier_5_char_id_lst)
+
+    def describe_five_star_pair(self, original):
+        names = self.opening_five_star_guarantee_names()
+        return f"首次获得{names}时，下一名五星必为另一人，仅限一次。" if names else original
+
     def describe_linkage(self):
         if (
             self.archived_pool is not None
@@ -1811,10 +1858,13 @@ class AdvancedGachaLinkageManager(AdvancedGachaSimpleManager):
             target = const_json_loader[CHARACTER_TABLE][self.linkage_char_id]["name"]
             lines = [f"前{self.guarantee_count}次寻访必定能够获得干员【{target}】，仅限一次。"]
             if len(self.linkage_tier_5_char_id_lst) > 1:
-                lines.append("首次获得其中一名当期概率上升的5星干员后，下一名5星干员必定为另一名，仅限一次。")
+                lines.append(self.describe_five_star_pair("首次获得其中一名当期概率上升的5星干员后，下一名5星干员必定为另一名，仅限一次。"))
             lines.append("连续50次未获得6星干员后，每次寻访提高2%的6星出率。该计数独立于其他寻访。")
             return title, "\n".join(lines)
-        return "梦中舞会人偶寻访", "在<@linkageGa.title>【梦中舞会人偶寻访】</>中前<@limtedGa.percent>120</>次寻访必定能够获得干员<@linkageGa.charName>【丰川祥子】</>，仅限一次。\n在<@linkageGa.title>【梦中舞会人偶寻访】</>中首次获得任意一名当期概率上升的5星干员后，下一次获得5星干员时必定是另一名当期概率上升的5星干员，仅限一次。\n在<@linkageGa.title>【梦中舞会人偶寻访】</>中，如果连续<@limtedGa.percent>50</>次没有获得6星干员，则下一次获得6星干员的概率将从原本的<@limtedGa.percent>2%</>提升至<@limtedGa.percent>4%</>，如果该次还没有寻访到6星干员，则下一次寻访获得6星的概率由<@limtedGa.percent>4%</>提升到<@limtedGa.percent>6%</>。依此类推，每次提高<@limtedGa.percent>2%</>获得6星干员的概率，直至达到<@limtedGa.percent>100%</>时必定获得6星干员。\n在<@linkageGa.title>【梦中舞会人偶寻访】</>中没有获得6星干员的累计次数不会累计到其他任意寻访，该次数会因为<@linkageGa.title>【梦中舞会人偶寻访】</>的结束而清零。因为累计次数而增加的获得概率，不会应用于接下来其他任意寻访。"
+        five_star_pair = self.describe_five_star_pair(
+            "在<@linkageGa.title>【梦中舞会人偶寻访】</>中首次获得任意一名当期概率上升的5星干员后，下一次获得5星干员时必定是另一名当期概率上升的5星干员，仅限一次。"
+        )
+        return "梦中舞会人偶寻访", f"在<@linkageGa.title>【梦中舞会人偶寻访】</>中前<@limtedGa.percent>120</>次寻访必定能够获得干员<@linkageGa.charName>【丰川祥子】</>，仅限一次。\n{five_star_pair}\n在<@linkageGa.title>【梦中舞会人偶寻访】</>中，如果连续<@limtedGa.percent>50</>次没有获得6星干员，则下一次获得6星干员的概率将从原本的<@limtedGa.percent>2%</>提升至<@limtedGa.percent>4%</>，如果该次还没有寻访到6星干员，则下一次寻访获得6星的概率由<@limtedGa.percent>4%</>提升到<@limtedGa.percent>6%</>。依此类推，每次提高<@limtedGa.percent>2%</>获得6星干员的概率，直至达到<@limtedGa.percent>100%</>时必定获得6星干员。\n在<@linkageGa.title>【梦中舞会人偶寻访】</>中没有获得6星干员的累计次数不会累计到其他任意寻访，该次数会因为<@linkageGa.title>【梦中舞会人偶寻访】</>的结束而清零。因为累计次数而增加的获得概率，不会应用于接下来其他任意寻访。"
 
 
 class AdvancedGachaLinkageLoopManager(AdvancedGachaLinkageManager):
@@ -1888,12 +1938,13 @@ class AdvancedGachaLinkageLoopManager(AdvancedGachaLinkageManager):
 
     def describe_linkage(self):
         target = const_json_loader[CHARACTER_TABLE][self.target]["name"]
+        five_star_targets = self.opening_five_star_guarantee_names() or "当期概率上升的5星干员"
         description = [
             f"每{self.interval}次寻访必定能获得干员【{target}】，每次获得后重新累计次数。",
-            f"如果前{self.FEATURED_FIVE_THRESHOLD}次寻访没有获得当期概率上升的5星干员，下一名5星干员必定为当期概率上升的5星干员。",
+            f"如果前{self.FEATURED_FIVE_THRESHOLD}次寻访没有获得{five_star_targets}，下一名5星干员必定为其中一名。",
         ]
         if len(self.linkage_tier_5_char_id_lst) > 1:
-            description.append("首次获得其中一名当期概率上升的5星干员后，下一名5星干员必定为另一名，仅限一次。")
+            description.append(self.describe_five_star_pair("首次获得其中一名当期概率上升的5星干员后，下一名5星干员必定为另一名，仅限一次。"))
         description.append("连续50次未获得6星干员后，每次寻访提高2%的6星出率。该计数独立于其他寻访。")
         return self.title, "\n".join(description)
 
