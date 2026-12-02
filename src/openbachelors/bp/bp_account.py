@@ -22,12 +22,14 @@ from ..util.helper import get_username_by_token
 from ..util.faketime import faketime
 from ..util.opening_ap import refresh_expired_ap_supplies
 from ..util.opening_clue_transfer import refresh_opening_clue_flag
+from ..util.opening_cosmetic_progress import refresh_opening_retro_backgrounds
 from ..util.opening_equipment import refresh_opening_module_missions
 from ..util.opening_guide import refresh_opening_guide_progress
 from ..util.opening_mission import refresh_opening_missions
 from ..util.opening_profile_cosmetics import grant_opening_cosmetic
 from ..util.opening_quest import refresh_player_opening_ap, unlock_opening_stages
 from ..util.opening_recharge import refresh_opening_cash_progress
+from ..util.opening_recal_rune import refresh_opening_recal_rune
 from ..util.opening_retro import refresh_opening_retro_coins
 from ..util.opening_roguelike_recruit import refresh_opening_recruit_quotes
 from ..util.opening_signin import refresh_opening_daily_checkin
@@ -83,6 +85,8 @@ async def account_syncData(request: Request):
         if CELEBRATION_BACKGROUND_START <= t < CELEBRATION_BACKGROUND_END:
             grant_opening_cosmetic(player_data, "HOME_BACKGROUND", "bg_anniversary_1", t)
         refresh_opening_retro_coins(player_data, t)
+        refresh_opening_retro_backgrounds(player_data, t)
+        refresh_opening_recal_rune(player_data, t)
         refresh_opening_cash_progress(player_data)
         refresh_contract_wallet(player_data, t)
         unlock_opening_stages(player_data)

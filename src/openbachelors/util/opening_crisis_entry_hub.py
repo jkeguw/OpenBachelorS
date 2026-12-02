@@ -58,8 +58,8 @@ def vector_offsets(record):
     return pairs[0]
 
 
-def hub_layout(data):
-    """(object row position, record start, record size, key offset, value offset) of the entry_hub object."""
+def hub_record(data, address_key):
+    """Return the table row and byte range of a hub registered at a Unity address."""
     _, classes, first, count = object_rows(data)
     _, _, data_offset = unpack_from(">IQQ", data, 20)
     rows = [(first + i * ROW_SIZE, *unpack_from(ROW_FORMAT, data, first + i * ROW_SIZE)) for i in range(count)]
@@ -81,12 +81,18 @@ def hub_layout(data):
         pos += -pos % 4
         _, _, _, path_id = unpack_from("<iiiq", record, pos)
         pos += 20
-        if address == HUB_ADDRESS:
+        if address == address_key:
             path_ids.append(path_id)
     matches = [row for row in rows if len(path_ids) == 1 and row[1] == path_ids[0]]
     if len(matches) != 1:
         raise StockError("终端入口图索引缺少 entry_hub 对象。")
     row_pos, _, start, size, _ = matches[0]
+    return row_pos, data_offset, start, size
+
+
+def hub_layout(data):
+    """(object row position, record start, record size, key offset, value offset) of the entry_hub object."""
+    row_pos, data_offset, start, size = hub_record(data, HUB_ADDRESS)
     hub = data[data_offset + start:data_offset + start + size]
     keys, values = vector_offsets(hub)
     return row_pos, start, size, keys, values

@@ -5,6 +5,13 @@ from typing import NamedTuple
 from .const_json_loader import const_json_loader
 from .opening_building import ensure_opening_furniture_stock
 from .opening_gift_package_tickets import gift_package_ticket_ids
+from .opening_home_cosmetic_bundles import (
+    HOME_BUNDLE_PREFIX,
+    current_permanent_bundle_tab,
+    home_bundle_goods,
+    home_bundle_tabs,
+    missing_home_bundle_items,
+)
 from .opening_mission import (
     CONSUMABLE_REWARDS,
     ITEM_TABLE,
@@ -117,6 +124,14 @@ def bundle_on_sale(good, timestamp):
     return bundle_sale_window(good, timestamp) is not None
 
 
+def _normalize_permanent_bundle_tab(row, timestamp):
+    if timestamp is None or not any(tab in home_bundle_tabs() for tab in row.get("tab", ())):
+        return row
+    current = current_permanent_bundle_tab(timestamp)
+    tabs = list(dict.fromkeys(current if tab in home_bundle_tabs() else tab for tab in row["tab"]))
+    return {**row, "tab": [tab for tab in tabs if tab is not None]}
+
+
 def client_bundle(good, timestamp=None):
     if good["currencyUnit"] == "CASH":
         row = good.copy()
@@ -124,11 +139,11 @@ def client_bundle(good, timestamp=None):
         if row.pop("carouselWindow", False):
             row["startDateTime"], row["endDateTime"] = bundle_sale_window(good, timestamp)
         row["gpTicketIdList"] = gift_package_ticket_ids(good["goodId"])
-        return row
-    return good
+        return _normalize_permanent_bundle_tab(row, timestamp)
+    return _normalize_permanent_bundle_tab(good, timestamp)
 
 
-def opening_bundle_catalog(timestamp):
+def opening_bundle_catalog(timestamp, player_data=None):
     catalog = bundle_catalog()
     start = opening_shop_month(timestamp)
     daily = opening_monthly_card_daily_group(timestamp)
@@ -139,25 +154,28 @@ def opening_bundle_catalog(timestamp):
             "startDateTime": start,
             "endDateTime": opening_shop_month(start + MONTHLY_RESET_OFFSET + 32 * 86400) - 1,
             "packages": {
-                good_id: client_bundle(good)
+                good_id: client_bundle(good, timestamp)
                 for good_id, good in catalog["monthlyGroup"]["packages"].items()
             },
         },
         "monthlySub": [
-            {
+            _normalize_permanent_bundle_tab({
                 **{key: value for key, value in good.items() if key != "storeId"},
                 "dailyBonus": daily["items"].copy(),
                 "imgId": daily["imgId"],
                 "backId": daily["backId"],
-            }
+            }, timestamp)
             for good in catalog["monthlySub"]
         ],
-        "levelGP": catalog["levelGP"],
+        "levelGP": [_normalize_permanent_bundle_tab(good, timestamp) for good in catalog["levelGP"]],
         "oneTimeGP": [
             client_bundle(good, timestamp)
             for good in catalog["oneTimeGP"]
             if bundle_on_sale(good, timestamp)
-        ],
+        ] + (
+            [_normalize_permanent_bundle_tab(good, timestamp) for good in _available_home_bundles(player_data)]
+            if player_data is not None else []
+        ),
         "chooseGroup": [],
         "conditionChooseGroup": [],
         "condtionTriggerGroup": [],
@@ -182,6 +200,15 @@ def refresh_bundle_shop(profile, extra, timestamp):
     return gp
 
 
+def _available_home_bundles(player_data):
+    shop = player_data["shop"]["GP"]["oneTime"]
+    available = []
+    for good in home_bundle_goods().values():
+        if opening_good_remaining(shop, good) and (items := missing_home_bundle_items(player_data, good)):
+            available.append({**good, "items": items})
+    return available
+
+
 def opening_bundle_purchase_state(player_data, wanted, timestamp):
     shop = refresh_bundle_shop(player_data, player_data.extra_save.save_obj, timestamp)
     remaining = {}
@@ -193,6 +220,9 @@ def opening_bundle_purchase_state(player_data, wanted, timestamp):
                 remaining[good_id] = available
     if MONTHLY_CARD_GOOD_ID in wanted and can_buy_opening_monthly_card(player_data, timestamp):
         remaining[MONTHLY_CARD_GOOD_ID] = 1
+    for good in _available_home_bundles(player_data):
+        if good["goodId"] in wanted:
+            remaining[good["goodId"]] = 1
     return remaining
 
 
@@ -227,7 +257,12 @@ def grant_furniture_reward(player_data, reward, timestamp):
 
 
 def buy_opening_bundle(player_data, good_id, currency, timestamp):
-    entry = ("monthlySub", _monthly_card_good()) if good_id == MONTHLY_CARD_GOOD_ID else bundle_goods().get(good_id)
+    is_home_bundle = isinstance(good_id, str) and good_id.startswith(HOME_BUNDLE_PREFIX)
+    if is_home_bundle:
+        good = home_bundle_goods().get(good_id)
+        entry = ("oneTime", good) if good is not None else None
+    else:
+        entry = ("monthlySub", _monthly_card_good()) if good_id == MONTHLY_CARD_GOOD_ID else bundle_goods().get(good_id)
     if entry is None or entry[1]["currencyUnit"] != currency:
         raise ValueError("未找到该礼包的购买方式。")
     group, good = entry
@@ -237,6 +272,9 @@ def buy_opening_bundle(player_data, good_id, currency, timestamp):
     status = player_data["status"]
     if status["level"] < good.get("playerLevel", 1):
         raise ValueError("博士等级尚未达到礼包购买条件。")
+    rewards = missing_home_bundle_items(player_data, good) if is_home_bundle else good["items"]
+    if is_home_bundle and not rewards:
+        raise ValueError("已拥有该礼包的全部装扮。")
     if group == "monthlySub":
         if not can_buy_opening_monthly_card(player_data, timestamp):
             raise ValueError("月卡剩余有效期已达到续期限制。")
@@ -261,7 +299,7 @@ def buy_opening_bundle(player_data, good_id, currency, timestamp):
         shop[group]["info"] = history
 
     items = []
-    for reward in good["items"]:
+    for reward in rewards:
         if good_id == NEWCOMER_MONTHLY_CARD_GOOD_ID and reward["type"] == "MCARD_VOUCHER":
             for upfront in _monthly_card_good()["items"]:
                 grant_mission_reward(player_data, upfront, items)

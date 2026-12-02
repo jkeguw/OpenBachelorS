@@ -383,6 +383,8 @@ def pool_schedule_response(schedule):
 
 @router.get("/api/overlays")
 async def overlays():
+    from ..util.opening_home_cosmetic_assets import home_cosmetic_overlay_items
+
     configured = await asyncio.to_thread(gacha_schedule.load_configured_schedule)
     gate = gacha_schedule.schedule_gate()
     items = await asyncio.to_thread(stock_base.overlay_items, configured, gate)
@@ -390,6 +392,7 @@ async def overlays():
     for item in local_items:
         stock_base.log_off(item["id"], item["reason"])
     items.extend(local_items)
+    items.extend(home_cosmetic_overlay_items())
     reopen = await side_story_reopen_settings()
     if reopen["configuredBattleEndTime"] is not None:
         item_id = f"activity-reopen:{ACTIVITY_ID}"

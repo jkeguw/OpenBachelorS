@@ -756,7 +756,7 @@ async def shop_getGPGoodList(player_data, request: Request):
     if player_data.is_opening:
         now = int(faketime())
         refresh_bundle_shop(player_data, player_data.extra_save.save_obj, now)
-        return opening_bundle_catalog(now)
+        return opening_bundle_catalog(now, player_data)
     response = {
         "weeklyGroup": {},
         "monthlyGroup": {},

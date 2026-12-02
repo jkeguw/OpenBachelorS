@@ -12,7 +12,7 @@ from ..const.json_const import true, false, null
 from ..const.filepath import CONFIG_JSON, VERSION_JSON, VERSION_WINDOWS_JSON
 from ..util.const_json_loader import const_json_loader
 from ..util import (
-    gacha_bundle, gacha_schedule, opening_crisis_assets, opening_side_story_assets,
+    gacha_bundle, gacha_schedule, opening_crisis_assets, opening_home_cosmetic_assets, opening_side_story_assets,
     opening_side_story_reopen, opening_weekly_supply, runtime_assets, stock_base,
 )
 from ..util.runtime_announcement import BRANCH, CHINA_TIME, format_china_time, read_runtime_announcement
@@ -88,6 +88,10 @@ async def prepare_android_assets(*, reopen=_SAVED_REOPEN, save_settings=True):
         result = await bp_assetbundle.prepare_managed_publication(version["resVersion"])
         if not isinstance(result, bp_assetbundle.DownloadAssetResult.SendFile):
             raise HTTPException(status_code=503, detail="Managed asset publication is incomplete")
+    if gacha_schedule.schedule_supported():
+        version["resVersion"] = await asyncio.to_thread(
+            opening_home_cosmetic_assets.publish_home_cosmetic_assets, version["resVersion"],
+        )
     use_saved = reopen is _SAVED_REOPEN
     window = opening_side_story_reopen.configured_reopen() if use_saved else reopen
     if window is None:

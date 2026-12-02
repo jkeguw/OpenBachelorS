@@ -1,3 +1,5 @@
+from functools import cache
+
 from ..const.filepath import RETRO_TABLE, ZONE_TABLE
 from .const_json_loader import const_json_loader
 from .faketime import faketime
@@ -134,6 +136,37 @@ def _retro_zone_stages(zone_ids):
         stage_id: stage for stage_id, stage in stages
         if stage["zoneId"] in zone_ids and _is_battle_stage(stage)
     }
+
+
+@cache
+def opening_retro_first_areas():
+    retro = const_json_loader[RETRO_TABLE]
+    zones = const_json_loader[ZONE_TABLE]["zones"]
+    activities = retro["retroActList"]
+    first_zones = {
+        zone_id: retro_id
+        for zone_id, retro_id in retro["zoneToRetro"]
+        if zone_id in zones and zones[zone_id]["zoneIndex"] == 0
+        and zones[zone_id]["type"] in ("SIDESTORY", "BRANCHLINE")
+        and activities[retro_id]["customActType"] != MAINLINE_RETRO_TYPE
+    }
+    areas = {}
+    for _, stage in retro["stageList"]:
+        zone_id = stage["zoneId"]
+        if (
+            zone_id in first_zones and stage["difficulty"] == "NORMAL"
+            and not stage["isStoryOnly"] and _is_battle_stage(stage)
+        ):
+            areas.setdefault(first_zones[zone_id], set()).add(stage["stageId"])
+    return tuple(
+        (activities[retro_id]["startTime"], frozenset(stages))
+        for retro_id, stages in areas.items()
+    )
+
+
+@cache
+def opening_retro_first_area_stages():
+    return frozenset(stage for _, stages in opening_retro_first_areas() for stage in stages)
 
 
 def opened_retro_stages(player_data):
