@@ -11,7 +11,20 @@ from .admin_players import existing_player_path, load_existing_player
 from .const_json_loader import const_json_loader
 from .faketime import faketime
 from .opening_drops import STATUS_REWARD_FIELDS, grant_battle_item
-from .opening_mission import ITEM_TABLE, grant_mission_reward
+from .opening_gift_package_tickets import GIFT_PACKAGE_TICKETS
+from .opening_item_use import (
+    MATERIAL_VOUCHER_CATALOG,
+    NEWCOMER_VOUCHER_DATA,
+    VOUCHER_CATALOG,
+    is_fixed_material_voucher,
+)
+from .opening_mission import (
+    DAY_SECONDS,
+    ITEM_TABLE,
+    OPENING_RENAME_CARD_IDS,
+    grant_mission_consumable,
+    grant_mission_reward,
+)
 from .opening_profile_cosmetics import (
     COSMETIC_TYPES,
     CosmeticGrantResult,
@@ -23,6 +36,7 @@ from .opening_save import (
     get_opening_profile_lock,
     write_opening_profile,
 )
+from .opening_shop_bundles import grant_furniture_reward
 from .operator_reward import award_opening_operator
 from .skin_reward import grant_opening_skin
 
@@ -42,11 +56,22 @@ ITEM_REWARD_TYPES = STATUS_REWARD_FIELDS.keys() | {
     "AP_SUPPLY",
     "CARD_EXP",
     "DIAMOND",
+    "EPGS_COIN",
     "EXTERMINATION_AGENT",
     "MATERIAL",
     "REP_COIN",
+    "RETRO_COIN",
     "SOCIAL_PT",
     "TKT_TRY",
+    "VOUCHER_ELITE_II_4",
+    "VOUCHER_ELITE_II_5",
+    "VOUCHER_ELITE_II_6",
+    "VOUCHER_LEVELMAX_4",
+    "VOUCHER_LEVELMAX_5",
+    "VOUCHER_LEVELMAX_6",
+    "VOUCHER_SKILL_SPECIALLEVELMAX_4",
+    "VOUCHER_SKILL_SPECIALLEVELMAX_5",
+    "VOUCHER_SKILL_SPECIALLEVELMAX_6",
 }
 
 
@@ -58,11 +83,43 @@ def is_playable_operator(char_id, character):
     )
 
 
+def mail_item_ids_by_type(item_table):
+    depot_vouchers = const_json_loader[VOUCHER_CATALOG]
+    material_choices = {
+        item_id for item_id, voucher in depot_vouchers
+        if voucher["voucherType"] == "MATERIAL_VOUCHER"
+    }
+    timestamp = int(faketime())
+    return {
+        "GIFTPACKAGE_TKT": GIFT_PACKAGE_TICKETS.values(),
+        "MATERIAL_ISSUE_VOUCHER": material_choices,
+        "OPTIONAL_VOUCHER_PICK": material_choices,
+        "RENAMING_CARD": OPENING_RENAME_CARD_IDS,
+        "UNI_COLLECTION": item_table["uniCollectionInfo"],
+        "VOUCHER_CGACHA": const_json_loader[NEWCOMER_VOUCHER_DATA]["sixStarGroups"],
+        "VOUCHER_FULL_POTENTIAL": {
+            voucher["itemId"] for _, voucher in item_table["fullPotentialCharacters"]
+            if 0 < voucher["ts"] <= timestamp
+        },
+        "VOUCHER_MGACHA": {
+            item_id for item_id, voucher in const_json_loader[MATERIAL_VOUCHER_CATALOG]
+            if is_fixed_material_voucher(voucher)
+        },
+        "VOUCHER_PICK": {
+            item_id for item_id, voucher in depot_vouchers
+            if voucher["voucherType"] == "CHAR_VOUCHER" and voucher["itemType"] == "CHAR"
+        },
+    }
+
+
 def catalog_entries(kind):
     if kind == "item":
-        for item_id, item in const_json_loader[ITEM_TABLE]["items"]:
-            if item["itemType"] in ITEM_REWARD_TYPES:
-                yield {"id": item_id, "name": item["name"], "type": item["itemType"]}
+        item_table = const_json_loader[ITEM_TABLE]
+        item_ids_by_type = mail_item_ids_by_type(item_table)
+        for item_id, item in item_table["items"]:
+            item_type = item["itemType"]
+            if item_type in ITEM_REWARD_TYPES or item_id in item_ids_by_type.get(item_type, ()):
+                yield {"id": item_id, "name": item["name"], "type": item_type}
         building = const_json_loader[BUILDING_DATA]
         for item_id, item in building["customData"]["furnitures"]:
             yield {"id": item_id, "name": item["name"], "type": "FURN"}
@@ -136,9 +193,12 @@ def normalize_attachments(attachments):
             catalog[kind] = {entry["id"]: entry["type"] for entry in catalog_entries(kind)}
         if item_id not in catalog[kind]:
             raise ValueError(f"不支持发放此附件：{item_id}")
+        item_type = catalog[kind][item_id]
+        if item_type == "UNI_COLLECTION" and count != 1:
+            raise ValueError("单项家具收藏包附件的数量必须为一")
         seen.add((kind, item_id))
         result.append(
-            {"kind": kind, "id": item_id, "count": count, "type": catalog[kind][item_id]}
+            {"kind": kind, "id": item_id, "count": count, "type": item_type}
         )
     return result
 
@@ -251,6 +311,13 @@ def claim_player_admin_mail(player_data, mail_id):
                 status["ap"] += count
             elif item_type == "TKT_TRY":
                 player_data["status"]["practiceTicket"] += count
+            elif item_type == "RETRO_COIN":
+                player_data["retro"]["coin"] += count
+            elif item_type == "UNI_COLLECTION":
+                grant_furniture_reward(player_data, item, timestamp)
+            elif item_type == "VOUCHER_CGACHA":
+                # The 30-day validity starts when the recipient claims the voucher.
+                grant_mission_consumable(player_data, item_id, count, timestamp + 30 * DAY_SECONDS)
             elif not grant_battle_item(player_data, item):
                 grant_mission_reward(player_data, item, rewards)
                 continue

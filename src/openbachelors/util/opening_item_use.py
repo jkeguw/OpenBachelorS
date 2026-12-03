@@ -2,6 +2,8 @@ from .const_json_loader import const_json_loader
 
 
 VOUCHER_CATALOG = "data/depot_vouchers.json"
+MATERIAL_VOUCHER_CATALOG = "data/depot_material_vouchers.json"
+NEWCOMER_VOUCHER_DATA = "data/depot_newcomer_random_vouchers.json"
 
 
 class ItemUseError(ValueError):
@@ -13,6 +15,10 @@ def depot_voucher_definition(item_id):
         return None
     catalog = const_json_loader[VOUCHER_CATALOG]
     return catalog[item_id].copy() if item_id in catalog else None
+
+
+def is_fixed_material_voucher(voucher):
+    return len(voucher["pool"]) == voucher["pickNum"] == 1
 
 
 def _require_positive_count(count):

@@ -3,14 +3,18 @@ from fastapi.responses import JSONResponse
 
 from ..util.const_json_loader import const_json_loader
 from ..util.faketime import faketime
-from ..util.opening_item_use import ItemUseError, consume_opening_consumable
+from ..util.opening_item_use import (
+    MATERIAL_VOUCHER_CATALOG,
+    ItemUseError,
+    consume_opening_consumable,
+    is_fixed_material_voucher,
+)
 from ..util.opening_mission import grant_mission_reward
 from ..util.player_data import player_data_decorator
 from .bp_mission import require_opening_missions
 
 
 router = APIRouter()
-MATERIAL_VOUCHER_CATALOG = "data/depot_material_vouchers.json"
 
 
 def _material_voucher_definition(item_id):
@@ -55,7 +59,7 @@ async def depot_useMaterialVoucher(player_data, request: Request):
         if voucher is None:
             raise ItemUseError("未找到该物资补给凭证")
         # The multi-item captures provide candidates only. Their draw weights are unknown.
-        if len(voucher["pool"]) != 1 or voucher["pickNum"] != 1:
+        if not is_fixed_material_voucher(voucher):
             raise ItemUseError("该补给的随机规则尚未确认")
         inst_id = payload.get("instId")
         if not isinstance(inst_id, str) or not inst_id:

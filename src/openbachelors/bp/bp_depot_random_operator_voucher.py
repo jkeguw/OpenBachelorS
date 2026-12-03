@@ -7,14 +7,13 @@ from ..const.filepath import CHARACTER_TABLE
 from ..util.const_json_loader import const_json_loader
 from ..util.faketime import faketime
 from ..util.helper import str_tag_cn_dict
-from ..util.opening_item_use import ItemUseError, consume_opening_consumable
+from ..util.opening_item_use import NEWCOMER_VOUCHER_DATA, ItemUseError, consume_opening_consumable
 from ..util.operator_reward import award_opening_operator
 from ..util.player_data import player_data_decorator
 from .bp_mission import require_opening_missions
 
 
 router = APIRouter()
-NEWCOMER_VOUCHER_DATA = "data/depot_newcomer_random_vouchers.json"
 RARITY_WEIGHTS = {6: 2, 5: 8, 4: 50, 3: 40}
 PICK_COUNT = 10
 
