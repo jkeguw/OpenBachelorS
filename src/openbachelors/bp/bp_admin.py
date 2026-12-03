@@ -5,11 +5,12 @@ from datetime import datetime, timezone
 from ipaddress import ip_address
 from pathlib import Path
 from typing import Literal
+from urllib.parse import quote
 from zipfile import BadZipFile, ZipFile
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import (
     BaseModel, ConfigDict, Field, FiniteFloat, StrictBool, StrictInt, ValidationError, create_model,
 )
@@ -310,6 +311,24 @@ async def player_roster(player_id: str):
         return {"operators": await admin_players.get_player_roster(player_id)}
     except FileNotFoundError as error:
         raise HTTPException(status_code=404, detail="找不到此玩家的开荒存档。") from error
+
+
+@router.get("/api/players/{player_id}/export")
+async def export_player(player_id: str):
+    try:
+        snapshot = await admin_players.get_player_snapshot(player_id)
+        content = (json.dumps(snapshot, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8")
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=404, detail="找不到此玩家的开荒存档。") from error
+    except (OSError, KeyError, TypeError, ValueError) as error:
+        logger.warning("Could not export opening profile: %s", error)
+        raise HTTPException(status_code=500, detail="导出玩家数据失败。") from error
+
+    filename = quote(f"OpenBachelorS-player-{player_id}.json", safe="")
+    return Response(content, media_type="application/json", headers={
+        "Content-Disposition": f"attachment; filename*=UTF-8''{filename}",
+        "Cache-Control": "no-store",
+    })
 
 
 @router.get("/api/players/{player_id}/shop-bundle-limits")

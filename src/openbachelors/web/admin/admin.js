@@ -367,6 +367,10 @@ el("refresh-roster").addEventListener("click", loadRoster);
 identityPlayer.addEventListener("change", async () => {
   const request = ++identityRequest;
   const target = identityPlayer.value;
+  const exportPlayer = el("export-player");
+  exportPlayer.hidden = !target;
+  if (target) exportPlayer.href = "/admin/api/players/" + encodeURIComponent(target) + "/export";
+  else exportPlayer.removeAttribute("href");
   rosterSearch.value = "";
   loadRoster();
   identityName.value = identityNumber.value = "";

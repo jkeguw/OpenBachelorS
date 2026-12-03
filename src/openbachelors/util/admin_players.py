@@ -80,6 +80,13 @@ async def get_player_identity(player_id):
         return player_identity(player_id, profile_status(profile))
 
 
+async def get_player_snapshot(player_id):
+    path = existing_player_path(player_id)
+    async with get_opening_profile_lock(path):
+        profile = await load_existing_player(path)
+    return profile_view(profile).copy()
+
+
 async def get_player_roster(player_id):
     path = existing_player_path(player_id)
     async with get_opening_profile_lock(path):
