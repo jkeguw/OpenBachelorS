@@ -18,8 +18,12 @@ from .skin_reward import player_owns_skin
 from .stock_base import log_off
 
 
-def _market_open(player_data, timestamp):
-    return side_story_can_enter(player_data) and side_story_rewards_open(timestamp) and bool(side_story_token_id())
+def _market_open(player_data, timestamp, activity_id=ACTIVITY_ID):
+    return (
+        side_story_can_enter(player_data)
+        and side_story_rewards_open(timestamp, activity_id)
+        and bool(side_story_token_id(activity_id))
+    )
 
 
 def _side_story_goods():
@@ -96,23 +100,24 @@ def _owns_exclusive_item(player_data, item):
     return False
 
 
-def side_story_market_listing(player_data, timestamp):
-    if not _market_open(player_data, timestamp):
+def side_story_market_listing(player_data, timestamp, activity_id=ACTIVITY_ID):
+    if not _market_open(player_data, timestamp, activity_id):
         return {"result": 1, "error": "Activity rewards are unavailable"}
-    shop_id = side_story_shop_id()
+    shop_id = side_story_shop_id(activity_id)
     shop = side_story_wallet(player_data, shop_id)
     goods = {}
-    for good in _side_story_goods():
+    for good in (_side_story_goods() if activity_id == ACTIVITY_ID else ()):
         # The client subtracts purchases from the listed total. Items owned from another source have no receipt.
         if _owns_exclusive_item(player_data, good["item"]) and opening_good_remaining(shop, good) == good["availCount"]:
             good = {**good, "availCount": 0}
         goods[good["goodId"]] = good
     group_id = f"{shop_id}_stage_1"
-    start, end = side_story_reward_window()
+    start, end = side_story_reward_window(activity_id)
+    shop_names = {ACTIVITY_ID: "星光集市", "act45side": "卡尔顿美术馆"}
     return {
         "data": {
-            "shopId": shop_id, "shopName": "星光集市", "type": "SHOP_RARITY_GROUP",
-            "price": {"id": side_story_token_id(), "type": "ACTIVITY_ITEM", "count": 1},
+            "shopId": shop_id, "shopName": shop_names.get(activity_id, ""), "type": "SHOP_RARITY_GROUP",
+            "price": {"id": side_story_token_id(activity_id), "type": "ACTIVITY_ITEM", "count": 1},
             "shopGroup": {group_id: {
                 "shopGroupId": group_id, "sortId": 1, "preGroup": None,
                 "bkgIconId": None, "lockDesc": None, "shopGood": goods, "progressGoods": {},

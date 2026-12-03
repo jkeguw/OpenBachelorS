@@ -29,6 +29,7 @@ from ..util.opening_mission import (
 )
 from ..util.opening_equipment import (
     award_opening_battle_trust,
+    opening_squad_equipment_available,
     record_opening_module_battle,
     record_opening_module_replay,
     remember_opening_battle_squad,
@@ -54,7 +55,10 @@ async def quest_squadFormation(player_data, request: Request):
     request_json = await request.json()
 
     squad_id = request_json["squadId"]
-    player_data["troop"]["squads"][squad_id]["slots"] = request_json["slots"]
+    slots = request_json["slots"]
+    if player_data.is_opening and not opening_squad_equipment_available(player_data, slots):
+        return battle_error("Squad module is unavailable")
+    player_data["troop"]["squads"][squad_id]["slots"] = slots
     if player_data.is_opening:
         refresh_opening_missions(player_data)
 
@@ -280,14 +284,19 @@ async def quest_saveBattleReplay(player_data, request: Request):
     stage_id = player_data.extra_save.save_obj["cur_stage_id"]
 
     battle_replay = request_json["battleReplay"]
+    if player_data.is_opening:
+        attempt = player_data.extra_save.save_obj.get(BATTLE_ATTEMPT_KEY)
+        if (
+            not attempt or attempt["stageId"] != stage_id or attempt["battleId"] != request_json.get("battleId")
+            or attempt["practice"] or attempt.get("completeState") != 3 or attempt.get("moduleReplayRecorded")
+        ):
+            return response
 
     await player_data.battle_replay_manager.save_battle_replay(stage_id, battle_replay)
 
     player_data["dungeon"]["stages"][stage_id]["hasBattleReplay"] = 1
     if player_data.is_opening:
-        attempt = player_data.extra_save.save_obj.get(BATTLE_ATTEMPT_KEY)
-        if attempt and attempt["stageId"] == stage_id and not attempt.get("moduleReplayRecorded"):
-            record_opening_module_replay(player_data, attempt, decode_battle_replay(battle_replay))
+        record_opening_module_replay(player_data, attempt, decode_battle_replay(battle_replay))
 
     return response
 

@@ -4,7 +4,7 @@ from fastapi.responses import JSONResponse
 from ..const.filepath import CHARACTER_TABLE
 from ..util.const_json_loader import const_json_loader
 from ..util.faketime import faketime
-from ..util.opening_growth import update_operator_skills_and_skin
+from ..util.opening_growth import promote_opening_operator, update_operator_skills_and_skin
 from ..util.opening_item_use import ItemUseError, consume_opening_consumable
 from ..util.opening_mission import (
     record_opening_mission_progress,
@@ -85,8 +85,7 @@ async def charBuild_evolveCharUseItem(player_data, request: Request):
         char, inst_id, _ = _training_target(
             player_data, payload, ELITE_II_VOUCHER_RARITIES, "charInstId", "instId"
         )
-        old_phase = char["evolvePhase"]
-        if old_phase not in (0, 1):
+        if char["evolvePhase"] not in (0, 1):
             raise ItemUseError("invalid_evolve_phase")
         consume_opening_consumable(
             player_data, payload["itemId"], inst_id, 1, int(faketime())
@@ -94,9 +93,6 @@ async def charBuild_evolveCharUseItem(player_data, request: Request):
     except ItemUseError as error:
         return opening_growth_error(str(error))
 
-    char["evolvePhase"] = 2
-    char["level"] = 1
-    char["exp"] = 0
-    update_operator_skills_and_skin(char, old_phase=old_phase)
+    promote_opening_operator(player_data, char, 2)
     refresh_opening_missions(player_data)
     return {}

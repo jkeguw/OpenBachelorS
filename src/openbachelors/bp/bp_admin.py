@@ -102,7 +102,8 @@ class WeeklySupplyDraft(BaseModel):
 class SideStoryReopenDraft(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    battleEndTime: StrictInt | None
+    activityId: Literal["act56side", "act45side", "act54side", "act32side"] | None = None
+    battleEndTime: StrictInt | None = None
 
 
 AssistDraft = create_model(
@@ -208,19 +209,31 @@ async def update_side_story_reopen(draft: SideStoryReopenDraft):
     from ..util.opening_side_story_assets import reopen_publication_ready
 
     async with side_story_reopen_lock:
+        if not draft.model_fields_set:
+            raise HTTPException(status_code=422, detail="请选择当前活动。")
+        activity_id = draft.activityId
+        if "activityId" not in draft.model_fields_set and draft.battleEndTime is not None:
+            activity_id = ACTIVITY_ID
         try:
-            window = build_reopen_window(draft.battleEndTime) if draft.battleEndTime is not None else None
+            if activity_id is None:
+                if draft.battleEndTime is not None:
+                    raise ValueError("官方默认活动使用官服结束时间。")
+                window = None
+            else:
+                if draft.battleEndTime is None:
+                    raise ValueError("请选择本地活动的关卡结束时间。")
+                window = build_reopen_window(draft.battleEndTime, activity_id)
         except ValueError as error:
             raise HTTPException(status_code=422, detail=str(error)) from error
         version = await prepare_android_assets(reopen=window)
         res_version = version["resVersion"]
         if window is not None and not await asyncio.to_thread(reopen_publication_ready, res_version, window):
-            raise HTTPException(status_code=503, detail="活动资源尚未发布，原重开设置仍有效。")
+            raise HTTPException(status_code=503, detail="活动资源尚未发布，当前活动设置仍有效。")
         try:
-            await asyncio.to_thread(apply_reopen_setting, window, res_version)
+            apply_reopen_setting(window, res_version)
         except OSError as error:
             logger.warning("Could not save the side-story reopening setting: %s", error)
-            raise HTTPException(status_code=500, detail="保存活动重开时间失败。") from error
+            raise HTTPException(status_code=500, detail="保存当前活动失败。") from error
         return await side_story_reopen_settings()
 
 
@@ -413,8 +426,8 @@ async def overlays():
     items.extend(local_items)
     items.extend(home_cosmetic_overlay_items())
     reopen = await side_story_reopen_settings()
-    if reopen["configuredBattleEndTime"] is not None:
-        item_id = f"activity-reopen:{ACTIVITY_ID}"
+    if reopen["configuredActivityId"] is not None:
+        item_id = f"activity-reopen:{reopen['configuredActivityId']}"
         reason = reopen["unavailableReason"]
         if reason is not None:
             stock_base.log_off(item_id, reason)

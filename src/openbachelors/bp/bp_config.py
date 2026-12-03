@@ -103,13 +103,16 @@ async def prepare_android_assets(*, reopen=_SAVED_REOPEN, save_settings=True):
             raise HTTPException(status_code=503, detail=str(error)) from error
         if opening_side_story_reopen.configured_reopen() == window:
             opening_side_story_assets.report_reopen_problem(window, str(error))
-        return version
-    opening_side_story_assets.report_reopen_problem(window, None)
-    if use_saved and save_settings:
-        opening_side_story_reopen.record_reopen_publication(window, reopened_version)
-        if opening_side_story_reopen.configured_reopen() != window:
+    else:
+        if not use_saved or opening_side_story_reopen.configured_reopen() == window:
+            opening_side_story_assets.report_reopen_problem(window, None)
+            if use_saved and save_settings:
+                opening_side_story_reopen.record_reopen_publication(window, reopened_version)
+            version["resVersion"] = reopened_version
             return version
-    version["resVersion"] = reopened_version
+
+    if existing := opening_side_story_reopen.active_reopen_version():
+        version["resVersion"] = existing
     return version
 
 

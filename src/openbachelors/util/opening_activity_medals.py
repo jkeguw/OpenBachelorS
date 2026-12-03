@@ -9,7 +9,7 @@ from .opening_medals import (
 )
 from .opening_side_story import (
     ACTIVITY_ID,
-    is_side_story_stage,
+    side_story_stage_activity,
     side_story_reward_window,
     side_story_stage_is_open,
     side_story_token_id,
@@ -59,7 +59,7 @@ def record_opening_side_story_medal_spend(player_data, amount, timestamp):
 
 def _battle_reward_window(activity, attempt, timestamp):
     stage_id = attempt["stageId"]
-    if attempt["practice"] or not is_side_story_stage(stage_id):
+    if attempt["practice"] or side_story_stage_activity(stage_id) != ACTIVITY_ID:
         return None
     original_end = activity["endTime"]
     battle_end = attempt.get("sideStoryBattleEnd", original_end)
@@ -256,7 +256,7 @@ def _legacy_progress(player_data, activity, timestamp):
     progress["threeStar"] = {
         stage_id: timestamp
         for stage_id, row in player_data["dungeon"]["stages"]
-        if is_side_story_stage(stage_id) and stage_id in stages and row["state"] >= 3
+        if side_story_stage_activity(stage_id) == ACTIVITY_ID and stage_id in stages and row["state"] >= 3
     }
 
     missions = player_data["mission"]["missions"]

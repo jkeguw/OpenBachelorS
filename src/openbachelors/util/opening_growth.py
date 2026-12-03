@@ -40,7 +40,7 @@ def meets_phase_level(char, condition):
     return (char["evolvePhase"], char["level"]) >= (required_phase, condition["level"])
 
 
-def update_operator_skills_and_skin(char, old_phase=None):
+def update_operator_skills_and_skin(char, old_phase=None, *, module_missions=None):
     from .opening_equipment import initialize_opening_equipment
 
     character_table = const_json_loader[CHARACTER_TABLE]
@@ -82,7 +82,7 @@ def update_operator_skills_and_skin(char, old_phase=None):
                 node[skin_field] = skin_map[phase_id]
 
     if old_phase is not None:
-        initialize_opening_equipment(char)
+        initialize_opening_equipment(char, missions=module_missions)
 
 
 def upgrade_opening_operator(player_data, char, exp_mats):
@@ -158,11 +158,22 @@ def evolve_opening_operator(player_data, char, target_phase):
     materials = collect_material_cost(phases[target_phase]["evolveCost"].copy())
     if not spend_upgrade_cost(player_data, materials, gold):
         return "not_enough_evolve_materials_or_gold"
+    promote_opening_operator(player_data, char, target_phase)
+    return None
+
+
+def promote_opening_operator(player_data, char, target_phase):
+    from .opening_equipment import refresh_opening_module_missions
+
+    old_phase = char["evolvePhase"]
     char["evolvePhase"] = target_phase
     char["level"] = 1
     char["exp"] = 0
-    update_operator_skills_and_skin(char, old_phase=phase)
-    return None
+    update_operator_skills_and_skin(
+        char, old_phase=old_phase, module_missions=player_data["equipment"]["missions"]
+    )
+    if target_phase == 2:
+        refresh_opening_module_missions(player_data)
 
 
 def boost_opening_potential(player_data, char, target_rank, item_id):

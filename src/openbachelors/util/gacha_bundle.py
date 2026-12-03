@@ -19,6 +19,7 @@ from .runtime_assets import generated_path
 from .stock_base import PARSE_ERRORS, StockError
 
 OPEN_LABEL = "本地开放中"
+COMPRESSION_MASK = 0x3F
 _database = (None, None)
 
 
@@ -61,11 +62,14 @@ def read_directory(bundle):
     # The base bundle has an LZ4 index and game-specific LZ4 blocks.
     header = bundle.index(b"\0", bundle.index(b"\0", 12) + 1) + 1
     _, compressed, _, flags = unpack_from(">QIII", bundle, header)
-    cursor = (header + 35) & ~15
+    legacy = bundle[8:12] == b"\x00\x00\x00\x06" and b"\x002017." in bundle[12:header]
+    start = header + 20 if legacy else (header + 35) & ~15
+    cursor = len(bundle) - compressed if flags & 0x80 else start
     index = bundle[cursor:cursor + compressed]
-    if flags & 63:
+    if flags & COMPRESSION_MASK:
         index = decode_lz4(index, swapped=False)
-    return header, index, (cursor + compressed + 15) & ~15
+    data = start if flags & 0x80 else cursor + compressed
+    return header, index, data if legacy else (data + 15) & ~15
 
 
 def bundle_cab(bundle):
@@ -86,7 +90,8 @@ def read_bundle(bundle):
         data = bytearray()
         block_count = unpack_from(">I", index, 16)[0]
         for block in range(block_count):
-            size, compressed, codec = unpack_from(">IIH", index, 20 + block * 10)
+            size, compressed, flags = unpack_from(">IIH", index, 20 + block * 10)
+            codec = flags & COMPRESSION_MASK
             chunk = bundle[cursor:cursor + compressed]
             cursor += compressed
             chunk = decode_lz4(chunk, swapped=codec == 4) if codec else chunk
@@ -203,9 +208,11 @@ def build_asset(source, schedule):
 def pack_asset(name, header, directory, data, *, stable=False):
     # Ship a stored UnityFS block inside a compressed download archive.
     index = bytes(16) + pack(">IIIH", 1, len(data), len(data), 0) + directory
-    prefix_size = (len(header) + 35) & ~15
-    index_size = (len(index) + 15) & ~15
-    header += pack(">QIII", prefix_size + index_size + len(data), len(index), len(index), 0x240)
+    legacy = header[8:12] == b"\x00\x00\x00\x06" and b"\x002017." in header[12:]
+    prefix_size = len(header) + 20 if legacy else (len(header) + 35) & ~15
+    index_size = len(index) if legacy else (len(index) + 15) & ~15
+    flags = 0x40 if legacy else 0x240
+    header += pack(">QIII", prefix_size + index_size + len(data), len(index), len(index), flags)
     bundle = header.ljust(prefix_size, b"\0") + index.ljust(index_size, b"\0") + data
     result = io.BytesIO()
     with ZipFile(result, "w", ZIP_DEFLATED) as archive:

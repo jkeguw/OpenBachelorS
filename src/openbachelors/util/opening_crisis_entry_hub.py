@@ -141,9 +141,21 @@ def extend_hub(record, key, address, keys, values):
 
 def build_asset(source, key, address):
     header, directory, data = read_hub(Path(source))
-    row_pos, start, size, keys, values = check_layout(directory, data)
+    return _build_hub(entry_name(), header, directory, data, key, address)
+
+
+def build_bundle(name, bundle, key, address, *, hub_address=HUB_ADDRESS):
+    return _build_hub(name, *read_bundle(bundle), key, address, hub_address=hub_address)
+
+
+def _build_hub(name, header, directory, data, key, address, *, hub_address=HUB_ADDRESS):
+    nodes, = unpack_from(">I", directory)
+    if nodes not in (1, 2):
+        raise StockError("活动入口图索引的资源目录结构与预期不符。")
+    row_pos, data_offset, start, size = hub_record(data, hub_address)
     _, cab_size, data_offset = unpack_from(">IQQ", data, 20)
     hub = data[data_offset + start:data_offset + start + size]
+    keys, values = vector_offsets(hub)
     record = extend_hub(hub, key, address, keys, values)
 
     # Move only entry_hub. The original textures still reference unchanged offsets in resS.
@@ -154,7 +166,8 @@ def build_asset(source, key, address):
     pack_into("<QI", cab, row_pos + 8, start - data_offset, len(record))
 
     directory = bytearray(directory)
-    res_node = directory.index(0, 24) + 1
     pack_into(">Q", directory, 12, len(cab))
-    pack_into(">Q", directory, res_node, len(cab))
-    return pack_asset(entry_name(), header, directory, cab + data[cab_size:])
+    if nodes == 2:
+        res_node = directory.index(0, 24) + 1
+        pack_into(">Q", directory, res_node, len(cab))
+    return pack_asset(name, header, directory, cab + data[cab_size:], stable=True)

@@ -25,6 +25,7 @@ const stageDropForm = el("stage-drop-form");
 const stageDropMultiplier = el("stage-drop-multiplier");
 const weeklySupplySwitch = el("weekly-supply-enabled");
 const sideStoryReopenForm = el("side-story-reopen-form");
+const sideStoryActivity = el("side-story-activity");
 const sideStoryBattleEnd = el("side-story-battle-end");
 const sideStoryReopenReset = el("side-story-reopen-reset");
 let sending = false;
@@ -917,37 +918,70 @@ function chinaTimeInput(timestamp) {
   return Number.isFinite(date.getTime()) ? date.toISOString().slice(0, 19) : "";
 }
 
-async function updateSideStoryReopen(battleEndTime) {
+function sideStoryActivityInfo(id) {
+  return sideStoryReopenSettings?.activities.find((activity) => activity.id === id);
+}
+
+function sideStoryBattleEndTime() {
+  return Date.parse(`${sideStoryBattleEnd.value}+08:00`) / 1000;
+}
+
+function renderSideStoryReopenControls() {
+  const activity = sideStoryActivityInfo(sideStoryActivity.value);
+  const disabled = sideStoryReopenBusy || !sideStoryReopenSettings;
+  sideStoryActivity.disabled = disabled;
+  sideStoryBattleEnd.disabled = disabled || !activity;
+  sideStoryReopenForm.querySelector('button[type="submit"]').disabled = disabled;
+  sideStoryReopenReset.disabled = disabled || !sideStoryReopenSettings.configuredActivityId;
+  el("side-story-reopen-window").hidden = !activity;
+  el("side-story-history-hint").hidden = !activity || activity.id === "act56side";
+  const minEnd = activity ? activity.originalBattleEndTime + 1 : null;
+  sideStoryBattleEnd.min = chinaTimeInput(minEnd);
+  const requestedEnd = sideStoryBattleEndTime();
+  const rewardEnd = activity && Number.isSafeInteger(requestedEnd) && requestedEnd >= minEnd
+    ? chinaTimeInput(requestedEnd + activity.rewardDuration).replace("T", " ") : "";
+  note("side-story-reward-end", rewardEnd ? `领奖与兑换至 ${rewardEnd}（UTC+8）` : "领奖期沿用该活动原有长度。");
+}
+
+async function updateSideStoryReopen(draft) {
   if (sideStoryReopenBusy) return;
   sideStoryReopenBusy = true;
-  const save = sideStoryReopenForm.querySelector('button[type="submit"]');
-  sideStoryBattleEnd.disabled = save.disabled = sideStoryReopenReset.disabled = true;
-  const saving = battleEndTime !== undefined;
-  note("side-story-reopen-status", saving ? "发布资源中…" : "读取中…");
+  const saving = draft !== undefined;
+  const name = saving ? sideStoryActivityInfo(draft.activityId)?.name : null;
+  renderSideStoryReopenControls();
+  note("side-story-reopen-status", saving ? (name ? `正在发布「${name}」…` : "正在切回官方默认…") : "读取中…");
   try {
     sideStoryReopenSettings = saving
-      ? await api("side-story-reopen", "PUT", { battleEndTime })
+      ? await api("side-story-reopen", "PUT", draft)
       : await api("side-story-reopen");
-    const { configuredBattleEndTime, rewardEndTime, unavailableReason } = sideStoryReopenSettings;
+    const { activities, configuredActivityId, activeActivityId, configuredBattleEndTime, resVersion, unavailableReason } = sideStoryReopenSettings;
+    sideStoryActivity.replaceChildren(
+      new Option("默认当前官方活动", ""),
+      ...activities.map((activity) => new Option(activity.name, activity.id)),
+    );
+    sideStoryActivity.value = configuredActivityId ?? "";
     sideStoryBattleEnd.value = chinaTimeInput(configuredBattleEndTime);
-    const rewardEnd = chinaTimeInput(rewardEndTime).replace("T", " ");
+    const activeName = sideStoryActivityInfo(activeActivityId)?.name ?? "默认当前官方活动";
+    note("side-story-active", `当前生效：${activeName}${resVersion ? ` · 资源版本 ${resVersion}` : ""}`);
     if (unavailableReason) note("side-story-reopen-status", unavailableReason, true);
-    else note("side-story-reopen-status", rewardEnd ? `领奖与兑换至 ${rewardEnd}（UTC+8）` : "使用活动原时段。");
+    else note("side-story-reopen-status", saving ? "已应用，请完全退出并重新打开游戏。" : "");
   } catch (error) {
     note("side-story-reopen-status", error.message, true);
   } finally {
     sideStoryReopenBusy = false;
-    sideStoryBattleEnd.disabled = save.disabled = !sideStoryReopenSettings;
-    sideStoryReopenReset.disabled = sideStoryReopenSettings?.configuredBattleEndTime == null;
+    renderSideStoryReopenControls();
   }
 }
 
+sideStoryActivity.addEventListener("change", renderSideStoryReopenControls);
+sideStoryBattleEnd.addEventListener("input", renderSideStoryReopenControls);
 sideStoryReopenForm.addEventListener("submit", (event) => {
   event.preventDefault();
-  const timestamp = Date.parse(`${sideStoryBattleEnd.value}+08:00`) / 1000;
-  if (Number.isSafeInteger(timestamp)) updateSideStoryReopen(timestamp);
+  const activityId = sideStoryActivity.value || null;
+  const battleEndTime = activityId ? sideStoryBattleEndTime() : null;
+  if (!activityId || Number.isSafeInteger(battleEndTime)) updateSideStoryReopen({ activityId, battleEndTime });
 });
-sideStoryReopenReset.addEventListener("click", () => updateSideStoryReopen(null));
+sideStoryReopenReset.addEventListener("click", () => updateSideStoryReopen({ activityId: null }));
 
 function assistToggle(key, label) {
   const box = document.createElement("input");

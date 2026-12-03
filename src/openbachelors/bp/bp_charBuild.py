@@ -22,7 +22,7 @@ from ..util.opening_mission import (
     record_opening_mission_progress,
     refresh_opening_missions,
 )
-from ..util.opening_equipment import select_opening_equipment, upgrade_opening_module
+from ..util.opening_equipment import active_equipment_node, select_opening_equipment, upgrade_opening_module
 
 router = APIRouter()
 
@@ -137,12 +137,18 @@ async def charBuild_setEquipment(player_data, request: Request):
 
     char_num_id = request_json["charInstId"]
     equip_id = request_json["equipId"]
-    if player_data.is_opening and equip_id:
+    if player_data.is_opening:
         char = get_owned_operator(player_data, char_num_id)
         if char is None:
             return opening_growth_error("operator_not_owned")
-        if not select_opening_equipment(char, equip_id):
+        template_id = request_json.get("templateId")
+        node, _ = active_equipment_node(char, template_id)
+        if node is None:
+            return opening_growth_error("module_unavailable")
+        if equip_id and not select_opening_equipment(char, equip_id, template_id):
             return opening_growth_error("module_is_locked")
+        node["currentEquip"] = equip_id
+        return {}
 
     if (
         "currentTmpl" in player_data["troop"]["chars"][str(char_num_id)]
@@ -173,7 +179,10 @@ async def charBuild_upgradeEquipment(player_data, request: Request):
     error = upgrade_opening_module(
         player_data, char, payload.get("templateId"), payload["equipId"], level
     )
-    return opening_growth_error(error) if error else {"result": 0}
+    if error:
+        return opening_growth_error(error)
+    refresh_opening_missions(player_data)
+    return {"result": 0}
 
 
 @router.post("/charBuild/setCharVoiceLan")

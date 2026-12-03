@@ -20,12 +20,15 @@ from .opening_retro import (
     unlock_mainline_retro_blocks,
 )
 from .opening_side_story import (
+    MOON_NORMAL_ZONE,
+    collect_moon_cards,
     current_side_story_battle_end,
     is_side_story_stage,
     is_side_story_token,
     refresh_side_story_entry,
     side_story_battle_token,
     side_story_can_enter,
+    side_story_stage_activity,
     side_story_stage_is_open,
 )
 from .opening_story_review import refresh_opening_story_review
@@ -404,9 +407,8 @@ def start_opening_battle(player_data, request_json):
         return battle_error("A newer battle has already started")
 
     timestamp = int(faketime())
-    side_story_end = (
-        current_side_story_battle_end() if isinstance(stage_id, str) and is_side_story_stage(stage_id) else None
-    )
+    activity_id = side_story_stage_activity(stage_id) if isinstance(stage_id, str) else None
+    side_story_end = current_side_story_battle_end(activity_id) if activity_id else None
     stage = get_opening_stage(player_data, stage_id, timestamp, side_story_end=side_story_end)
     if stage is None or stage["isStoryOnly"]:
         return battle_error("Stage is unavailable for battle")
@@ -633,6 +635,8 @@ def settle_opening_battle(player_data, summary):
     if first_complete:
         rewards = first_battle_rewards(stage_config, "COMPLETE")
         award_first_battle_rewards(player_data, rewards, response, timestamp)
+    if stage_config["zoneId"] == MOON_NORMAL_ZONE and stage_config["apCost"] > 0:
+        collect_moon_cards(player_data, battle_times)
     response["unlockStages"] = unlock_opening_stages(
         player_data, stage_id, first_clear=first_pass
     )

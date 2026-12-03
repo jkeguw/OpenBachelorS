@@ -26,7 +26,7 @@ from ..util.opening_building_medals import refresh_opening_building_medals
 from ..util.opening_campaign import reconcile_opening_campaign_medals
 from ..util.opening_clue_transfer import refresh_opening_clue_flag
 from ..util.opening_cosmetic_progress import refresh_opening_retro_backgrounds
-from ..util.opening_equipment import refresh_opening_module_missions
+from ..util.opening_equipment import initialize_opening_equipment, refresh_opening_module_missions
 from ..util.opening_story_review import refresh_opening_story_review
 from ..util.opening_guide import refresh_opening_guide_progress
 from ..util.opening_handbook import refresh_opening_handbook_medals
@@ -111,6 +111,9 @@ async def account_syncData(request: Request):
         refresh_contract_wallet(player_data, t)
         unlock_opening_stages(player_data)
         refresh_opening_story_review(player_data, t)
+        module_missions = player_data["equipment"]["missions"]
+        for _, char in player_data["troop"]["chars"]:
+            initialize_opening_equipment(char, missions=module_missions)
         refresh_opening_module_missions(player_data)
         refresh_opening_handbook_medals(player_data, t)
         refresh_opening_missions(player_data)

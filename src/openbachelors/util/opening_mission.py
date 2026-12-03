@@ -1,6 +1,6 @@
 from copy import deepcopy
 
-from ..const.filepath import ACTIVITY_TABLE, BUILDING_DATA, CHARACTER_TABLE, RES_EXCEL_DIRPATH, STAGE_TABLE
+from ..const.filepath import ACTIVITY_TABLE, BUILDING_DATA, CHARACTER_TABLE, RES_EXCEL_DIRPATH, STAGE_TABLE, UNIEQUIP_TABLE
 from .const_json_loader import ConstJson, ConstJsonLike, const_json_loader
 from .faketime import faketime
 from .opening_activity_medals import (
@@ -23,14 +23,14 @@ from .opening_profile_cosmetics import (
 )
 from .opening_side_story import (
     ACTIVITY_ID,
+    active_side_story_id,
     grant_side_story_token,
     is_side_story_stage,
     side_story_can_enter,
-    side_story_rewards_open,
+    side_story_reward_window,
     side_story_shop_id,
     side_story_token_id,
 )
-from .opening_side_story_reopen import reopened_reward_end
 from .skin_reward import grant_opening_skin
 from .stock_base import log_off
 
@@ -226,6 +226,8 @@ def regular_mission_value(player_data, rule, counters, stages):
         return int(param[1]), counters.get(template, 0)
     if template in ("StageWithEnemyKill", "StageWithAssistChar"):
         return int(param[-1]), counters.get(template, 0)
+    if template == "HasEquipment":
+        return int(param[-1]), count_opening_mission_equipment(player_data, param[1], param[2])
     if rule["templateType"] == "0" and template in (
         "UpgradeChar", "UpgradeSkill", "VisitBuilding",
         "GainIntimacy", "RecoverCharBaseAp", "AdvancedGacha", "WorkshopExBonus", "UpgradeSpecialization",
@@ -233,6 +235,27 @@ def regular_mission_value(player_data, rule, counters, stages):
     ):
         return int(param[-1]), counters.get(template, 0)
     return 1, 0
+
+
+def count_opening_mission_equipment(player_data, stars, levels):
+    from .opening_modes import operator_module_nodes
+
+    definitions = const_json_loader[UNIEQUIP_TABLE]["equipDict"]
+    characters = const_json_loader[CHARACTER_TABLE]
+    rarities = {f"TIER_{star}" for star in stars.split("^")}
+    valid_levels = {int(level) for level in levels.split("^")}
+    unlocked = set()
+    for _, char in player_data["troop"]["chars"]:
+        char_id = char["charId"]
+        if char["evolvePhase"] < 2 or char_id not in characters or characters[char_id]["rarity"] not in rarities:
+            continue
+        for _, node in operator_module_nodes(char):
+            unlocked.update(
+                equip_id for equip_id, equip in node["equip"]
+                if not equip["locked"] and equip["level"] in valid_levels and equip_id in definitions
+                and definitions[equip_id]["type"] == "ADVANCED" and definitions[equip_id]["itemCost"]
+            )
+    return len(unlocked)
 
 
 def update_regular_bucket(player_data, bucket, rules, counters, stages):
@@ -266,23 +289,24 @@ def mainline_outfit_mission_groups():
             yield group_id, rules
 
 
-def side_story_mission_rules(timestamp):
-    if not side_story_rewards_open(timestamp):
+def side_story_mission_rules(timestamp, activity_id=ACTIVITY_ID):
+    window = side_story_reward_window(activity_id)
+    if window is None or not window[0] <= timestamp <= window[1]:
         return {}
     table = const_json_loader[ACTIVITY_TABLE]
-    group = next((group for _, group in table["missionGroup"] if group["id"] == ACTIVITY_ID), None)
-    if group is None or not group["startTs"] <= timestamp <= reopened_reward_end(group["endTs"]):
+    group = next((group for _, group in table["missionGroup"] if group["id"] == activity_id), None)
+    if group is None or group["startTs"] > timestamp:
         return {}
-    rules = {rule["id"]: rule for _, rule in table["missionData"] if rule["missionGroup"] == ACTIVITY_ID}
+    rules = {rule["id"]: rule for _, rule in table["missionData"] if rule["missionGroup"] == activity_id}
     return {mission_id: rules[mission_id] for _, mission_id in group["missionIds"] if mission_id in rules}
 
 
-def active_side_story_missions(player_data, timestamp):
-    return side_story_mission_rules(timestamp) if side_story_can_enter(player_data) else {}
+def active_side_story_missions(player_data, timestamp, activity_id=ACTIVITY_ID):
+    return side_story_mission_rules(timestamp, activity_id) if side_story_can_enter(player_data) else {}
 
 
 def update_side_story_missions(player_data, missions, timestamp, stages, counters):
-    rules = active_side_story_missions(player_data, timestamp)
+    rules = active_side_story_missions(player_data, timestamp, active_side_story_id())
     if not rules:
         return
     activity = missions.setdefault("ACTIVITY", {})
@@ -340,6 +364,15 @@ def update_opening_missions(player_data, mission, timestamp, counters):
         if rule["type"] == "MAIN" and main.get(mission_id, {}).get("state") != 3:
             update_regular_bucket(player_data, main, (rule,), lifetime, stages)
             break
+
+    group = table["missionGroups"]["sub_g_20001"]
+    if main.get(group["preMissionGroup"], {}).get("state") == 3:
+        sub = missions.setdefault("SUB", {})
+        rules = (table["missions"][mission_id] for _, mission_id in group["missionIds"])
+        update_regular_bucket(player_data, sub, rules, lifetime, stages)
+        mission["missionGroups"]["sub_g_20001"] = int(all(
+            sub[mission_id]["state"] == 3 for _, mission_id in group["missionIds"]
+        ))
 
     retro = missions.setdefault("RETRO", {})
     for _, rules in mainline_outfit_mission_groups():
@@ -634,16 +667,16 @@ def grant_side_story_furniture(player_data, reward, items):
 
 
 def claim_opening_side_story_missions(player_data, activity_id, mission_ids):
-    if activity_id != ACTIVITY_ID:
+    if activity_id != active_side_story_id():
         return []
     timestamp = int(faketime())
-    rules = active_side_story_missions(player_data, timestamp)
+    rules = active_side_story_missions(player_data, timestamp, activity_id)
     if not rules:
         return []
     refresh_opening_missions(player_data, evaluate_medals=False)
     activity = player_data["mission"]["missions"]["ACTIVITY"]
-    token_id = side_story_token_id()
-    shop_exists = bool(side_story_shop_id())
+    token_id = side_story_token_id(activity_id)
+    shop_exists = bool(side_story_shop_id(activity_id))
     items = []
     claimed = False
     for mission_id in mission_ids:
@@ -676,7 +709,8 @@ def claim_opening_side_story_missions(player_data, activity_id, mission_ids):
             else:
                 grant_mission_reward(player_data, reward, items)
         mission["state"] = 3
-        record_opening_side_story_medal_claim(player_data, mission_id, timestamp)
+        if activity_id == ACTIVITY_ID:
+            record_opening_side_story_medal_claim(player_data, mission_id, timestamp)
         claimed = True
     if claimed:
         refresh_opening_mission_medals(player_data, timestamp)

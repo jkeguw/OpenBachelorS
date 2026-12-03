@@ -7,7 +7,7 @@ from ..const.filepath import CHARACTER_TABLE, CHAR_PATCH_TABLE, RES_EXCEL_DIRPAT
 from .const_json_loader import const_json_loader
 from .helper import encode_stage_id
 from .opening_growth import spend_upgrade_cost
-from .opening_side_story import is_side_story_stage, side_story_local_rewards, side_story_stage_is_open
+from .opening_side_story import side_story_local_rewards, side_story_stage_activity, side_story_stage_is_open
 
 
 MODULE_PROGRESS = "opening_module_missions"
@@ -34,7 +34,7 @@ MISSION_TARGET_PARAMETER = {
 }
 
 STAGE_MODULE_MISSIONS = {
-    "EquipmentCharKilledStage", "EquipmentDamageStage", "EquipmentDamageTypeStage",
+    "EquipmentCharKilledStage", "EquipmentDamageStage", "EquipmentDamageTypeStage", "EquipmentDeployOneNoEvac",
     "EquipmentElementBurstStage", "EquipmentEventStageKill",
     "EquipmentEventStageMore", "EquipmentSkillCastStage", "EquipmentSquadNoAnyDead",
     "EquipmentSquadNum", "EquipmentSquadPos", "EquipmentSquadPro", "EquipmentSquadProEx",
@@ -53,7 +53,14 @@ def active_equipment_node(char, template_id):
     return char, char["charId"]
 
 
-def initialize_opening_equipment(char):
+def equipment_definition_for_form(form, equip_id):
+    table = const_json_loader[UNIEQUIP_TABLE]
+    if form in table["charEquip"] and any(choice == equip_id for _, choice in table["charEquip"][form]):
+        return table["equipDict"][equip_id]
+    return None
+
+
+def initialize_opening_equipment(char, *, missions=None):
     if char["evolvePhase"] < 2:
         return
     table = const_json_loader[UNIEQUIP_TABLE]
@@ -67,30 +74,27 @@ def initialize_opening_equipment(char):
         slots = node["equip"]
         for _, equip_id in by_form[form]:
             definition = table["equipDict"][equip_id]
-            if definition["isSpecialEquip"]:
-                continue
             initial = definition["type"] == "INITIAL"
             if equip_id not in slots:
                 # The client renders a level-one preview even for locked modules.
                 slots[equip_id] = {"hide": 0, "locked": int(not initial), "level": 1}
+                if initial and ("currentEquip" not in node or not node["currentEquip"]):
+                    node["currentEquip"] = equip_id
             elif slots[equip_id]["level"] < 1:
                 slots[equip_id]["level"] = 1
                 slots[equip_id]["locked"] = int(not initial)
-            if initial and ("currentEquip" not in node or not node["currentEquip"]):
-                node["currentEquip"] = equip_id
+            if missions is not None and slots[equip_id]["locked"]:
+                # An omitted objective appears complete to the client.
+                for _, mission_id in definition["missionList"]:
+                    if mission_id not in missions:
+                        rule = table["missionList"][mission_id]
+                        missions[mission_id] = {"value": 0, "target": module_mission_target(rule)}
 
 
 def upgrade_opening_module(player_data, char, template_id, equip_id, level):
     node, form = active_equipment_node(char, template_id)
-    definitions = const_json_loader[UNIEQUIP_TABLE]["equipDict"]
-    if node is None or equip_id not in definitions:
-        return "module_unavailable"
-    equip = definitions[equip_id]
-    if (
-        equip["type"] != "ADVANCED" or equip["isSpecialEquip"]
-        or equip["charId"] not in (char["charId"], form)
-        or (equip["tmplId"] and equip["tmplId"] != form)
-    ):
+    equip = equipment_definition_for_form(form, equip_id)
+    if node is None or equip is None or equip["type"] != "ADVANCED" or not equip["itemCost"]:
         return "module_unavailable"
     requirement = int(equip["unlockEvolvePhase"][-1]), equip["unlockLevel"]
     if (char["evolvePhase"], char["level"]) < requirement:
@@ -118,29 +122,44 @@ def upgrade_opening_module(player_data, char, template_id, equip_id, level):
     if not spend_upgrade_cost(player_data, materials, gold):
         return "not_enough_module_materials"
     slots[equip_id] = {"hide": 0, "locked": 0, "level": level}
-    from .opening_modes import has_opening_tower_pass
-
-    if has_opening_tower_pass(player_data):
-        player_data["tower"]["outer"]["hasTowerPass"] = 1
+    if level == 1:
+        node["currentEquip"] = equip_id
     return None
 
 
-def select_opening_equipment(char, equip_id):
-    node, form = active_equipment_node(char, None)
+def opening_equipment_available(char, equip_id, template_id=None):
+    if char["evolvePhase"] < 2:
+        return False
+    node, form = active_equipment_node(char, template_id)
+    equip = equipment_definition_for_form(form, equip_id)
+    if node is None or equip is None:
+        return False
     slots = node["equip"]
     if equip_id in slots:
-        return not slots[equip_id]["locked"]
-    table = const_json_loader[UNIEQUIP_TABLE]["equipDict"]
-    if equip_id not in table:
+        return not slots[equip_id]["locked"] and slots[equip_id]["level"] > 0
+    return equip["type"] == "INITIAL"
+
+
+def select_opening_equipment(char, equip_id, template_id=None):
+    if not opening_equipment_available(char, equip_id, template_id):
         return False
-    equip = table[equip_id]
-    if (
-        equip["type"] != "INITIAL"
-        or equip["charId"] not in (char["charId"], form)
-        or (equip["tmplId"] and equip["tmplId"] != form)
-    ):
-        return False
-    slots[equip_id] = {"hide": 0, "locked": 0, "level": 1}
+    node, _ = active_equipment_node(char, template_id)
+    if equip_id not in node["equip"]:
+        node["equip"][equip_id] = {"hide": 0, "locked": 0, "level": 1}
+    return True
+
+
+def opening_squad_equipment_available(player_data, slots):
+    owned = player_data["troop"]["chars"]
+    for slot in slots:
+        if not slot:
+            continue
+        selections = {slot.get("currentTmpl"): slot.get("currentEquip")}
+        selections.update((form, patch.get("currentEquip")) for form, patch in (slot.get("tmpl") or {}).items())
+        instance = str(slot["charInstId"])
+        for form, equip in selections.items():
+            if equip and (instance not in owned or not opening_equipment_available(owned[instance], equip, form)):
+                return False
     return True
 
 
@@ -154,6 +173,7 @@ def remember_opening_battle_squad(player_data, attempt, squad, squad_id=None, as
         return
     owned = player_data["troop"]["chars"]
     members = {}
+    eligible = []
     for slot in squad["slots"]:
         if not slot or str(slot["charInstId"]) not in owned:
             continue
@@ -161,7 +181,10 @@ def remember_opening_battle_squad(player_data, attempt, squad, squad_id=None, as
         char = owned[instance]
         _, form = active_equipment_node(char, slot.get("currentTmpl"))
         members[instance] = form or char["charId"]
+        if form is not None and char["evolvePhase"] >= 2:
+            eligible.append(instance)
     attempt["moduleSquad"] = members
+    attempt["moduleEligible"] = eligible
     if isinstance(assist, dict):
         slots = assist.get("assistCharList") or []
         index = assist.get("assistSlotIndex", 0)
@@ -217,10 +240,10 @@ def award_opening_battle_trust(player_data, attempt, summary):
     completed = attempt["completeState"] >= 3
     amount = stage["completeFavor" if completed else "passFavor"]
     boost = ()
-    if is_side_story_stage(attempt["stageId"]) and side_story_stage_is_open(
+    if (activity_id := side_story_stage_activity(attempt["stageId"])) and side_story_stage_is_open(
         stage, attempt["stageConfigTs"], battle_end=attempt.get("sideStoryBattleEnd"),
     ):
-        data = side_story_local_rewards()
+        data = side_story_local_rewards(activity_id)
         if data is not None:
             boost = data["favorOperators"].copy()
     add_opening_squad_trust(troop, squad, amount, battle_times=attempt["settledBattleTimes"], boost=boost)
@@ -298,8 +321,15 @@ def battle_counter(stats, field, **expected):
 
 def extra_battle_count(stats, key):
     counters = stats.get("extraBattleInfo")
-    count = counters.get(key) if isinstance(counters, dict) else None
-    return count if type(count) is int and count > 0 else 0
+    if not isinstance(counters, dict):
+        return 0
+    keys = (key,) if key in counters else dict.fromkeys(key.split(";"))
+    total = 0
+    for counter in keys:
+        count = counters.get(counter)
+        if type(count) is int and count > 0:
+            total += count
+    return total
 
 
 def actor_totals(stats, counter, actors):
@@ -455,7 +485,8 @@ def record_dobermann_module_battle(player_data, attempt, squad):
 
 def record_opening_module_battle(player_data, attempt, summary):
     squad = attempt.get("moduleSquad", {})
-    if not squad or attempt["practice"] or attempt["completeState"] < 2:
+    eligible = attempt.get("moduleEligible", ())
+    if not eligible or attempt["practice"] or attempt["completeState"] < 2:
         return
     stats = opening_battle_stats(summary)
     for field, expected in (("charStats", list), ("skillTrigStats", list), ("extraBattleInfo", dict)):
@@ -465,7 +496,8 @@ def record_opening_module_battle(player_data, attempt, summary):
     if not isinstance(deployments, dict):
         deployments = {}
     table = const_json_loader[UNIEQUIP_TABLE]
-    for inst_id, char_id in squad.items():
+    for inst_id in eligible:
+        char_id = squad[inst_id]
         if not (
             deployments.get(char_id) or deployments.get(inst_id)
             or battle_counter(stats, "charStats", charId=char_id, counterType="SPAWN")
@@ -523,7 +555,8 @@ def record_opening_module_replay(player_data, attempt, replay):
     deployed = replay_deployment_order(journal)
     if deployed is None:
         return
-    own = set(attempt.get("moduleSquad", {}).values())
+    squad = attempt.get("moduleSquad", {})
+    own = {squad[instance] for instance in attempt.get("moduleEligible", ())}
     rules = const_json_loader[UNIEQUIP_TABLE]["missionList"]
     for mission_id in matching_replay_missions(own, deployed, attempt.get("moduleNoEvac", ())):
         add_module_mission_count(player_data, mission_id, 1, module_mission_target(rules[mission_id]))
@@ -578,7 +611,7 @@ def backfill_ordered_module_replays(player_data):
             for _, equip_id in table["charEquip"][char_id]
             for _, mission_id in table["equipDict"][equip_id]["missionList"]
         ):
-            owned[instance] = char_id
+            owned[instance] = char
     if not owned:
         return
 
@@ -606,11 +639,15 @@ def backfill_ordered_module_replays(player_data):
         deployed = replay_deployment_order(journal)
         if not deployed:
             continue
-        own = {
-            owned[inst_id] for member in squad
-            if isinstance(member, dict) and member.get("isAssistChar") is False
-            and (inst_id := str(member.get("charInstId"))) in owned
-        }
+        own = set()
+        for member in squad:
+            if not isinstance(member, dict) or member.get("isAssistChar") is not False or member.get("phase") != 2:
+                continue
+            char = owned.get(str(member.get("charInstId")))
+            if char is not None:
+                _, form = active_equipment_node(char, member.get("tmplId") or char["charId"])
+                if form is not None:
+                    own.add(form)
         recovered.update(set(matching_replay_missions(own, deployed)))
     # The saved replay represents at most one verified clear per stage.
     for mission_id, count in recovered.items():

@@ -142,6 +142,15 @@ def opening_furniture_catalog(timestamp):
     groups.update(carousel_groups)
     local_goods, local_issues = local_furniture_catalog(furniture, goods, timestamp)
     goods.update(local_goods)
+    for good_id, good in goods.items():
+        if good["priceDia"] != 0 or good["priceCoin"] <= 0:
+            continue
+        item = furniture[good["furniId"]]
+        diamond = item["priceDia"] if "priceDia" in item else 0
+        if type(diamond) is not int or diamond <= 0:
+            # Match the observed shop price bands: https://www.taptap.cn/moment/288056105492286780
+            diamond = max(1, (good["priceCoin"] + 100) // 200)
+        goods[good_id] = {**good.copy(), "priceDia": diamond}
     issues = {f"shop-furniture:{key}": reason for key, reason in carousel_issues.items()}
     issues.update((f"shop-local-furniture:{key}", reason) for key, reason in local_issues.items())
     return goods, groups, issues

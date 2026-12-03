@@ -8,10 +8,11 @@ from threading import Lock
 from zipfile import BadZipFile, ZipFile
 
 from ..const.filepath import ACTIVITY_TABLE, STAGE_TABLE, ZONE_TABLE
-from . import gacha_bundle, gacha_schedule, opening_crisis_assets, runtime_assets, stock_base as stock
+from . import gacha_bundle, gacha_schedule, opening_crisis_assets, opening_crisis_entry_hub, runtime_assets, stock_base as stock
 from .const_json_loader import const_json_loader
 from .helper import get_asset_filename
-from .opening_side_story_reopen import ACTIVITY_ID, side_story_basic
+from .opening_side_story_reopen import ACTIVITY_ID, ReopenWindow, side_story_basic
+from .opening_side_story_history import HistoricalAssets
 
 
 ITEM_ID = f"activity-reopen:{ACTIVITY_ID}"
@@ -23,6 +24,7 @@ _unavailable = None
 
 @dataclass(frozen=True)
 class _Windows:
+    activity_id: str
     start: int
     battle_end: int
     reward_end: int
@@ -37,13 +39,13 @@ class _Windows:
     stages: dict[str, tuple[int, int]]
 
 
-def _windows():
+def _windows(activity_id=ACTIVITY_ID):
     activity = const_json_loader[ACTIVITY_TABLE]
-    basic = side_story_basic()
+    basic = side_story_basic(activity_id)
     if basic is None:
-        raise stock.StockError(f"当前活动表缺少 {ACTIVITY_ID}。")
-    missions = [row for _, row in activity["missionGroup"] if row["id"] == ACTIVITY_ID]
-    themes = [row for _, row in activity["actThemes"] if row["type"] == "ACTIVITY" and row["funcId"] == ACTIVITY_ID]
+        raise stock.StockError(f"当前活动表缺少 {activity_id}。")
+    missions = [row for _, row in activity["missionGroup"] if row["id"] == activity_id]
+    themes = [row for _, row in activity["actThemes"] if row["type"] == "ACTIVITY" and row["funcId"] == activity_id]
     mission = stock.only(missions, "活动任务组")
     theme = stock.only(themes, "活动入口主题")
     battle_end, reward_end = basic["endTime"], basic["rewardEndTime"]
@@ -51,7 +53,7 @@ def _windows():
         raise stock.StockError("活动入口或任务组窗口与活动基础窗口不一致。")
     stage_table = const_json_loader[STAGE_TABLE]
     zone_table = const_json_loader[ZONE_TABLE]
-    zone_ids = {zone for zone, owner in activity["zoneToActivity"] if owner == ACTIVITY_ID}
+    zone_ids = {zone for zone, owner in activity["zoneToActivity"] if owner == activity_id}
 
     def shared_ends(ids, rows):
         return {
@@ -68,9 +70,9 @@ def _windows():
     if not zones or not stages:
         raise stock.StockError("活动缺少可延长窗口的区域或关卡。")
     points = activity["syncPoints"]
-    sync_points = tuple(value for _, value in points[ACTIVITY_ID]) if ACTIVITY_ID in points else ()
+    sync_points = tuple(value for _, value in points[activity_id]) if activity_id in points else ()
     return _Windows(
-        basic["startTime"], battle_end, reward_end, basic["templateShopId"],
+        activity_id, basic["startTime"], battle_end, reward_end, basic["templateShopId"],
         mission["startTs"], tuple(value for _, value in mission["missionIds"]),
         theme["id"], theme["startTs"], theme["itemId"], sync_points, zones, stages,
     )
@@ -163,25 +165,25 @@ def _valid_until(data, refs, key, start, end):
 
 
 def _activity_updates(data, plan, window):
-    refs = _references(data, (ACTIVITY_ID, plan.theme_id))
-    _, end, reward = _activity_row(data, refs, ACTIVITY_ID, (plan.start, plan.battle_end, plan.reward_end), strings=(plan.shop_id,))
-    _, mission_end = _activity_row(data, refs, ACTIVITY_ID, (plan.mission_start, plan.reward_end), mission_ids=plan.mission_ids)
-    _, theme_end = _activity_row(data, refs, plan.theme_id, (plan.theme_start, plan.battle_end), strings=(ACTIVITY_ID, plan.token_id))
+    activity_id = plan.activity_id
+    refs = _references(data, (activity_id, plan.theme_id, plan.shop_id))
+    _, end, reward = _activity_row(
+        data, refs, plan.shop_id, (plan.start, plan.battle_end, plan.reward_end), strings=(activity_id,),
+    )
+    _, mission_end = _activity_row(data, refs, activity_id, (plan.mission_start, plan.reward_end), mission_ids=plan.mission_ids)
+    _, theme_end = _activity_row(data, refs, plan.theme_id, (plan.theme_start, plan.battle_end), strings=(activity_id, plan.token_id))
     changes = [(end, window.battle_end), (reward, window.reward_end), (mission_end, window.reward_end), (theme_end, window.battle_end)]
     if plan.battle_end in plan.sync_points:
-        changes.append((_sync_end(data, refs, ACTIVITY_ID, plan.sync_points, plan.battle_end), window.battle_end))
+        changes.append((_sync_end(data, refs, activity_id, plan.sync_points, plan.battle_end), window.battle_end))
     return changes
 
 
-def _rewrite(kind, name, bundle, plan, window):
+def _rewrite(kind, name, bundle, plan, window, hidden=None):
     header, directory, data = gacha_bundle.read_bundle(bundle)
     try:
-        if kind == "activity":
-            changes = _activity_updates(data, plan, window)
-        else:
-            rows = plan.zones if kind == "zone" else plan.stages
-            refs = _references(data, rows)
-            changes = [(_valid_until(data, refs, key, *times), window.battle_end) for key, times in rows.items()]
+        changes = _window_updates(kind, data, plan, window)
+        if hidden is not None:
+            changes.extend(_window_updates(kind, data, hidden, ReopenWindow(hidden.start, hidden.start)))
     except stock.StockError:
         raise
     except (*stock.PARSE_ERRORS, TypeError) as error:
@@ -192,6 +194,17 @@ def _rewrite(kind, name, bundle, plan, window):
     for offset, timestamp in changes:
         pack_into("<q", data, offset, timestamp)
     return gacha_bundle.pack_asset(name, header, directory, data, stable=True)
+
+
+def _window_updates(kind, data, plan, window):
+    if kind == "activity":
+        return _activity_updates(data, plan, window)
+    rows = plan.zones if kind == "zone" else plan.stages
+    refs = _references(data, rows)
+    return [
+        (_valid_until(data, refs, key, start, end), max(start, window.battle_end))
+        for key, (start, end) in rows.items()
+    ]
 
 
 def _parent(version, roots):
@@ -206,9 +219,9 @@ def _parent(version, roots):
     return runtime_assets.source_path(base, runtime_assets.MANIFEST_NAME, roots), {}
 
 
-def _parent_bundle(path, entry):
+def _parent_bundle(path, entry, *, standalone=False):
     name = entry["name"]
-    if entry.get("pid"):
+    if entry.get("pid") and not standalone:
         raise stock.StockError(f"活动重开暂无法替换合包中的 {name}。")
     try:
         with ZipFile(path) as archive:
@@ -230,7 +243,10 @@ def _publication_identity(version):
 
 
 def _publication_marker(identity, window):
-    return {"identity": identity, "battleEndTime": window.battle_end, "rewardEndTime": window.reward_end}
+    marker = {"identity": identity, "battleEndTime": window.battle_end, "rewardEndTime": window.reward_end}
+    if window.activity_id != ACTIVITY_ID:
+        marker["activityId"] = window.activity_id
+    return marker
 
 
 def _write_publication(parent_version, window, roots, plan):
@@ -240,20 +256,56 @@ def _write_publication(parent_version, window, roots, plan):
     if problem := stock.manifest_problem(manifest, parent_version):
         raise stock.StockError(problem)
     entries = stock.Manifest(manifest)
+
+    def parent_asset(name, *, standalone=False):
+        if name in entries.duplicates or name not in entries.entries:
+            raise stock.StockError(f"活动重开的父清单没有唯一的 {name}。")
+        filename = get_asset_filename(name)
+        path = Path(inherited[filename]) if filename in inherited else runtime_assets.source_path(base, filename, roots)
+        entry = entries.entries[name]
+        return entry, filename, _parent_bundle(path, entry, standalone=standalone)
+
     selected = []
     for kind in ("activity", "zone", "stage"):
-        entry_name = stock.stock_index().locate(kind)
-        if entry_name in entries.duplicates or entry_name not in entries.entries:
-            raise stock.StockError(f"活动重开的父清单没有唯一的 {entry_name}。")
-        filename = get_asset_filename(entry_name)
-        path = Path(inherited[filename]) if filename in inherited else runtime_assets.source_path(base, filename, roots)
-        entry = entries.entries[entry_name]
-        selected.append((kind, entry, filename, _parent_bundle(path, entry)))
+        selected.append((kind, *parent_asset(stock.stock_index().locate(kind))))
 
-    identity = sha256(_json_bytes([
-        "side-story-reopen-v1", manifest, asdict(plan), window.battle_end, window.reward_end,
+    plan_data = asdict(plan)
+    history = None
+    hidden = None
+    identity_data = [
+        "side-story-reopen-v1", manifest, plan_data, window.battle_end, window.reward_end,
         [sha256(bundle).hexdigest() for _, _, _, bundle in selected],
-    ])).hexdigest()
+    ]
+    if plan.activity_id == ACTIVITY_ID:
+        # Keep resource versions for existing Stars reopen settings stable.
+        del plan_data["activity_id"]
+    else:
+        history = HistoricalAssets(plan.activity_id)
+        parent_index = parent_asset(entries.index_name)[2]
+        history_index = history.extend(parent_index, entries.entries, lambda name: parent_asset(name, standalone=True)[2])
+        hub_entry, hub_filename, hub_bundle = parent_asset(stock.stock_index().locate("hub"), standalone=True)
+        hub_archive = opening_crisis_entry_hub.build_bundle(
+            hub_entry["name"], hub_bundle, plan.activity_id, history.entry_address,
+        )
+        theme_name = stock.stock_index().by_logical("arts/ui/stage/hometheme/theme_hub.ab")
+        theme_entry, theme_filename, theme_bundle = parent_asset(theme_name, standalone=True)
+        theme_archive = opening_crisis_entry_hub.build_bundle(
+            theme_name, theme_bundle, plan.activity_id, f"arts/ui/stage/hometheme/{plan.activity_id}",
+            hub_address="dyn/arts/ui/stage/hometheme/theme_hub.asset",
+        )
+        route_name = stock.stock_index().by_logical("config/common.ab")
+        route_entry, route_filename, route_bundle = parent_asset(route_name, standalone=True)
+        route_archive = history.restore_activity_routes(route_name, route_bundle)
+        hidden = _windows() if side_story_basic() is not None else None
+        identity_data.extend((
+            history.digests, sha256(history_index).hexdigest(), sha256(hub_archive).hexdigest(),
+            asdict(hidden) if hidden is not None else None,
+            sha256(history.scripts[1]).hexdigest() if history.scripts else None,
+            sha256(theme_archive).hexdigest(),
+            sha256(route_archive).hexdigest(),
+            {name: sha256(asset).hexdigest() for name, (_, asset) in history.files.items() if isinstance(asset, bytes)},
+        ))
+    identity = sha256(_json_bytes(identity_data)).hexdigest()
     version = f"{base.rsplit('-', 1)[0]}-{identity[:16]}"
     marker_path = _publication_identity(version)
     marker = _publication_marker(identity, window)
@@ -265,10 +317,28 @@ def _write_publication(parent_version, window, roots, plan):
         return version
 
     replacements = [
-        (entry, filename, _rewrite(kind, entry["name"], bundle, plan, window))
+        (entry, filename, _rewrite(kind, entry["name"], bundle, plan, window, hidden))
         for kind, entry, filename, bundle in selected
     ]
     paths = dict(inherited)
+    if history is not None:
+        hub_entry.pop("pid", None)
+        replacements.append((hub_entry, hub_filename, hub_archive))
+        theme_entry.pop("pid", None)
+        replacements.append((theme_entry, theme_filename, theme_archive))
+        route_entry.pop("pid", None)
+        replacements.append((route_entry, route_filename, route_archive))
+        if history.scripts is not None:
+            name, archive = history.scripts
+            entry = entries.entries[name]
+            entry.pop("pid", None)
+            replacements.append((entry, get_asset_filename(name), archive))
+        generated = history.append_manifest(manifest, history_index, paths, version)
+        for name, archive in generated.items():
+            filename = get_asset_filename(name)
+            path = runtime_assets.generated_path(version, filename)
+            gacha_schedule.write_atomic(path, archive)
+            paths[filename] = path
     for entry, filename, archive in replacements:
         opening_crisis_assets.replace_asset_entry(entry, archive)
         path = runtime_assets.generated_path(version, filename)
@@ -295,7 +365,7 @@ def publish_reopen(parent_version, window):
             key = (roots, stock.base_version(), parent_version, window, stock.signature(_parent(parent_version, roots)[0]))
             if _published is not None and _published[0] == key and reopen_publication_ready(_published[1], window):
                 return _published[1]
-            plan = _windows()
+            plan = _windows(window.activity_id)
             if (
                 type(window.battle_end) is not int or type(window.reward_end) is not int
                 or not plan.battle_end < window.battle_end <= window.reward_end < (1 << 63)
@@ -327,7 +397,7 @@ def reopen_publication_problem(window):
 
 
 def reopen_publication_ready(version, window):
-    if reopen_publication_problem(window) or gacha_schedule.schedule_gate():
+    if gacha_schedule.schedule_gate():
         return False
     try:
         ready = runtime_assets.publication(version)

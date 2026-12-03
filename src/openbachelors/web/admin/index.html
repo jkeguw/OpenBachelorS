@@ -176,14 +176,22 @@
         <p class="hint" id="weekly-supply-status" role="status"></p>
       </div>
       <form id="side-story-reopen-form" class="card identity-card side-story-reopen-card">
-        <h3>重开「星星不愿入睡」</h3>
-        <label for="side-story-battle-end">关卡结束时间（UTC+8）</label>
-        <input id="side-story-battle-end" type="datetime-local" step="1"
-               aria-describedby="side-story-reopen-hint" required disabled>
-        <p class="hint" id="side-story-reopen-hint">沿用原领奖期长度。资源发布后请重启游戏以加载活动窗口。</p>
+        <h3>当前活动</h3>
+        <p class="hint" id="side-story-active">读取中…</p>
+        <label for="side-story-activity">活动选择</label>
+        <select id="side-story-activity" aria-describedby="side-story-history-hint" disabled>
+          <option value="">默认当前官方活动</option>
+        </select>
+        <p class="hint" id="side-story-history-hint" hidden>历史活动需要在 OBS 主机上配置历史资源和当前客户端兼容的关卡数据。</p>
+        <div id="side-story-reopen-window" hidden>
+          <label for="side-story-battle-end">关卡结束时间（UTC+8）</label>
+          <input id="side-story-battle-end" type="datetime-local" step="1"
+                 aria-describedby="side-story-reward-end" required disabled>
+          <p class="hint" id="side-story-reward-end"></p>
+        </div>
         <div class="actions">
-          <button type="submit" disabled>发布重开</button>
-          <button type="button" class="secondary" id="side-story-reopen-reset" disabled>恢复原时段</button>
+          <button type="submit" disabled>应用活动</button>
+          <button type="button" class="secondary" id="side-story-reopen-reset" disabled>切回官方默认</button>
           <span id="side-story-reopen-status" role="status"></span>
         </div>
       </form>

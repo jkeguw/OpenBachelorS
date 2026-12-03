@@ -127,15 +127,38 @@ def require_absent(serialized, scripts):
 
 
 def append_scripts(serialized, scripts, namespace):
+    records = {
+        path_id: mono_script(name, properties_hash, namespace)
+        for path_id, name, properties_hash in scripts
+    }
+    if len(records) != len(scripts):
+        raise StockError("寻访脚本资源有重复的 PathID。")
+    return append_script_records(serialized, records)
+
+
+def script_records(serialized):
+    _, classes, first, count = object_rows(serialized)
+    _, _, data_offset = unpack_from(">IQQ", serialized, 20)
+    records = {}
+    for pos in range(first, first + count * OBJECT_SIZE, OBJECT_SIZE):
+        path_id, offset, size, type_id = unpack_from(OBJECT_FORMAT, serialized, pos)
+        if classes[type_id] == MONO_SCRIPT:
+            start = data_offset + offset
+            records[path_id] = bytes(serialized[start:start + size])
+    return records
+
+
+def append_script_records(serialized, scripts):
     count_offset, classes, index_start, count = object_rows(serialized)
     mono_type = classes.index(MONO_SCRIPT)
     metadata_size, _, data_offset = unpack_from(">IQQ", serialized, 20)
     index_end = index_start + count * OBJECT_SIZE
-    rows = require_absent(serialized, scripts)
+    rows = [serialized[pos:pos + OBJECT_SIZE] for pos in range(index_start, index_end, OBJECT_SIZE)]
+    if any(unpack_from("<q", row)[0] in scripts for row in rows):
+        raise StockError("寻访脚本资源已包含要追加的脚本。")
     data = bytearray(serialized[data_offset:])
     # The stock file keeps its rows sorted by PathID.
-    for path_id, name, properties_hash in scripts:
-        record = mono_script(name, properties_hash, namespace)
+    for path_id, record in scripts.items():
         data.extend(bytes(-len(data) % 8))
         rows.append(pack(OBJECT_FORMAT, path_id, len(data), len(record), mono_type))
         data.extend(record)

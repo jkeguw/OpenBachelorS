@@ -11,6 +11,12 @@ from .gacha_schedule import base_version, write_atomic
 
 ACTIVITY_ID = "act56side"
 ACTIVITY_TYPE = "TYPE_ACT9D0"
+ACTIVITY_TYPES = {
+    ACTIVITY_ID: ACTIVITY_TYPE,
+    "act45side": "TYPE_ACT45SIDE",
+    "act54side": "TYPE_ACT54SIDE",
+    "act32side": "TYPE_ACT9D0",
+}
 SETTINGS_PATH = Path("admin_data/side_story_reopen.json")
 _lock = RLock()
 logger = logging.getLogger(__name__)
@@ -20,27 +26,28 @@ logger = logging.getLogger(__name__)
 class ReopenWindow:
     battle_end: int
     reward_end: int
+    activity_id: str = ACTIVITY_ID
 
 
-def side_story_basic():
+def side_story_basic(activity_id=ACTIVITY_ID):
     activities = const_json_loader[ACTIVITY_TABLE]["basicInfo"]
-    if ACTIVITY_ID in activities:
-        activity = activities[ACTIVITY_ID]
-        if activity["type"] == ACTIVITY_TYPE and activity["hasStage"]:
+    if activity_id in ACTIVITY_TYPES and activity_id in activities:
+        activity = activities[activity_id]
+        if activity["type"] == ACTIVITY_TYPES[activity_id] and activity["hasStage"]:
             return activity
 
 
-def build_reopen_window(battle_end):
-    basic = side_story_basic()
+def build_reopen_window(battle_end, activity_id=ACTIVITY_ID):
+    basic = side_story_basic(activity_id)
     if basic is None:
-        raise ValueError("当前数据缺少星星不愿入睡的活动窗口。")
+        raise ValueError("当前数据缺少所选活动的活动窗口。")
     start, end, reward_end = basic["startTime"], basic["endTime"], basic["rewardEndTime"]
     if not all(type(value) is int for value in (start, end, reward_end)) or not 0 <= start <= end <= reward_end:
         raise ValueError("当前数据的活动窗口无效。")
     tail = reward_end - end
     if type(battle_end) is not int or not end < battle_end <= (1 << 63) - 1 - tail:
         raise ValueError("重开结束时间须晚于活动原结束时间。")
-    return ReopenWindow(battle_end, battle_end + tail)
+    return ReopenWindow(battle_end, battle_end + tail, activity_id)
 
 
 def _read_settings():
@@ -54,12 +61,19 @@ def _read_settings():
     return data if isinstance(data, dict) else {}
 
 
+def _configured_activity(data):
+    if data.get("battleEndTime") is not None:
+        activity_id = data.get("activityId", ACTIVITY_ID)
+        if isinstance(activity_id, str):
+            return activity_id
+
+
 def _configured_window(data):
-    battle_end = data.get("battleEndTime")
-    if battle_end is None:
+    activity_id = _configured_activity(data)
+    if activity_id is None:
         return None
     try:
-        return build_reopen_window(battle_end)
+        return build_reopen_window(data["battleEndTime"], activity_id)
     except ValueError:
         return None
 
@@ -91,19 +105,38 @@ def active_reopen():
     return window if _published_version(settings, window) is not None else None
 
 
+def active_reopen_version():
+    settings = _read_settings()
+    return _published_version(settings, _configured_window(settings))
+
+
 def reopen_settings():
     settings = _read_settings()
     window = _configured_window(settings)
     version = _published_version(settings, window)
     reason = None
-    if settings.get("battleEndTime") is not None and version is None:
+    if settings.get("battleEndTime") is not None:
         if window is None:
             reason = "当前活动数据无法使用保存的重开时间。"
         else:
             from .opening_side_story_assets import reopen_publication_problem
 
-            reason = reopen_publication_problem(window) or "当前资源版本没有经验证的重开发布。"
+            reason = reopen_publication_problem(window)
+            if reason is None and version is None:
+                reason = "当前资源版本没有经验证的重开发布。"
+    activities = []
+    for activity_id in ACTIVITY_TYPES:
+        if basic := side_story_basic(activity_id):
+            activities.append({
+                "id": activity_id,
+                "name": basic["name"],
+                "originalBattleEndTime": basic["endTime"],
+                "rewardDuration": basic["rewardEndTime"] - basic["endTime"],
+            })
     return {
+        "activities": activities,
+        "configuredActivityId": _configured_activity(settings),
+        "activeActivityId": window.activity_id if version else None,
         "configuredBattleEndTime": settings.get("battleEndTime"),
         "battleEndTime": window.battle_end if version else None,
         "rewardEndTime": window.reward_end if version else None,
@@ -115,6 +148,8 @@ def reopen_settings():
 def _save_publication(window, res_version):
     state = {"battleEndTime": window.battle_end if window else None}
     if window is not None:
+        if window.activity_id != ACTIVITY_ID:
+            state["activityId"] = window.activity_id
         state["published"] = {
             "battleEndTime": window.battle_end, "rewardEndTime": window.reward_end,
             "baseResVersion": base_version(), "resVersion": res_version,
@@ -124,7 +159,8 @@ def _save_publication(window, res_version):
 
 def apply_reopen_setting(window, res_version):
     with _lock:
-        _save_publication(window, res_version)
+        if window is not None or SETTINGS_PATH.exists():
+            _save_publication(window, res_version)
 
 
 def record_reopen_publication(window, res_version):
@@ -137,13 +173,13 @@ def record_reopen_publication(window, res_version):
 
 def reopened_battle_end(original_end):
     basic = side_story_basic()
-    if basic is not None and original_end == basic["endTime"] and (window := active_reopen()) is not None:
+    if basic is not None and original_end == basic["endTime"] and (window := active_reopen()) is not None and window.activity_id == ACTIVITY_ID:
         return window.battle_end
     return original_end
 
 
 def reopened_reward_end(original_end):
     basic = side_story_basic()
-    if basic is not None and original_end == basic["rewardEndTime"] and (window := active_reopen()) is not None:
+    if basic is not None and original_end == basic["rewardEndTime"] and (window := active_reopen()) is not None and window.activity_id == ACTIVITY_ID:
         return window.reward_end
     return original_end
