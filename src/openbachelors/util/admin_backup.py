@@ -1,0 +1,73 @@
+import asyncio
+from pathlib import Path
+from tempfile import TemporaryFile
+from zipfile import ZIP_DEFLATED, ZipFile
+
+from ..const.filepath import MULTI_USER_SAV_DIRPATH, OPENING_SAV_DIRPATH, SAV_DELTA_JSON
+from .admin_gacha import GACHA_OVERRIDES_PATH, pool_overrides_lock
+from .opening_drops import STAGE_DROPS_PATH
+from .opening_save import get_opening_profile_lock
+from .opening_social import OPENING_SOCIAL_PATH
+
+
+SAVE_ROOTS = (Path(OPENING_SAV_DIRPATH), Path(SAV_DELTA_JSON).parent, Path(MULTI_USER_SAV_DIRPATH))
+
+
+def write_save_files(archive, directory):
+    for path in sorted(directory.rglob("*")):
+        if path.is_file() and not path.name.startswith("."):
+            archive.write(path, path.as_posix())
+
+
+def write_gacha_settings(archive):
+    with pool_overrides_lock:
+        try:
+            content = GACHA_OVERRIDES_PATH.read_bytes()
+        except FileNotFoundError:
+            return
+    archive.writestr(GACHA_OVERRIDES_PATH.as_posix(), content)
+
+
+def write_stage_drop_settings(archive):
+    try:
+        content = STAGE_DROPS_PATH.read_bytes()
+    except FileNotFoundError:
+        return
+    archive.writestr(STAGE_DROPS_PATH.as_posix(), content)
+
+
+def write_opening_files(archive, path):
+    archive.write(path, path.as_posix())
+    write_save_files(archive, path.parent / "backups")
+    write_save_files(archive, path.parent / "replay")
+
+
+async def finish_archive_write(write, *args):
+    task = asyncio.create_task(asyncio.to_thread(write, *args))
+    try:
+        await asyncio.shield(task)
+    except asyncio.CancelledError:
+        # Keep the archive and the profile lock alive until this write has finished.
+        await asyncio.gather(task, return_exceptions=True)
+        raise
+
+
+async def create_save_backup():
+    backup = TemporaryFile()
+    try:
+        with ZipFile(backup, "w", ZIP_DEFLATED) as archive:
+            opening, *legacy = SAVE_ROOTS
+            for path in sorted(opening.glob("*/profile.json")):
+                async with get_opening_profile_lock(path):
+                    await finish_archive_write(write_opening_files, archive, path)
+            if OPENING_SOCIAL_PATH.is_file():
+                archive.writestr(OPENING_SOCIAL_PATH.as_posix(), OPENING_SOCIAL_PATH.read_bytes())
+            for directory in legacy:
+                await finish_archive_write(write_save_files, archive, directory)
+            await finish_archive_write(write_gacha_settings, archive)
+            await finish_archive_write(write_stage_drop_settings, archive)
+        backup.seek(0)
+        return backup
+    except BaseException:
+        backup.close()
+        raise

@@ -1,0 +1,399 @@
+{
+    "LINKAGE_65_0_1": {
+        "version": "25-09-02-13-38-25_e2b043",
+        "index": "f472ec47b8aab401db56d2f5ef8b8f3f.idx",
+        "indexSha256": "34746f390f129e9575a90d365163443edb26babe21a5a90c1566e0d516e97275",
+        "compactIndexSha256": "3011132a970b6c85e23a4ce985839487b4a612fcf4a5386b7f551d9a47dcb32e",
+        "bannerSha256": "3e41b6fa8e6bb40d8f5d286ee52491036cc98e8e1e0f4aaef2fb89029776dd6b",
+        "bannerHash": "d5a9ab94e112567cfacf821cf9d7e64d",
+        "dependencies": {
+            "anon/80ce82411ee68e1f0aa2c03e10d4d5fe.bin": "CAB-658d74aab777086fc32b93f385be999a",
+            "anon/ffa8bddfbc025cfe21f4df112340a164.bin": "CAB-967586173c51ac60f86de17c3e4b1a32",
+            "arts/[pack]cmgachapool.ab": "arts/[pack]cmgachapool.ab",
+            "[uc]shaders.ab": "[uc]shaders.ab"
+        }
+    },
+    "LIMITED_61_0_1": {
+        "version": "25-05-01-05-22-15_988a76",
+        "index": "00c5d3d51fee6fa0adbd6f41e82f85fe.idx",
+        "indexSha256": "70624cb067094e6137c417e0e6665466ed747722c6ae13b239b079eaa6d0ea45",
+        "compactIndexSha256": "8941ce90c363487e865a2acfd8045c9dfff3555839adab4164b70c6e8929b3ca",
+        "bannerSha256": "303daf99bac93e1d531517fb689e17dfae7c1f99653bf95bc17be18e40d85aec",
+        "bannerHash": "dd6272d983f05e56afb3d33ad9058e51",
+        "dependencies": {
+            "[uc]shaders.ab": "[uc]shaders.ab",
+            "arts/[pack]cmgachapool.ab": "arts/[pack]cmgachapool.ab",
+            "arts/ui/[uc]fxcommon.ab": "arts/ui/[uc]fxcommon.ab",
+            "anon/ffa8bddfbc025cfe21f4df112340a164.bin": "CAB-967586173c51ac60f86de17c3e4b1a32",
+            "anon/b1e325302a1129249b3c700d905dacfa.bin": "CAB-658d74aab777086fc32b93f385be999a"
+        }
+    },
+    "LIMITED_64_0_1": {
+        "version": "25-07-31-10-43-49_0755eb",
+        "index": "4a6874db48d397b4e92d3a66b5f72800.idx",
+        "indexSha256": "aa6ec4b396e448af8c56cacb96bb1b2581994138648a418008cfad2d870201ad",
+        "compactIndexSha256": "65e77c3158e798948e95e035a20b872adf162af5b80559ade0e35e934efa02c0",
+        "bannerSha256": "a11b6dc0e576efc4d7dd23c35dd2c66ea89095079ff70f421c5862afdc9e7989",
+        "bannerHash": "519df4a95ce1f6a4989b8998b641b6fe",
+        "dependencies": {
+            "[uc]shaders.ab": "[uc]shaders.ab",
+            "arts/[pack]cmgachapool.ab": "arts/[pack]cmgachapool.ab",
+            "arts/ui/[uc]fxcommon.ab": "arts/ui/[uc]fxcommon.ab",
+            "anon/fc2d5c7750596c62c748dc87eb834d42.bin": "CAB-967586173c51ac60f86de17c3e4b1a32",
+            "anon/c407cbff5b952532fcdaed43cddf26fb.bin": "CAB-658d74aab777086fc32b93f385be999a"
+        }
+    },
+    "LIMITED_67_0_1": {
+        "version": "25-10-31-07-22-32_9dde1a",
+        "index": "a8add38ded0752685b12cb7d79172b5e.idx",
+        "indexSha256": "892ed565639a965d7d77e6500087d3635117d23541fbcbfe6152c74d820c1c57",
+        "compactIndexSha256": "4a40d8e8615a8475a14e83dfaa278b48b34b1d290280b162bee112afae93a8c5",
+        "bannerSha256": "044750743c4cc2aa19c25e42646a5e503bf3a186e9669aed5c5356386109fff3",
+        "bannerHash": "24fbb7003ac3451015ef3a486111e0ff",
+        "dependencies": {
+            "[uc]shaders.ab": "[uc]shaders.ab",
+            "arts/[pack]cmgachapool.ab": "arts/[pack]cmgachapool.ab",
+            "arts/ui/[uc]fxcommon.ab": "arts/ui/[uc]fxcommon.ab",
+            "anon/ffa8bddfbc025cfe21f4df112340a164.bin": "CAB-967586173c51ac60f86de17c3e4b1a32",
+            "anon/bb3231b6b369cdfd70252793499ebd3b.bin": "CAB-658d74aab777086fc32b93f385be999a"
+        }
+    },
+    "LIMITED_70_0_1": {
+        "version": "26-02-12-13-45-20_d44b0c",
+        "index": "8db27df2823116bc0717be0c2942e4a4.idx",
+        "indexSha256": "9a6e7b526450ee2081b3523930c9d6735e8c24f5f11ea8ab01060e881c5bb93a",
+        "compactIndexSha256": "300504f646dec2d291799ff2c8c73ebcbaa55e57ad381fdd1be4386675f91b71",
+        "bannerSha256": "a5e7a734864c925081406dcc1a1d712e5159623701e602380bac952c16e4f38b",
+        "bannerHash": "142e4712d936b799522768cd66745e9c",
+        "dependencies": {
+            "[uc]shaders.ab": "[uc]shaders.ab",
+            "arts/[pack]cmgachapool.ab": "arts/[pack]cmgachapool.ab",
+            "arts/ui/[uc]fxcommon.ab": "arts/ui/[uc]fxcommon.ab",
+            "anon/fc2d5c7750596c62c748dc87eb834d42.bin": "CAB-967586173c51ac60f86de17c3e4b1a32",
+            "anon/c84bec614a05732227963b18b22b7af3.bin": "CAB-658d74aab777086fc32b93f385be999a"
+        }
+    },
+    "LIMITED_73_0_1": {
+        "version": "26-05-01-11-20-05_2f5b74",
+        "index": "a2900d00ae963c18576a1baf4f7f1d1e.idx",
+        "indexSha256": "8b4367040793c6498257a609f618743629bfd37d75cb52e934ba30d80cf8d04e",
+        "compactIndexSha256": "7623b34d18302f0077cfd5bafda84d4115b71369dd041c6ee52841418d066d3e",
+        "bannerSha256": "7728d214b933232afcf6a8a31b008da6abd8f8a3fb23a53d0bfc584fa05c16c9",
+        "bannerHash": "1dfc57f8dbdede4b858b28bc96979cb2",
+        "dependencies": {
+            "[uc]shaders.ab": "[uc]shaders.ab",
+            "arts/[pack]cmgachapool.ab": "arts/[pack]cmgachapool.ab",
+            "arts/ui/[uc]fxcommon.ab": "arts/ui/[uc]fxcommon.ab",
+            "anon/fc2d5c7750596c62c748dc87eb834d42.bin": "CAB-967586173c51ac60f86de17c3e4b1a32",
+            "anon/9fd85d78c782944203c75e1102f3170d.bin": "CAB-658d74aab777086fc32b93f385be999a"
+        }
+    },
+    "LIMITED_76_0_1": {
+        "version": "26-07-30-09-02-37_bf3049",
+        "index": "2670b6e92bf4605929836bd31b5320ad.idx",
+        "indexSha256": "e99666994573232f3de96aeae20137752b6a4aabb288088eb9eae5cdfef4cc6a",
+        "compactIndexSha256": "fbcd0e507cd99e1b3f7138adf25afe303fa2fbc79df9fc4801e8fa29e5b2601d",
+        "bannerSha256": "d0fa47b9a44873bd292b5675a47cf963a0ed56195de6675790e41f977cb88d06",
+        "bannerHash": "f8f96ea4bcd0736401412b00a2f8b7a4",
+        "dependencies": {
+            "[uc]shaders.ab": "[uc]shaders.ab",
+            "arts/[pack]cmgachapool.ab": "arts/[pack]cmgachapool.ab",
+            "arts/ui/[uc]fxcommon.ab": "arts/ui/[uc]fxcommon.ab",
+            "anon/fc2d5c7750596c62c748dc87eb834d42.bin": "CAB-967586173c51ac60f86de17c3e4b1a32",
+            "anon/084fda11b5566ba7dd6adfc2d56763a9.bin": "CAB-658d74aab777086fc32b93f385be999a"
+        }
+    },
+    "LIMITED_56_0_1": {
+        "version": "24-11-01-18-18-57-490182",
+        "index": "54c13f26f3c82e8feb9351280a5bcf53.idx",
+        "indexSha256": "a40a5a2a21b9b33ca89d8300b82eebffb2d1b931dfd87401eeffd1fbd6a65095",
+        "compactIndexSha256": "e47d3937edc30ef50c23eaa58275ff25ad8e7ccdff625bab981056562912bc71",
+        "bannerSha256": "4974f6918c56dd0234ddd73bf13fa17168445d6244e1e42393b28071b1f04175",
+        "bannerHash": "f58c8d63968017b34798f5144288c4cc",
+        "dependencies": {
+            "arts/[pack]cmgachapool.ab": "ui/gacha/legacy/v058-cmgachapool.ab",
+            "[uc]shaders.ab": "ui/gacha/legacy/v058-shaders.ab"
+        },
+        "legacyAssetPath": "assets/torappu/dynamicassets/ui/gacha/limited_56_0_1.prefab"
+    },
+    "LIMITED_58_0_1": {
+        "version": "25-01-21-15-29-57-98ea04",
+        "index": "465bea74df80f34faf42d50497e0e27c.idx",
+        "indexSha256": "d3fab91bc1215e156b74e4593eb0b151c85c744c293688b0b9b56d2e2f571067",
+        "compactIndexSha256": "394308cf6df07f0b8b795b71a91e41e1e0fd5421f6d3333bbffb7971630e4292",
+        "bannerSha256": "64e1b8fceef7c9f786a8e5fd856ab64a03e8fad67578cae9aacdf92202acac51",
+        "bannerHash": "5a81306d1126d79086d88abfe65b2cc3",
+        "dependencies": {
+            "arts/[pack]cmgachapool.ab": "ui/gacha/legacy/v058-cmgachapool.ab",
+            "[uc]shaders.ab": "ui/gacha/legacy/v058-shaders.ab"
+        },
+        "legacyAssetPath": "assets/torappu/dynamicassets/ui/gacha/limited_58_0_1.prefab"
+    },
+    "LIMITED_53_0_1": {
+        "version": "24-08-01-19-38-25-0f631d",
+        "index": "local-legacy-limited-53.idx",
+        "indexSha256": "4a6d98a651746fdb5ba175c30fb824b8b4acd293ddd833db1f3cc8090e4c0ade",
+        "bannerSha256": "202ef61643a9c094a83966f96375fe7e73e26bef0221eb3740e6d7b7a311d7ea",
+        "bannerHash": "d1b8796d9b36bf53295072a0dd49355b",
+        "dependencies": {
+            "[uc]shaders.ab": "ui/gacha/legacy/v058-shaders.ab",
+            "arts/[pack]cmgachapool.ab": "ui/gacha/legacy/v058-cmgachapool.ab"
+        },
+        "legacyAssetPath": "assets/torappu/dynamicassets/ui/gacha/limited_53_0_1.prefab"
+    },
+    "LIMITED_50_0_1": {
+        "version": "24-05-01-15-39-54-90349b",
+        "index": "local-legacy-limited-50.idx",
+        "indexSha256": "2870a352c859aa272025bbc4a95ad717e05e5eeb8a4dc84b50219a2f691dff51",
+        "bannerSha256": "19c9f88a0016fe7edf2e914ebd3a173c0507a3050fe973c445a8d8f9dd20fe40",
+        "bannerHash": "2af822f21a383512499c2ccede75fc43",
+        "dependencies": {
+            "[uc]shaders.ab": "ui/gacha/legacy/v058-shaders.ab",
+            "arts/[pack]cmgachapool.ab": "ui/gacha/legacy/v058-cmgachapool.ab"
+        },
+        "legacyAssetPath": "assets/torappu/dynamicassets/ui/gacha/limited_50_0_1.prefab"
+    },
+    "LIMITED_47_0_1": {
+        "version": "24-01-29-16-06-39-df4e2d",
+        "index": "local-legacy-limited-47.idx",
+        "indexSha256": "42bc81f92e5bf287c1ba31eef01410c31e3d320c25216a261a2ed614d4a19079",
+        "bannerSha256": "a9465d15ba61c9d404af3bbe21356925e1e38d6bb256136afb4643a77d9dfbc7",
+        "bannerHash": "5a36c2aed3d3c51aaf64b34af9cd85ce",
+        "dependencies": {
+            "[uc]shaders.ab": "ui/gacha/legacy/v058-shaders.ab",
+            "arts/[pack]cmgachapool.ab": "ui/gacha/legacy/v058-cmgachapool.ab"
+        },
+        "legacyAssetPath": "assets/torappu/dynamicassets/ui/gacha/limited_47_0_1.prefab"
+    },
+    "LIMITED_44_0_1": {
+        "version": "23-11-13-06-40-13-1003c0",
+        "index": "local-legacy-limited-44.idx",
+        "indexSha256": "4145752aafe3d2a669bed003651a7b5c4b955995a4f3dc6ccc24e9f547aa8aca",
+        "bannerSha256": "c815f457d284841d00dac9292bce4f6868810b02aef6f85e2e82f2afff1f61e9",
+        "bannerHash": "95fed708de546c7c9ff16c542d468b95",
+        "dependencies": {
+            "[uc]shaders.ab": "ui/gacha/legacy/v058-shaders.ab",
+            "arts/[pack]cmgachapool.ab": "ui/gacha/legacy/v058-cmgachapool.ab"
+        },
+        "legacyAssetPath": "assets/torappu/dynamicassets/ui/gacha/limited_44_0_1.prefab"
+    },
+    "LIMITED_41_0_1": {
+        "version": "23-08-03-14-53-55-6c0e56",
+        "index": "local-legacy-limited-41.idx",
+        "indexSha256": "977e31407c318359c2f5df6489d8bedb5acc9804ea0522b7524e479c38cae091",
+        "bannerSha256": "adafa8e43f26d0e67406530152519b6c3d6a381e751fc674816617300729a4b9",
+        "bannerHash": "b8f2a5408d291df4d4d1c34cfa1b437c",
+        "dependencies": {
+            "[uc]shaders.ab": "ui/gacha/legacy/v058-shaders.ab",
+            "arts/[pack]cmgachapool.ab": "ui/gacha/legacy/v058-cmgachapool.ab"
+        },
+        "legacyAssetPath": "assets/torappu/dynamicassets/ui/gacha/limited_41_0_1.prefab"
+    },
+    "LIMITED_38_0_1": {
+        "version": "23-05-04-12-38-30-79f56b",
+        "index": "local-legacy-limited-38.idx",
+        "indexSha256": "aeb658aa35c1762851d73e440698027011f6ff68e92ff98628a0eab4f0f1784e",
+        "bannerSha256": "f2e65106a846bbe18afc26b4536576f619e56a094bd0e2f22d61eb9a936ae8d2",
+        "bannerHash": "d95ef74501abe17f6f4ecdd142292e26",
+        "dependencies": {
+            "[uc]shaders.ab": "ui/gacha/legacy/v058-shaders.ab",
+            "arts/[pack]cmgachapool.ab": "ui/gacha/legacy/v058-cmgachapool.ab"
+        },
+        "legacyAssetPath": "assets/torappu/dynamicassets/ui/gacha/limited_38_0_1.prefab"
+    },
+    "LIMITED_14_0_1": {
+        "version": "20-10-30-07-01-49-c0b8d2",
+        "index": "local-legacy-limited-14-0-1.idx",
+        "indexSha256": "cdf6c3478ac09bb905d8f700697fa157b63d0d7d8773821d0783003319d5044d",
+        "bannerSha256": "36f5fa2b322b64fd18fd1415d0e8d346c7ee9d9af6d7d756b001c2c310c6b78f",
+        "bannerHash": "23c739097bb5183e9e5315eef41ae66d",
+        "dependencies": {},
+        "legacyAssetPath": "assets/torappu/dynamicassets/ui/gacha/limited_14_0_1.prefab"
+    },
+    "LIMITED_16_0_1": {
+        "version": "21-01-18-08-31-19-973402",
+        "index": "local-legacy-limited-16-0-1.idx",
+        "indexSha256": "d0e4b5a8527bad6009288f7bf59cef50fe5c9c699f2642e77509af809fdf5724",
+        "bannerSha256": "777de0fdbc9b4fa0d5ffeb2d98bb8a980de15524b286619bd0956d495f0839a1",
+        "bannerHash": "cc34c9691baf1833a952f09f51a8d390",
+        "dependencies": {},
+        "legacyAssetPath": "assets/torappu/dynamicassets/ui/gacha/limited_16_0_1.prefab"
+    },
+    "LIMITED_16_0_4": {
+        "version": "21-02-03-14-15-22-0255a3",
+        "index": "local-legacy-limited-16-0-4.idx",
+        "indexSha256": "d0c8ac26b6c47084d1f7f4c4c2c34913a061b1adbcc7eb02aef019d6f8b3bc84",
+        "bannerSha256": "3a037b8b8139f40c7f28afd240d8229573afb2ac988c048fe92c3643b30d40c0",
+        "bannerHash": "ab21a92207d3cceffd046c504dc8ad9c",
+        "dependencies": {},
+        "legacyAssetPath": "assets/torappu/dynamicassets/ui/gacha/limited_16_0_4.prefab"
+    },
+    "LIMITED_18_0_3": {
+        "version": "21-04-29-06-59-59-8dd4f0",
+        "index": "local-legacy-limited-18-0-3.idx",
+        "indexSha256": "cecf8da13e45cdec094f473a81b53695484b8367adfb9d5996e85bdac0b5f303",
+        "bannerSha256": "3e4fb9633185f86998ae59e2d2b083c4e99052e1acedec88abfd105c27d22b16",
+        "bannerHash": "a86f0901765e8f454652d3c2d6355090",
+        "dependencies": {},
+        "legacyAssetPath": "assets/torappu/dynamicassets/ui/gacha/limited_18_0_3.prefab"
+    },
+    "LIMITED_21_0_1": {
+        "version": "21-07-31-12-30-08-f990db",
+        "index": "local-legacy-limited-21-0-1.idx",
+        "indexSha256": "065c5ffc1e6fd27a8183620615c87e67b496ebe1cc28bfe8387d3f17eec231b7",
+        "bannerSha256": "fd31d02810712bae3808979f07c6b817bbc9c435523b5c7af014f2bb71cf770d",
+        "bannerHash": "a577b892cb153fd554eae2f824786191",
+        "dependencies": {},
+        "legacyAssetPath": "assets/torappu/dynamicassets/ui/gacha/limited_21_0_1.prefab"
+    },
+    "LIMITED_23_0_1": {
+        "version": "21-10-29-08-48-35-a8c463",
+        "index": "local-legacy-limited-23-0-1.idx",
+        "indexSha256": "becae3bc1e430e56a32cee1181f0091d97c923d4a0619d014f6741ac5e2109d8",
+        "bannerSha256": "56f3f5dd0cd828e46da1f9faa9f668488b8da07e95bc87f02e261c57082fee23",
+        "bannerHash": "63b82983f1d93152287add5eeaf104ec",
+        "dependencies": {
+            "[uc]shaders.ab": "ui/gacha/legacy/v058-shaders.ab",
+            "arts/[pack]cmgachapool.ab": "ui/gacha/legacy/v058-cmgachapool.ab"
+        },
+        "legacyAssetPath": "assets/torappu/dynamicassets/ui/gacha/limited_23_0_1.prefab"
+    },
+    "LIMITED_25_0_1": {
+        "version": "22-01-23-11-00-03-b1a021",
+        "index": "local-legacy-limited-25-0-1.idx",
+        "indexSha256": "61f1eeb9e1d1f61ab3c15edb4a615755fd216e48f02157b4e5dd438c65392dac",
+        "bannerSha256": "d46c02d9b34363503cd821cc3454aab44f0ae3f7eb1feef07c3bc68ff0bc7e86",
+        "bannerHash": "e9dd5c04cb7cede43f13e87410d2862f",
+        "dependencies": {
+            "[uc]shaders.ab": "ui/gacha/legacy/v058-shaders.ab",
+            "arts/[pack]cmgachapool.ab": "ui/gacha/legacy/v058-cmgachapool.ab"
+        },
+        "legacyAssetPath": "assets/torappu/dynamicassets/ui/gacha/limited_25_0_1.prefab"
+    },
+    "LIMITED_27_0_3": {
+        "version": "22-04-29-19-54-04-f88d0c",
+        "index": "local-legacy-limited-27-0-3.idx",
+        "indexSha256": "a8491d02da6a8e86fd2e22013b005f3fd0694ed110e3c3749aa8e20f3e9dad63",
+        "bannerSha256": "2e1f6b4ec67cea53d1a825417256da2daa0286f9429e43edfd6f8b43fb622240",
+        "bannerHash": "7e7e13edb379468752c7d701d4d42606",
+        "dependencies": {
+            "[uc]shaders.ab": "ui/gacha/legacy/v058-shaders.ab",
+            "arts/[pack]cmgachapool.ab": "ui/gacha/legacy/v058-cmgachapool.ab"
+        },
+        "legacyAssetPath": "assets/torappu/dynamicassets/ui/gacha/limited_27_0_3.prefab"
+    },
+    "LIMITED_30_0_1": {
+        "version": "22-08-08-18-29-19-2e7be7",
+        "index": "local-legacy-limited-30-0-1.idx",
+        "indexSha256": "8bbdd1c035584be0ef21d7d9a9c4e44b07d8a2394edb25eb676b4ba25b49f1e2",
+        "bannerSha256": "8bf3a8f9f22bcc7ef9cf10f10839e411865c3667c068602b9ebf8f1231c33271",
+        "bannerHash": "5d3a82bd52591a2a427b01223e3a8518",
+        "dependencies": {
+            "[uc]shaders.ab": "ui/gacha/legacy/v058-shaders.ab",
+            "arts/[pack]cmgachapool.ab": "ui/gacha/legacy/v058-cmgachapool.ab"
+        },
+        "legacyAssetPath": "assets/torappu/dynamicassets/ui/gacha/limited_30_0_1.prefab"
+    },
+    "LIMITED_33_0_1": {
+        "version": "22-10-31-11-19-26-1b0676",
+        "index": "local-legacy-limited-33-0-1.idx",
+        "indexSha256": "a070473251cd3379f6ed65539768c234045d49a5738a5d9b11e5dd4830b15d51",
+        "bannerSha256": "4fd30312e8bce0c25ba4f5131ad74ad04e8a61e95a16c1d3a09f4b2cf8662a6b",
+        "bannerHash": "c6f15be390af1f3f1a20e1f0672a36c0",
+        "dependencies": {
+            "[uc]shaders.ab": "ui/gacha/legacy/v058-shaders.ab",
+            "arts/[pack]cmgachapool.ab": "ui/gacha/legacy/v058-cmgachapool.ab"
+        },
+        "legacyAssetPath": "assets/torappu/dynamicassets/ui/gacha/limited_33_0_1.prefab"
+    },
+    "LIMITED_35_0_1": {
+        "version": "23-01-14-20-33-13-7a23c9",
+        "index": "local-legacy-limited-35-0-1.idx",
+        "indexSha256": "806a09e846fdabf59ab58e5acba183111f00fed083df1c795a7626d803f9c32e",
+        "bannerSha256": "ecf7c3087a95cb90b8d8e0bdb30698996df525033f66d273f7b365d27126b3df",
+        "bannerHash": "98fcb10e34f0071cf30b64ca4bf89789",
+        "dependencies": {
+            "[uc]shaders.ab": "ui/gacha/legacy/v058-shaders.ab",
+            "arts/[pack]cmgachapool.ab": "ui/gacha/legacy/v058-cmgachapool.ab"
+        },
+        "legacyAssetPath": "assets/torappu/dynamicassets/ui/gacha/limited_35_0_1.prefab"
+    },
+    "LINKAGE_74_0_1": {
+        "version": "26-05-27-13-32-37_d44f28",
+        "index": "c2a7bc0284d08ccbf377150b128bb06d.idx",
+        "indexSha256": "c3592546c322b25e1c7b69ed78036fd05640570cefabe53a7612292ba39582d3",
+        "compactIndexSha256": "add80240e03c6a958a468acf4d29358807de0843e9db9af9aefbca09a65b8e47",
+        "bannerSha256": "32cc864ef3197a7066dcd04ab4aa5604e918a907edf84bb78dee38a59b2f5686",
+        "bannerHash": "6de9c6d84c3a062bde6b01faca5962e1",
+        "dependencies": {
+            "anon/d60b5899e2c9b43bd45a51104e3da8bc.bin": "CAB-658d74aab777086fc32b93f385be999a",
+            "arts/[pack]cmgachapool.ab": "arts/[pack]cmgachapool.ab",
+            "anon/fc2d5c7750596c62c748dc87eb834d42.bin": "CAB-967586173c51ac60f86de17c3e4b1a32",
+            "[uc]shaders.ab": "[uc]shaders.ab"
+        }
+    },
+    "LINKAGE_74_0_3": {
+        "version": "26-06-12-11-25-22_fc6f3b",
+        "index": "0d73621314a81279b59d745dcaed1b32.idx",
+        "indexSha256": "34957c190673cfe1b224560864fca0ca67fee412db66ec87a05456d88851ecb2",
+        "compactIndexSha256": "2fb97ba83bf0d281964cde2ee1b83b2bd1b3467451f33abcbfd92a03c37a8025",
+        "bannerSha256": "f6f698688ce07d23551c305ebc878d6388615256680e1fe528c4eea866083df2",
+        "bannerHash": "779d903b841efef14af01a07bd5dbada",
+        "dependencies": {
+            "anon/9bb29e2d55186cebbc6897ada8b185c5.bin": "CAB-658d74aab777086fc32b93f385be999a",
+            "arts/[pack]cmgachapool.ab": "arts/[pack]cmgachapool.ab",
+            "anon/fc2d5c7750596c62c748dc87eb834d42.bin": "CAB-967586173c51ac60f86de17c3e4b1a32",
+            "[uc]shaders.ab": "[uc]shaders.ab"
+        }
+    },
+    "LINKAGE_77_0_1": {
+        "version": "26-09-03-04-06-00_ed95a2",
+        "index": "4331c32f0651124e96793bfc33b79811.idx",
+        "indexSha256": "c6042aea05ea32dcfa4627da38033a2c0976bb19301f9120d0f06ae1d3b7920a",
+        "compactIndexSha256": "89bfacf83b2435bb069979749ca752d755d14eafafeb4841c1532000c8899b7f",
+        "bannerSha256": "e32c1369e8f2ab2c246e7cf5636a4df1d7bb904877de49d5206b2fe6d2118d47",
+        "bannerHash": "8cc6e8120881ae01c548423df7413f0d",
+        "dependencies": {
+            "arts/[pack]cmgachapool.ab": "arts/[pack]cmgachapool.ab",
+            "anon/a90f86ed9fd93b2c2af4fd0571371829.bin": "CAB-967586173c51ac60f86de17c3e4b1a32",
+            "[uc]shaders.ab": "[uc]shaders.ab",
+            "anon/d18eade0736a6e017095df3593149d3b.bin": "CAB-658d74aab777086fc32b93f385be999a"
+        }
+    },
+    "LINKAGE_48_0_1": {
+        "version": "24-03-06-07-46-40-d13e0f",
+        "index": "local-legacy-linkage-48-0-1.idx",
+        "indexSha256": "f35f7d4e318ef185bffcdac10f67d8f5ef911ec5b0c1b623b34309939230e61b",
+        "bannerSha256": "ef2ba9a0460700bed7b2e8a5b9da63e88391b1d6d3ff68e712096a1b2b2ce0bc",
+        "bannerHash": "15b90a80202e2000d619b028e7484b84",
+        "dependencies": {
+            "[uc]shaders.ab": "ui/gacha/legacy/v058-shaders.ab",
+            "arts/[pack]cmgachapool.ab": "ui/gacha/legacy/v058-cmgachapool.ab"
+        },
+        "legacyAssetPath": "assets/torappu/dynamicassets/ui/gacha/linkage_48_0_1.prefab"
+    },
+    "LINKAGE_48_0_3": {
+        "version": "24-03-18-14-54-31-f08f85",
+        "index": "local-legacy-linkage-48-0-3.idx",
+        "indexSha256": "86c91b9941821e581e524f2811e148049406b6841dcede46b61349b5a571d002",
+        "bannerSha256": "caccf0c5c617d62176149ff0bf0d77100221216738c1cb81f5ee6fdcf830609f",
+        "bannerHash": "ac290fa26bb08bf1346180e2d3a10035",
+        "dependencies": {
+            "[uc]shaders.ab": "ui/gacha/legacy/v058-shaders.ab",
+            "arts/[pack]cmgachapool.ab": "ui/gacha/legacy/v058-cmgachapool.ab"
+        },
+        "legacyAssetPath": "assets/torappu/dynamicassets/ui/gacha/linkage_48_0_3.prefab"
+    },
+    "LINKAGE_54_0_1": {
+        "version": "24-08-30-10-37-03-474f83",
+        "index": "local-legacy-linkage-54-0-1.idx",
+        "indexSha256": "122d71d79885995f39e0c1865f1c7600842600be537d2687158dd0d8d297ce59",
+        "bannerSha256": "f70e096deb124b274b535c55ca22916b6aca2cb2b7cea6203c22e24734fcec9a",
+        "bannerHash": "2d5ae847041377916864d871fe141d26",
+        "dependencies": {
+            "[uc]shaders.ab": "ui/gacha/legacy/v058-shaders.ab",
+            "arts/[pack]cmgachapool.ab": "ui/gacha/legacy/v058-cmgachapool.ab"
+        },
+        "legacyAssetPath": "assets/torappu/dynamicassets/ui/gacha/linkage_54_0_1.prefab"
+    }
+}

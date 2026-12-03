@@ -1,0 +1,332 @@
+from random import choices
+
+from ..const.filepath import CHARACTER_TABLE, ROGUELIKE_TOPIC_TABLE
+from .const_json_loader import const_json_loader
+from .opening_roguelike_meta import sync_opening_roguelike_talent_points
+from .opening_roguelike_progress import ORDINARY_MODES
+
+
+RUN_MONTH_MISSION = "monthMission"
+_YAN_CANDLE_TASK = "rogue_5_task_14"
+SLOT_TYPES = ("A", "B", "C", "C")
+EMPTY_BOARD = {"updateId": "", "refresh": 0, "list": []}
+FACT_AMOUNTS = {
+    "BuyItemInStore": ("shop_purchase", "count"),
+    "KillEnemy": ("battle_finish", "kills"),
+    "UsePopulation": ("recruit", "hopeCost"),
+}
+THEME_ACTIONS = {
+    "UseTotem": ("rogue_3", "totem_use"),
+    "UseAlchemy": ("rogue_4", "alchemy"),
+    "CopperDraw": ("rogue_5", ("yan_copper_draw", "yan_copper_redraw")),
+    "CandleCharacter": ("rogue_5", "yan_candle"),
+    "MoveByScrap": ("rogue_6", "scrap_move"),
+}
+CORE_TEMPLATES = {
+    "PassEnding", "SaveGold", "GainCharacter", "PassFloor", "PassNode", "GainCerternProfession",
+    *FACT_AMOUNTS,
+}
+
+
+def _period(theme_id, timestamp):
+    table = const_json_loader[ROGUELIKE_TOPIC_TABLE]
+    if theme_id not in table["topics"] or theme_id not in table["details"]:
+        return None
+    topic = table["topics"][theme_id]
+    if not topic["startTime"] <= timestamp < topic["fullStoredTime"]:
+        return None
+    detail = table["details"][theme_id]
+    update = next(
+        (entry for _, entry in detail["updates"]
+         if entry["topicUpdateTime"] <= timestamp < entry["topicEndTime"]),
+        None,
+    )
+    cap = next(
+        (entry["maxBpCount"] for _, entry in detail["milestoneUpdates"]
+         if entry["updateTime"] <= timestamp and (entry["endTime"] == -1 or timestamp < entry["endTime"])),
+        None,
+    )
+    if update is None or cap is None:
+        return None
+    return detail, update["updateId"], cap
+
+
+def _supported(theme_id, row, *, route_tasks=False):
+    template = row["template"]
+    if template == "SoldItemInStore":
+        return (
+            route_tasks and theme_id == "rogue_6"
+            and row["id"] == "rogue_6_task_14" and row["paramList"][1] == "SCRAP"
+        )
+    if template in THEME_ACTIONS:
+        return (
+            route_tasks and THEME_ACTIONS[template][0] == theme_id
+            and (template != "CandleCharacter" or row["id"] == _YAN_CANDLE_TASK)
+        )
+    if template == "GainItem":
+        return row["paramList"][1] == "RELIC"
+    if template == "PassNodeType":
+        node = row["paramList"][1]
+        return (
+            node == "BATTLE_ELITE" or (theme_id == "rogue_1" and node == "INCIDENT")
+            or (route_tasks and theme_id == "rogue_3" and node == "SACRIFICE")
+        )
+    return template in CORE_TEMPLATES
+
+
+def _normal_endings(progress):
+    endings = progress["record"]["endingCnt"]
+    return endings["NORMAL"] if "NORMAL" in endings else {}
+
+
+def _yan_candle_unlocked(progress):
+    if progress is None:
+        return False
+    normal = _normal_endings(progress)
+    return "ro5_ending_2" in normal and normal["ro5_ending_2"] > 0
+
+
+def _route_tasks_available(theme_id, detail, progress):
+    if progress is None or theme_id not in ("rogue_3", "rogue_4", "rogue_5", "rogue_6"):
+        return False
+    if theme_id == "rogue_6":
+        return True
+    from . import opening_roguelike_sami as sami, opening_roguelike_sarkaz as sarkaz
+
+    normal = _normal_endings(progress)
+    if theme_id == "rogue_5":
+        return any(ending in normal and normal[ending] > 0 for ending, _ in detail["endings"])
+    route = sami if theme_id == sami.THEME else sarkaz
+    if route.DEFAULT_ENDING not in normal or normal[route.DEFAULT_ENDING] <= 0:
+        return False
+    if route is sarkaz:
+        return True
+    talents = progress["buff"]["unlocked"]
+    return sami.TALENT in talents and bool(talents[sami.TALENT])
+
+
+def _slot(theme_id, detail, grade, occupied, progress=None):
+    route_tasks = _route_tasks_available(theme_id, detail, progress)
+    candle_task = theme_id == "rogue_5" and _yan_candle_unlocked(progress)
+    pool = [
+        row for _, row in detail["monthMission"]
+        if row["taskClass"] == grade and row["id"] not in occupied
+        and _supported(theme_id, row, route_tasks=route_tasks)
+        and (row["id"] != _YAN_CANDLE_TASK or candle_task)
+    ]
+    if not pool:
+        return None
+    row = choices(pool, weights=[row["innerClassWeight"] for row in pool])[0]
+    return {
+        "type": grade,
+        "mission": {
+            "id": row["id"], "type": grade, "tmpl": row["template"],
+            "state": 0, "target": int(row["paramList"][0]), "value": 0,
+        },
+    }
+
+
+def _new_board(theme_id, detail, update_id, progress):
+    slots, occupied = [], set()
+    for grade in SLOT_TYPES:
+        slot = _slot(theme_id, detail, grade, occupied, progress)
+        if slot is None:
+            return None
+        slots.append(slot)
+        occupied.add(slot["mission"]["id"])
+    limit = const_json_loader[ROGUELIKE_TOPIC_TABLE]["constant"]["monthlyTaskManualRefreshLimit"]
+    return {"updateId": update_id, "refresh": limit, "list": slots}
+
+
+def _current_board(progress, theme_id, period):
+    detail, update_id, cap = period
+    if "mission" in progress and progress["mission"]["updateId"] == update_id:
+        return progress["mission"].copy()
+    if progress["bp"]["point"] >= cap:
+        return None
+    return _new_board(theme_id, detail, update_id, progress)
+
+
+def refresh_opening_roguelike_month_board(progress, theme_id, timestamp):
+    period = _period(theme_id, timestamp)
+    if period is None:
+        if "mission" in progress and progress["mission"]["updateId"]:
+            progress["mission"] = EMPTY_BOARD.copy()
+        return None
+    board = _current_board(progress, theme_id, period)
+    if board is None:
+        if "mission" in progress and progress["mission"]["updateId"]:
+            progress["mission"] = EMPTY_BOARD.copy()
+        return None
+    if "mission" not in progress or progress["mission"].copy() != board:
+        progress["mission"] = board
+    return board
+
+
+def _eligible(detail, game):
+    return game["mode"] in ORDINARY_MODES and not game["predefined"] and any(
+        row["modeDifficulty"] == game["mode"]
+        and row["grade"] == game["modeGrade"]
+        and row["doMonthTask"]
+        for _, row in detail["difficulties"]
+    )
+
+
+def start_opening_roguelike_month_missions(player_data, game, run_progress):
+    theme_id = game["theme"]
+    period = _period(theme_id, game["start"])
+    if period is None or not _eligible(period[0], game):
+        return
+    progress = player_data["rlv2"]["outer"][theme_id]
+    board = refresh_opening_roguelike_month_board(progress, theme_id, game["start"])
+    if board is None or progress["bp"]["point"] >= period[2]:
+        return
+    # Only the local NORMAL 0 route produces candle facts.
+    candle_task = (
+        theme_id == "rogue_5" and game["mode"] == "NORMAL" and game["modeGrade"] == 0
+        and _yan_candle_unlocked(progress)
+    )
+    run_progress[RUN_MONTH_MISSION] = {
+        "theme": theme_id,
+        "updateId": board["updateId"],
+        "slots": {
+            str(index): slot["mission"]["id"]
+            for index, slot in enumerate(board["list"])
+            if slot["mission"]["state"] == 0
+            and (slot["mission"]["id"] != _YAN_CANDLE_TASK or candle_task)
+        },
+    }
+
+
+def replace_opening_roguelike_month_mission(player_data, theme_id, index, timestamp, run_progress):
+    unavailable = {"result": 1, "error": "Integrated Strategies month mission is unavailable"}
+    if not isinstance(theme_id, str) or type(index) is not int or index < 0:
+        return unavailable
+    period = _period(theme_id, timestamp)
+    outer = player_data["rlv2"]["outer"]
+    if period is None or theme_id not in outer:
+        return unavailable
+    detail, update_id, cap = period
+    progress = outer[theme_id]
+    board = _current_board(progress, theme_id, period)
+    if (
+        board is None or progress["bp"]["point"] >= cap or board["refresh"] <= 0
+        or index >= len(board["list"]) or board["list"][index]["mission"]["state"] != 0
+    ):
+        return unavailable
+    occupied = {slot["mission"]["id"] for slot in board["list"]}
+    slot = _slot(theme_id, detail, board["list"][index]["type"], occupied, progress)
+    if slot is None:
+        return unavailable
+    board["list"][index] = slot
+    board["refresh"] -= 1
+    progress["mission"] = board
+
+    captured = run_progress.get(RUN_MONTH_MISSION)
+    if captured and captured["theme"] == theme_id and captured["updateId"] == update_id:
+        # A new offering cannot use facts from the expedition already in progress.
+        captured["slots"].pop(str(index), None)
+    return {}
+
+
+def _delta(row, facts, detail, brief, result):
+    template = row["template"]
+    if template == "SoldItemInStore":
+        return sum(
+            fact["kind"] == "scrap_sale" and fact["itemType"] == "SCRAP" and fact["count"] == 1
+            for fact in facts
+        )
+    if template in FACT_AMOUNTS:
+        kind, amount = FACT_AMOUNTS[template]
+        return sum(fact[amount] for fact in facts if fact["kind"] == kind)
+    if template in THEME_ACTIONS:
+        kinds = THEME_ACTIONS[template][1]
+        kinds = (kinds,) if isinstance(kinds, str) else kinds
+        return sum(fact["kind"] in kinds for fact in facts)
+    if template == "PassEnding":
+        return int(bool(brief["success"] and brief["ending"]))
+    if template == "SaveGold":
+        return result["buffBankPut"]
+    if template == "PassFloor":
+        visited = {fact["floor"] for fact in facts if fact["kind"] == "floor_enter"}
+        completed = {floor - 1 for floor in visited if floor > 1}
+        if brief["success"] and brief["level"] in visited:
+            completed.add(brief["level"])
+        return len(completed)
+    if template == "PassNode":
+        return sum(fact["kind"] == "node_enter" and fact["nodeType"] != "EMPTY" for fact in facts)
+    if template == "PassNodeType":
+        return sum(
+            fact["kind"] == "node_enter" and fact["nodeType"] == row["paramList"][1]
+            for fact in facts
+        )
+    if template == "GainItem":
+        items = detail["items"]
+        item_type = row["paramList"][1]
+        return sum(
+            fact["kind"] == "item_gain" and fact["itemId"] in items
+            and items[fact["itemId"]]["type"] == item_type
+            for fact in facts
+        )
+    if template in ("GainCharacter", "GainCerternProfession"):
+        recruits = [fact for fact in facts if fact["kind"] == "recruit" and not fact["isUpgrade"]]
+        if template == "GainCharacter":
+            return len(recruits)
+        characters = const_json_loader[CHARACTER_TABLE]
+        professions = set(row["paramList"][1].split(","))
+        return sum(
+            fact["charId"] in characters and characters[fact["charId"]]["profession"] in professions
+            for fact in recruits
+        )
+    return 0
+
+
+def settle_opening_roguelike_month_missions(player_data, brief, result, run_progress, timestamp):
+    theme_id = brief["theme"]
+    progress = player_data["rlv2"]["outer"][theme_id]
+    points = progress["bp"]["point"]
+    empty = {"before": [], "after": []}, {"cnt": 0, "from": points, "to": points}, 0
+    captured = run_progress.get(RUN_MONTH_MISSION)
+    if not captured or captured["theme"] != theme_id:
+        return empty
+
+    board = refresh_opening_roguelike_month_board(progress, theme_id, timestamp)
+    period = _period(theme_id, timestamp)
+    if (
+        period is None or board is None or captured["updateId"] != period[1]
+        or not _eligible(period[0], brief) or points >= period[2]
+    ):
+        return empty
+
+    detail, _, cap = period
+    rows = {row["id"]: row for _, row in detail["monthMission"]}
+    before = [slot["mission"].copy() for slot in board["list"]]
+    earned = 0
+    for index, slot in enumerate(board["list"]):
+        mission = slot["mission"]
+        mission_id = mission["id"]
+        if (
+            mission["state"] != 0 or captured["slots"].get(str(index)) != mission_id
+            or mission_id not in rows or not _supported(theme_id, rows[mission_id], route_tasks=True)
+        ):
+            continue
+        delta = _delta(rows[mission_id], run_progress.get("facts", ()), detail, brief, result)
+        if delta <= 0:
+            continue
+        mission["value"] = min(mission["target"], mission["value"] + delta)
+        if mission["value"] == mission["target"]:
+            mission["state"] = 1
+            earned += rows[mission_id]["tokenRewardNum"]
+
+    after = [slot["mission"] for slot in board["list"]]
+    if after != before:
+        progress["mission"] = board
+    earned = min(earned, cap - points)
+    growth = 0
+    if earned:
+        progress["bp"]["point"] += earned
+        if theme_id == "rogue_1":
+            owned = progress["buff"]["pointOwned"]
+            sync_opening_roguelike_talent_points(player_data, theme_id)
+            growth = progress["buff"]["pointOwned"] - owned
+    return {"before": before, "after": after}, {"cnt": earned, "from": points, "to": points + earned}, growth

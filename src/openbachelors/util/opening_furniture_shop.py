@@ -1,0 +1,304 @@
+import logging
+from collections import Counter
+
+from ..const.filepath import BUILDING_DATA
+from .const_json_loader import const_json_loader
+from .opening_drops import grant_battle_item
+from .opening_furniture_supply import permanent_furniture_ids
+from .opening_mission import record_opening_mission_progress
+from .opening_shop import shop_carousel_window
+
+
+# Sale metadata from LocalArknights 5cd68ae, checked against the 2.7.91 client table.
+FURNITURE_SHOP = "data/opening_furniture_shop.json"
+logger = logging.getLogger(__name__)
+LOCAL_FURNITURE_PRICES = {1: 160, 2: 315, 3: 500}
+CURRENCY_FIELDS = {
+    "COIN_FURN": ("inventory", ("3401",), "priceCoin"),
+    "DIAMOND": ("status", ("androidDiamond", "iosDiamond"), "priceDia"),
+}
+
+
+def carousel_furniture_good_id(group_id, furniture_id):
+    return f"{group_id}_{furniture_id}"
+
+
+def local_furniture_good_id(furniture_id):
+    return f"local_furni_{furniture_id}"
+
+
+def carousel_furniture_catalog(data, custom, timestamp=None):
+    goods, groups, issues = {}, {}, {}
+    for group_id, source in data["carouselGroups"] if "carouselGroups" in data else ():
+        window = shop_carousel_window("FURNSHOP", group_id, timestamp)
+        theme_id = source["themeId"]
+        if window is None:
+            if timestamp is None or shop_carousel_window("FURNSHOP", group_id) is None:
+                issues[group_id] = "Missing furniture carousel window"
+            continue
+        if theme_id not in custom["themes"]:
+            issues[group_id] = "Missing current furniture theme"
+            continue
+        theme = custom["themes"][theme_id]
+        furniture = custom["furnitures"]
+        layout = Counter(row["furnitureId"] for _, row in theme["quickSetup"])
+        sequence = {key: custom["groups"][key]["sortId"] for _, key in theme["groups"]
+                    if key in custom["groups"]}
+        sale, event = [], []
+        decoration = sum(custom["groups"][key]["comfort"] for key in sequence)
+        for _, furniture_id in theme["furnitures"]:
+            if furniture_id not in furniture:
+                issues[furniture_id] = "Missing current furniture definition"
+                continue
+            item = furniture[furniture_id]
+            count = layout.get(furniture_id, 1)
+            order = sequence.get(item["groupId"], 0)
+            decoration += count * item["comfort"]
+            approach = item["obtainApproach"]
+            if approach == "活动获得":
+                event.append({"furniId": furniture_id, "count": count, "sequence": order})
+            elif approach == "家具商店限时购买":
+                good_id = carousel_furniture_good_id(group_id, furniture_id)
+                goods[good_id] = {
+                    "furniId": furniture_id, "shopDisplay": 1,
+                    "priceCoin": source["priceCoin"], "priceDia": 0, "end": window[1],
+                    "count": count, "sequence": item["sortId"],
+                }
+                sale.append({"goodId": good_id, "count": count, "sequence": order})
+            else:
+                issues[furniture_id] = "Missing matching furniture acquisition category"
+        if sale:
+            groups[group_id] = {
+                "themeId": theme_id, "icon": source["icon"], "sequence": source["sequence"],
+                "saleBegin": window[0], "saleEnd": window[1], "decoration": decoration,
+                "isPackSell": False, "goodList": sale, "eventGoodList": event,
+                "imageList": source["imageList"].copy(),
+            }
+        else:
+            issues[group_id] = "No matching current shop furniture"
+    return goods, groups, issues
+
+
+def local_furniture_catalog(furniture, visible, timestamp):
+    available = permanent_furniture_ids(timestamp) | {row["furniId"] for row in visible.values()}
+    goods, issues = {}, {}
+    for furniture_id, item in furniture:
+        if furniture_id in available:
+            continue
+        if "name" not in item or "iconId" not in item or not item["name"] or not item["iconId"]:
+            issues[furniture_id] = "Missing current furniture name or icon"
+            continue
+        limit = item["isOnly"] if "isOnly" in item else None
+        if type(limit) is not int or (limit != -1 and limit < 1) or (
+            "sortId" not in item or type(item["sortId"]) is not int
+        ):
+            issues[furniture_id] = "Invalid current furniture limit or display order"
+            continue
+        coin = item["priceCoin"] if "priceCoin" in item else 0
+        diamond = item["priceDia"] if "priceDia" in item else 0
+        if type(coin) is not int or type(diamond) is not int or min(coin, diamond) < 0:
+            issues[furniture_id] = "Invalid current furniture shop price"
+            continue
+        if not coin and not diamond:
+            rarity = item["rarity"] if "rarity" in item else None
+            coin = LOCAL_FURNITURE_PRICES.get(rarity) if type(rarity) is int else None
+            if coin is None:
+                issues[furniture_id] = "Unknown furniture rarity for local price"
+                continue
+        goods[local_furniture_good_id(furniture_id)] = {
+            "furniId": furniture_id, "shopDisplay": 0, "priceCoin": coin, "priceDia": diamond,
+            "end": -1, "count": limit,
+            "sequence": item["sortId"],
+        }
+    return goods, issues
+
+
+def opening_furniture_catalog(timestamp):
+    data = const_json_loader[FURNITURE_SHOP]
+    custom = const_json_loader[BUILDING_DATA]["customData"]
+    furniture = custom["furnitures"]
+    goods = {
+        good_id: good
+        for good_id, good in data["goods"]
+        if good["furniId"] in furniture and (good["end"] < 0 or timestamp <= good["end"])
+    }
+    groups = {}
+    unavailable_goods = set()
+    for group_id, group in data["groups"]:
+        if (
+            group["saleBegin"] <= timestamp
+            and (group["saleEnd"] < 0 or timestamp <= group["saleEnd"])
+            and group["themeId"] in custom["themes"]
+            and all(item["goodId"] in goods for _, item in group["goodList"])
+            and all(item["furniId"] in furniture for _, item in group["eventGoodList"])
+        ):
+            groups[group_id] = group
+        else:
+            unavailable_goods.update(item["goodId"] for _, item in group["goodList"])
+    for good_id in unavailable_goods:
+        goods.pop(good_id, None)
+    carousel_goods, carousel_groups, carousel_issues = carousel_furniture_catalog(data, custom, timestamp)
+    goods.update(carousel_goods)
+    groups.update(carousel_groups)
+    local_goods, local_issues = local_furniture_catalog(furniture, goods, timestamp)
+    goods.update(local_goods)
+    for good_id, good in goods.items():
+        if good["priceDia"] != 0 or good["priceCoin"] <= 0:
+            continue
+        item = furniture[good["furniId"]]
+        diamond = item["priceDia"] if "priceDia" in item else 0
+        if type(diamond) is not int or diamond <= 0:
+            # Match the observed shop price bands: https://www.taptap.cn/moment/288056105492286780
+            diamond = max(1, (good["priceCoin"] + 100) // 200)
+        goods[good_id] = {**good.copy(), "priceDia": diamond}
+    issues = {f"shop-furniture:{key}": reason for key, reason in carousel_issues.items()}
+    issues.update((f"shop-local-furniture:{key}", reason) for key, reason in local_issues.items())
+    return goods, groups, issues
+
+
+def opening_furniture_sales(timestamp):
+    goods, groups, issues = opening_furniture_catalog(timestamp)
+    for key, reason in issues.items():
+        logger.warning("Skipping furniture %s: %s", key, reason)
+    return goods, groups
+
+
+def opening_furniture_list(timestamp):
+    goods, groups = opening_furniture_sales(timestamp)
+    custom = const_json_loader[BUILDING_DATA]["customData"]
+    furniture = custom["furnitures"]
+    themes = custom["themes"]
+    sets = custom["groups"]
+
+    def set_name(furniture_id):
+        group_id = furniture[furniture_id]["groupId"]
+        return sets[group_id]["name"] if group_id in sets else ""
+
+    good_list = [
+        {
+            **good.copy(),
+            "goodId": good_id,
+            "displayName": furniture[good["furniId"]]["name"],
+            "originPriceCoin": good["priceCoin"],
+            "originPriceDia": good["priceDia"],
+            "discount": 0,
+        }
+        for good_id, good in goods.items()
+    ]
+    group_list = []
+    for group_id, group in groups.items():
+        row = group.copy()
+        theme = themes[row.pop("themeId")]
+        row.update(packageId=group_id, name=theme["name"], description=theme["desc"])
+        for item in row["goodList"]:
+            item["set"] = set_name(goods[item["goodId"]]["furniId"])
+        for item in row["eventGoodList"]:
+            furniture_id = item["furniId"]
+            item.update(name=furniture[furniture_id]["name"], set=set_name(furniture_id))
+        group_list.append(row)
+    return {"goods": good_list, "groups": group_list}
+
+
+def furniture_purchase_error(message):
+    return {"result": 1, "error": message, "items": []}
+
+
+def furniture_purchase_count(furniture_id, history):
+    data = const_json_loader[FURNITURE_SHOP]
+    configured = data["goods"]
+    carousel = data["carouselGroups"] if "carouselGroups" in data else ()
+    good_ids = {
+        carousel_furniture_good_id(group_id, furniture_id)
+        for group_id, _ in carousel
+    }
+    good_ids.add(local_furniture_good_id(furniture_id))
+    # Group orders already write one history entry per purchased good.
+    return sum(
+        row["count"] for row in history
+        if row["id"] in good_ids
+        or (row["id"] in configured and configured[row["id"]]["furniId"] == furniture_id)
+    )
+
+
+def buy_opening_furniture(player_data, order, cost_type, timestamp, group_id=None):
+    if not order or cost_type not in CURRENCY_FIELDS:
+        return furniture_purchase_error("Unknown furniture order or currency")
+    goods, groups = opening_furniture_sales(timestamp)
+    if group_id is not None:
+        if group_id not in groups:
+            return furniture_purchase_error("Furniture group is not on sale")
+        group_counts = {item["goodId"]: item["count"] for item in groups[group_id]["goodList"].copy()}
+    else:
+        group_counts = None
+
+    requested = {}
+    for good_id, count in order:
+        if good_id not in goods or not isinstance(count, int) or count <= 0:
+            return furniture_purchase_error("Unknown furniture good or quantity")
+        requested[good_id] = requested.get(good_id, 0) + count
+    if group_counts is not None and any(
+        count > group_counts.get(good_id, 0) for good_id, count in requested.items()
+    ):
+        return furniture_purchase_error("Furniture order does not match the group")
+
+    shop = player_data["shop"]
+    history = shop["FURNI"]["info"].copy() if "FURNI" in shop else []
+    purchased = {entry["id"]: entry for entry in history}
+    furniture = player_data["building"]["furniture"]
+    definitions = const_json_loader[BUILDING_DATA]["customData"]["furnitures"]
+    furniture_order = Counter()
+    wallet_key, currencies, price_key = CURRENCY_FIELDS[cost_type]
+    total = 0
+    items = []
+    for good_id, count in requested.items():
+        good = goods[good_id]
+        furniture_id = good["furniId"]
+        bought = purchased[good_id]["count"] if good_id in purchased else 0
+        if good["count"] >= 0 and count > good["count"] - bought:
+            return furniture_purchase_error("Furniture good sold out")
+        definition = definitions[furniture_id]
+        limit = definition["isOnly"] if "isOnly" in definition else None
+        if type(limit) is int and limit > 0:
+            owned = furniture[furniture_id]["count"] if furniture_id in furniture else 0
+            shared = max(owned, furniture_purchase_count(furniture_id, history))
+            furniture_order[furniture_id] += count
+            if shared + furniture_order[furniture_id] > limit:
+                return furniture_purchase_error("Furniture good sold out")
+        price = good[price_key]
+        if not price:
+            return furniture_purchase_error("Furniture is not sold in that currency")
+        total += price * count
+        items.append({"id": furniture_id, "type": "FURN", "count": count})
+    wallet = player_data[wallet_key]
+    if any(currency not in wallet or wallet[currency] < total for currency in currencies):
+        return furniture_purchase_error("Not enough furniture currency")
+
+    for currency in currencies:
+        wallet[currency] -= total
+    furniture_timestamps = player_data["building"]["solution"]["furnitureTs"]
+    for item in items:
+        grant_battle_item(player_data, item)
+        furniture_timestamps[item["id"]] = timestamp
+    if "FURNI" not in shop:
+        shop["FURNI"] = {"info": [], "groupInfo": {}}
+    for good_id, count in requested.items():
+        if good_id in purchased:
+            purchased[good_id]["count"] += count
+        else:
+            history.append({"id": good_id, "count": count})
+    shop["FURNI"]["info"] = history
+
+    carousel = player_data["carousel"]
+    if "furnitureShop" not in carousel:
+        carousel["furnitureShop"] = {"goods": {}, "groups": {}}
+    marks = carousel["furnitureShop"]
+    if "goods" not in marks:
+        marks["goods"] = {}
+    for good_id in requested:
+        marks["goods"][good_id] = 1
+    if group_id is not None:
+        if "groups" not in marks:
+            marks["groups"] = {}
+        marks["groups"][group_id] = 1
+    record_opening_mission_progress(player_data, "BuyShopItem", sum(requested.values()))
+    return {"result": 0, "items": items}

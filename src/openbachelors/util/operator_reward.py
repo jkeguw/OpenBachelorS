@@ -1,0 +1,98 @@
+from ..const.filepath import CHARACTER_TABLE
+from .const_json_loader import const_json_loader
+from .faketime import faketime
+from .helper import get_char_num_id
+from .opening_activity_medals import refresh_historical_side_story_operator_medal
+from .opening_medals import refresh_opening_medals
+from .opening_template import add_opening_operator
+
+
+def get_gacha_bonus_item(char_id, potential_rank=5):
+    rarity = const_json_loader[CHARACTER_TABLE][char_id]["rarity"]
+    if rarity == "TIER_6":
+        count = 15 if potential_rank >= 5 else 10
+        return {"type": "HGG_SHD", "id": "4004", "count": count}
+    if rarity == "TIER_5":
+        count = 8 if potential_rank >= 5 else 5
+        return {"type": "HGG_SHD", "id": "4004", "count": count}
+    count = {"TIER_4": 30, "TIER_3": 5}.get(rarity, 1)
+    return {"type": "LGG_SHD", "id": "4005", "count": count}
+
+
+def award_opening_operator(player_data, char_id, gain_time=None, *, classic=False):
+    char_inst_id = get_char_num_id(char_id)
+    inst_id = str(char_inst_id)
+    chars = player_data["troop"]["chars"]
+    is_new = inst_id not in chars
+    if is_new:
+        if gain_time is None:
+            gain_time = int(faketime())
+        add_opening_operator(player_data, char_id, gain_time)
+
+    definition = const_json_loader[CHARACTER_TABLE][char_id]
+    dex_entry = player_data["dexNav"]["character"][char_id]
+    if classic:
+        if is_new:
+            dex_entry["count"] = 0
+        previous = dex_entry["classicCount"]
+        dex_entry["classicCount"] = previous + 1
+        by_rarity = {"TIER_3": 1, "TIER_4": 5, "TIER_5": 50, "TIER_6": 100}
+        count = by_rarity[definition["rarity"]] if previous else 10
+        shard_item = {"type": "CLASSIC_SHD", "id": "classic_normal_ticket", "count": count}
+        shard_field = "classicShard"
+        item_id = definition["classicPotentialItemId"]
+    else:
+        previous = 0 if is_new else dex_entry["count"]
+        dex_entry["count"] = previous + 1
+        shard_item = (
+            get_gacha_bonus_item(char_id, chars[inst_id]["potentialRank"])
+            if previous else {"type": "HGG_SHD", "id": "4004", "count": 1}
+        )
+        shard_field = "hggShard" if shard_item["type"] == "HGG_SHD" else "lggShard"
+        item_id = definition["potentialItemId"]
+
+    player_data["status"][shard_field] += shard_item["count"]
+    items = [shard_item]
+    if not is_new and item_id:
+        inventory = player_data["inventory"]
+        current = inventory[item_id] if item_id in inventory else 0
+        inventory[item_id] = current + 1
+        items.append({"type": "MATERIAL", "id": item_id, "count": 1})
+    if is_new:
+        refresh_opening_medals(
+            player_data, gain_time, templates={"CharNum", "GotChars"}, changed_char_id=char_id,
+        )
+    timestamp = int(faketime()) if gain_time is None else gain_time
+    refresh_historical_side_story_operator_medal(player_data, timestamp, gained_char_id=char_id)
+    return {
+        "charInstId": char_inst_id,
+        "charId": char_id,
+        "isNew": int(is_new),
+        "itemGet": items,
+        "logInfo": {},
+    }
+
+
+def award_opening_activity_potential(player_data, char_id, gain_time):
+    char_inst_id = get_char_num_id(char_id)
+    inst_id = str(char_inst_id)
+    chars = player_data["troop"]["chars"]
+    if inst_id not in chars:
+        return award_opening_operator(player_data, char_id, gain_time)
+
+    char = chars[inst_id]
+    rank = char["potentialRank"]
+    max_rank = const_json_loader[CHARACTER_TABLE][char_id]["maxPotentialLevel"]
+    delta = int(rank < max_rank)
+    if delta:
+        char["potentialRank"] = rank + delta
+        refresh_opening_medals(
+            player_data, gain_time, templates={"CharPotential"}, changed_char_id=char_id,
+        )
+    return {
+        "charInstId": char_inst_id,
+        "charId": char_id,
+        "isNew": 0,
+        "itemGet": [],
+        "potent": {"delta": delta, "now": rank + delta},
+    }

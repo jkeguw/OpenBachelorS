@@ -1,0 +1,745 @@
+import asyncio
+import json
+import logging
+from datetime import datetime, timezone
+from ipaddress import ip_address
+from pathlib import Path
+from typing import Literal
+from urllib.parse import quote
+from zipfile import BadZipFile, ZipFile
+
+import httpx
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import FileResponse, Response, StreamingResponse
+from pydantic import (
+    BaseModel, ConfigDict, Field, FiniteFloat, StrictBool, StrictInt, ValidationError, create_model,
+)
+
+from ..const.filepath import CHARACTER_TABLE
+from ..util import admin_backup, admin_gacha, admin_graduation, admin_mail, admin_players, admin_shop_bundles
+from ..util import gacha_bundle, gacha_history, gacha_linkage_asset, gacha_schedule, gacha_shop_bundle
+from ..util import opening_assist, opening_weekly_supply, runtime_assets, stock_base
+from ..util.resource_runtime_state import active_resources, resource_runtime, resource_view
+from ..util.const_json_loader import const_json_loader
+from ..util.gacha_schedule import SHOP_CLIENT_TABLE
+from ..util.helper import get_asset_filename, is_valid_asset_filename
+from ..util.opening_draw_history import DRAW_HISTORY_LIMIT, group_draw_history, list_draw_history
+from ..util.opening_drops import STAGE_DROPS_PATH, load_stage_drop_multiplier
+from ..util.opening_shop_diagnostics import shop_overlay_items
+from ..util.opening_side_story import side_story_missing_stages
+from ..util.opening_side_story_frozen import frozen_snapshot_for_activity
+from ..util.opening_side_story_reopen import (
+    ACTIVITY_ID, apply_reopen_setting, build_reopen_window, configured_reopen, reopen_settings,
+)
+from ..util.player_data import is_opening_mode
+from .bp_assetbundle import DownloadAssetResult, HOT_UPDATE_LIST_JSON, download_asset
+from .bp_config import prepare_android_assets
+
+
+WEB_ROOT = Path(__file__).resolve().parents[1] / "web" / "admin"
+logger = logging.getLogger(__name__)
+pool_schedule_lock = asyncio.Lock()
+weekly_supply_lock = asyncio.Lock()
+side_story_reopen_lock = asyncio.Lock()
+assist_lock = asyncio.Lock()
+
+
+def allow_local_admin(request: Request):
+    try:
+        local_peer = request.client is not None and ip_address(request.client.host).is_loopback
+    except ValueError:
+        local_peer = False
+    if not local_peer or request.url.hostname not in {"localhost", "127.0.0.1", "::1"}:
+        raise HTTPException(status_code=404)
+    if not is_opening_mode():
+        raise HTTPException(status_code=404, detail="网页后台需要开荒存档模式。")
+
+
+router = APIRouter(
+    prefix="/admin", dependencies=[Depends(allow_local_admin)], include_in_schema=False
+)
+
+
+class Attachment(BaseModel):
+    kind: admin_mail.AttachmentKind
+    id: str
+    count: StrictInt = 1
+
+
+class MailDraft(BaseModel):
+    subject: str
+    content: str = ""
+    attachments: list[Attachment] = Field(default_factory=list)
+
+
+class IdentityDraft(BaseModel):
+    name: str
+    number: str
+
+
+class PoolEntry(BaseModel):
+    id: str
+    weight: StrictInt
+
+
+class PoolDraft(BaseModel):
+    rows: list[PoolEntry]
+
+
+class PoolScheduleDraft(BaseModel):
+    mode: Literal["default", "open", "closed"]
+
+
+class BulkPoolScheduleDraft(BaseModel):
+    mode: Literal["default", "open"]
+
+
+class StageDropDraft(BaseModel):
+    # Keep stock per-run reward counts within the client's integer range.
+    multiplier: FiniteFloat = Field(ge=0, le=100_000, strict=True)
+
+
+class WeeklySupplyDraft(BaseModel):
+    enabled: StrictBool
+
+
+class SideStoryReopenDraft(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    activityId: Literal["act56side", "act45side", "act54side", "act32side"] | None = None
+    battleEndTime: StrictInt | None = None
+
+
+AssistDraft = create_model(
+    "AssistDraft",
+    __config__=ConfigDict(extra="forbid"),
+    win_delay_s=(
+        FiniteFloat,
+        Field(opening_assist.DEFAULT_WIN_DELAY, ge=0, le=opening_assist.MAX_WIN_DELAY, strict=True),
+    ),
+    **{key: (StrictBool, False) for key in opening_assist.ASSIST_KEYS},
+)
+
+
+class SaveBackupResponse(StreamingResponse):
+    def __init__(self, backup, filename):
+        self.backup = backup
+        super().__init__(
+            self.stream_backup(), media_type="application/zip",
+            headers={
+                "Content-Disposition": f'attachment; filename="{filename}"',
+                "Cache-Control": "no-store",
+            },
+        )
+
+    async def stream_backup(self):
+        while chunk := self.backup.read(65536):
+            yield chunk
+
+    async def __call__(self, scope, receive, send):
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            self.backup.close()
+
+
+@router.get("")
+async def admin_page():
+    return FileResponse(WEB_ROOT / "index.html", media_type="text/html")
+
+
+@router.get("/assets/{name}")
+async def admin_asset(name: Literal["admin.css", "admin.js"]):
+    return FileResponse(WEB_ROOT / name)
+
+
+@router.get("/api/players")
+async def players():
+    return {"players": await admin_players.list_players()}
+
+
+@router.get("/api/stage-drops")
+async def stage_drop_settings():
+    return {"multiplier": float(load_stage_drop_multiplier())}
+
+
+@router.put("/api/stage-drops")
+async def update_stage_drop_settings(draft: StageDropDraft):
+    settings = draft.model_dump()
+    try:
+        await asyncio.to_thread(
+            gacha_schedule.write_atomic, STAGE_DROPS_PATH, json.dumps(settings).encode()
+        )
+    except OSError as error:
+        logger.warning("Could not save stage drop settings: %s", error)
+        raise HTTPException(status_code=500, detail="保存关卡掉落倍率失败。") from error
+    return settings
+
+
+@router.get("/api/weekly-supply")
+async def weekly_supply_settings():
+    return _with_resource_revision({
+        "enabled": opening_weekly_supply.configured(),
+        "active": opening_weekly_supply.enabled(),
+        "unavailableReason": opening_weekly_supply.unavailable_reason(),
+    })
+
+
+def _with_resource_revision(data):
+    if active := active_resources():
+        data["revision"] = active.revision
+    return data
+
+
+async def _save_resource_setting(scope, input, read):
+    runtime = resource_runtime()
+    active = await runtime.legacy_save(scope, input, active_resources().revision)
+    with resource_view(runtime, active):
+        return await read()
+
+
+def require_default_frozen_overlays(custom):
+    if custom and (window := configured_reopen()) and frozen_snapshot_for_activity(window.activity_id):
+        raise HTTPException(status_code=409, detail="切回默认活动后可调整卡池档期和资源关日程。")
+
+
+@router.put("/api/weekly-supply")
+async def update_weekly_supply_settings(draft: WeeklySupplyDraft):
+    if active_resources() is not None:
+        return await _save_resource_setting("weekly-supply", draft.model_dump(), weekly_supply_settings)
+    async with side_story_reopen_lock, weekly_supply_lock:
+        require_default_frozen_overlays(draft.enabled)
+        try:
+            await asyncio.to_thread(opening_weekly_supply.save_settings, draft.enabled)
+        except (BadZipFile, ValueError) as error:
+            raise HTTPException(status_code=409, detail=str(error)) from error
+        except OSError as error:
+            logger.warning("Could not save the weekly supply setting: %s", error)
+            raise HTTPException(status_code=500, detail="保存资源关设置失败。") from error
+        return await weekly_supply_settings()
+
+
+@router.get("/api/assist")
+async def assist_settings():
+    return opening_assist.admin_view()
+
+
+@router.get("/api/side-story-reopen")
+async def side_story_reopen_settings():
+    return _with_resource_revision(await asyncio.to_thread(reopen_settings))
+
+
+@router.put("/api/side-story-reopen")
+async def update_side_story_reopen(draft: SideStoryReopenDraft):
+    from ..util.opening_side_story_assets import reopen_publication_ready
+
+    if not draft.model_fields_set:
+        raise HTTPException(status_code=422, detail="请选择当前活动。")
+    if active_resources() is not None:
+        return await _save_resource_setting("side-story-reopen", draft.model_dump(exclude_unset=True), side_story_reopen_settings)
+    async with side_story_reopen_lock:
+        activity_id = draft.activityId
+        if "activityId" not in draft.model_fields_set and draft.battleEndTime is not None:
+            activity_id = ACTIVITY_ID
+        try:
+            if activity_id is None:
+                if draft.battleEndTime is not None:
+                    raise ValueError("官方默认活动使用官服结束时间。")
+                window = None
+            else:
+                end = draft.battleEndTime
+                if end is None and (frozen := frozen_snapshot_for_activity(activity_id)):
+                    end = frozen.window.battle_end
+                if end is None:
+                    raise ValueError("请选择本地活动的关卡结束时间。")
+                window = build_reopen_window(end, activity_id)
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
+        version = await prepare_android_assets(reopen=window)
+        res_version = version["resVersion"]
+        if window is not None and not await asyncio.to_thread(reopen_publication_ready, res_version, window):
+            raise HTTPException(status_code=503, detail="活动资源尚未发布，当前活动设置仍有效。")
+        try:
+            apply_reopen_setting(window, res_version)
+        except OSError as error:
+            logger.warning("Could not save the side-story reopening setting: %s", error)
+            raise HTTPException(status_code=500, detail="保存当前活动失败。") from error
+        return await side_story_reopen_settings()
+
+
+@router.put("/api/assist")
+async def update_assist_settings(request: Request):
+    # Parsed here because FastAPI cannot serialise the error for a NaN or infinite delay.
+    try:
+        draft = AssistDraft.model_validate_json(await request.body())
+    except ValidationError as error:
+        raise HTTPException(
+            status_code=422,
+            detail=error.errors(include_url=False, include_context=False, include_input=False),
+        ) from error
+    updates = draft.model_dump(exclude_unset=True)
+    async with assist_lock:
+        if updates:
+            state = opening_assist.merged_state(updates)
+            try:
+                await asyncio.to_thread(
+                    gacha_schedule.write_atomic, opening_assist.ASSIST_PATH,
+                    opening_assist.encode_state(state),
+                )
+            except OSError as error:
+                logger.warning("Could not save the battle assist settings: %s", error)
+                raise HTTPException(status_code=500, detail="保存战斗辅助设置失败。") from error
+            opening_assist.accept_state(state)
+        return opening_assist.admin_view()
+
+
+@router.get("/api/backup")
+async def download_backup():
+    try:
+        backup = await admin_backup.create_save_backup()
+    except OSError as error:
+        logger.warning("Could not create save backup: %s", error)
+        raise HTTPException(status_code=500, detail="生成存档备份失败。") from error
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    return SaveBackupResponse(backup, f"OpenBachelorS-{stamp}.zip")
+
+
+@router.post("/api/players/{player_id}/graduate")
+async def graduate_player(player_id: str):
+    try:
+        return await admin_graduation.graduate_player(player_id)
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=404, detail="找不到此玩家的开荒存档。") from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except OSError as error:
+        logger.warning("Could not replace opening profile for graduation: %s", error)
+        raise HTTPException(status_code=500, detail="加载完全体存档失败。") from error
+
+
+@router.post("/api/players/{player_id}/skip-tutorial")
+async def skip_player_tutorial(player_id: str):
+    try:
+        return await admin_players.skip_player_tutorial(player_id)
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=404, detail="找不到此玩家的开荒存档。") from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except OSError as error:
+        logger.warning("Could not skip opening tutorial: %s", error)
+        raise HTTPException(status_code=500, detail="跳过新手教程失败。") from error
+
+
+@router.get("/api/players/{player_id}/identity")
+async def player_identity(player_id: str):
+    try:
+        return {"player": await admin_players.get_player_identity(player_id)}
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=404, detail="找不到此玩家的开荒存档。") from error
+
+
+@router.put("/api/players/{player_id}/identity")
+async def update_player_identity(player_id: str, draft: IdentityDraft):
+    try:
+        return {"player": await admin_players.update_player_identity(player_id, draft.name, draft.number)}
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=404, detail="找不到此玩家的开荒存档。") from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@router.get("/api/players/{player_id}/operators")
+async def player_roster(player_id: str):
+    try:
+        return {"operators": await admin_players.get_player_roster(player_id)}
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=404, detail="找不到此玩家的开荒存档。") from error
+
+
+@router.get("/api/players/{player_id}/export")
+async def export_player(player_id: str):
+    try:
+        snapshot = await admin_players.get_player_snapshot(player_id)
+        content = (json.dumps(snapshot, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8")
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=404, detail="找不到此玩家的开荒存档。") from error
+    except (OSError, KeyError, TypeError, ValueError) as error:
+        logger.warning("Could not export opening profile: %s", error)
+        raise HTTPException(status_code=500, detail="导出玩家数据失败。") from error
+
+    filename = quote(f"OpenBachelorS-player-{player_id}.json", safe="")
+    return Response(content, media_type="application/json", headers={
+        "Content-Disposition": f"attachment; filename*=UTF-8''{filename}",
+        "Cache-Control": "no-store",
+    })
+
+
+@router.get("/api/players/{player_id}/shop-bundle-limits")
+async def player_bundle_limits(player_id: str):
+    try:
+        return {"bundles": await admin_shop_bundles.get_bundle_limits(player_id)}
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=404, detail="找不到此玩家的开荒存档。") from error
+
+
+@router.delete("/api/players/{player_id}/shop-bundle-limits/{good_id}")
+async def reset_player_bundle_limit(player_id: str, good_id: str):
+    try:
+        return {"bundle": await admin_shop_bundles.reset_bundle_limit(player_id, good_id)}
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=404, detail="找不到此玩家的开荒存档。") from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@router.get("/api/players/{player_id}/gacha-history")
+async def player_gacha_history(player_id: str, grouped: bool = False):
+    try:
+        history = await list_draw_history(player_id)
+        if grouped:
+            return group_draw_history(history)
+        return {"history": history, "limit": DRAW_HISTORY_LIMIT}
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=404, detail="找不到此玩家的开荒存档。") from error
+
+
+@router.get("/api/catalog")
+async def catalog(kind: admin_mail.AttachmentKind, q: str = "", min_rarity: int = 0):
+    try:
+        return {"items": admin_mail.search_catalog(kind, q, min_rarity=min_rarity)}
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@router.get("/api/players/{player_id}/mail")
+async def player_mail(player_id: str):
+    try:
+        return {"mail": await admin_mail.list_admin_mail(player_id)}
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=404, detail="找不到此玩家的开荒存档。") from error
+
+
+@router.post("/api/players/{player_id}/mail", status_code=201)
+async def send_mail(player_id: str, draft: MailDraft):
+    try:
+        mail = await admin_mail.send_admin_mail(
+            player_id, draft.subject, draft.content,
+            [attachment.model_dump() for attachment in draft.attachments],
+        )
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=404, detail="找不到此玩家的开荒存档。") from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    return {"mail": mail}
+
+
+@router.get("/api/pools")
+async def pools():
+    return {"pools": admin_gacha.list_admin_pools()}
+
+
+def pool_schedule_response(schedule):
+    pools = gacha_schedule.list_schedule_pools(schedule, admin_gacha.load_pool_overrides())
+    return _with_resource_revision({"pools": pools})
+
+
+@router.get("/api/overlays")
+async def overlays():
+    from ..util.opening_home_cosmetic_assets import home_cosmetic_overlay_items
+
+    active = active_resources()
+    configured = active.settings["gachaSchedule"] if active else await asyncio.to_thread(gacha_schedule.load_configured_schedule)
+    gate = gacha_schedule.schedule_gate()
+    items = await asyncio.to_thread(stock_base.overlay_items, configured, gate)
+    if active is not None:
+        items.extend({"id": f"gacha-pool:{pool_id}", "state": "off", "reason": "历史卡池资源待准备。"}
+                     for pool_id in sorted(active.settings.get("gachaPending", {})))
+    local_items = await asyncio.to_thread(lambda: side_story_missing_stages() + shop_overlay_items())
+    for item in local_items:
+        stock_base.log_off(item["id"], item["reason"])
+    items.extend(local_items)
+    items.extend(home_cosmetic_overlay_items())
+    reopen = await side_story_reopen_settings()
+    if reopen["configuredActivityId"] is not None:
+        item_id = f"activity-reopen:{reopen['configuredActivityId']}"
+        reason = reopen["unavailableReason"]
+        if reason is not None:
+            stock_base.log_off(item_id, reason)
+        items.append({"id": item_id, "state": "off" if reason else "on", "reason": reason})
+    return {
+        "base": {
+            "resVersion": gacha_schedule.base_version(), "clientVersion": gacha_schedule.base_client_version(),
+        },
+        "gate": gate,
+        "items": items,
+    }
+
+
+@router.get("/api/pool-schedules")
+async def pool_schedules():
+    return pool_schedule_response(gacha_schedule.load_configured_schedule())
+
+
+async def try_download(version, name, options):
+    """Fetch a file the overlays read; one that cannot be fetched shows up as an off item instead."""
+    try:
+        await download_asset(version, get_asset_filename(name), "Android", **options)
+    except (BadZipFile, httpx.HTTPError, OSError, ValueError) as error:
+        logger.warning("Could not fetch %s/%s: %s", version, name, error)
+
+
+async def fetch_base_files(base_version, names, options):
+    await asyncio.gather(*(try_download(base_version, name, options) for name in dict.fromkeys(names)))
+
+
+async def fetch_stock_inputs(schedule, options):
+    base_version = gacha_schedule.base_version()
+    try:
+        await fetch_base_files(base_version, [stock_base.stock_manifest().index_name], options)
+        index = stock_base.stock_index()
+    except stock_base.StockError:
+        return
+    opened = {pool_id for pool_id, mode in schedule.items() if mode == "open"}
+    shop_pools = {row["gachaPoolId"] for _, row in const_json_loader[SHOP_CLIENT_TABLE]["ls"]}
+    wanted = []
+    for needed, locate in (
+        (bool(schedule), lambda: index.locate("gacha")),
+        (bool(opened & shop_pools), lambda: index.locate("shop")),
+        (gacha_schedule.needs_linkage_script_asset(schedule), index.scripts_name),
+    ):
+        if needed:
+            try:
+                wanted.append(locate())
+            except stock_base.StockError:
+                pass
+    await fetch_base_files(base_version, wanted, options)
+
+
+async def fetch_history_sources(pools, options):
+    requested = {}
+    for pool_id, spec in pools.items():
+        chosen, local = gacha_history.preferred_index(pool_id, spec)
+        if local is None:
+            requested[(chosen["version"], chosen["index"])] = None
+        requested[(chosen["version"], gacha_history.banner_name(pool_id))] = None
+    for spec in gacha_history.archive_dependencies(pools.values()).values():
+        requested[(gacha_history.UNITY2017_SOURCE_VERSION, spec.member)] = None
+    await asyncio.gather(*(try_download(version, name, options) for version, name in requested))
+
+
+def prepare_historical_pools(version, pools):
+    sources = {}
+    for pool_id, spec in pools.items():
+        chosen, local = gacha_history.preferred_index(pool_id, spec)
+        index = local or runtime_assets.source_path(chosen["version"], get_asset_filename(chosen["index"]))
+        banner = runtime_assets.source_path(
+            chosen["version"], get_asset_filename(gacha_history.banner_name(pool_id)),
+        )
+        sources[pool_id] = chosen, index, banner
+    dependency_paths = {
+        name: runtime_assets.source_path(gacha_history.UNITY2017_SOURCE_VERSION, get_asset_filename(spec.member))
+        for name, spec in gacha_history.archive_dependencies(pools.values()).items()
+    }
+    metadata = gacha_history.prepare_history(sources, dependency_paths)
+    path = gacha_bundle.asset_path(version).with_name("gacha_history.json")
+    if pools.keys() & gacha_schedule.LINKAGE_NATIVE_UI_POOLS:
+        metadata["linkageScripts"] = gacha_linkage_asset.publish_rule_scripts(
+            runtime_assets.source_path(
+                gacha_schedule.base_version(), get_asset_filename(gacha_linkage_asset.entry_name()),
+            ),
+            path.with_name(get_asset_filename(gacha_linkage_asset.entry_name())),
+        )
+    gacha_schedule.write_atomic(path, json.dumps(metadata).encode())
+
+
+def require_pool_schedule():
+    if reason := gacha_schedule.schedule_gate():
+        raise HTTPException(status_code=409, detail=reason)
+
+
+class LocalManifestUnavailable(ValueError):
+    pass
+
+
+async def verify_local_android_manifest(version):
+    result = await download_asset(
+        version, HOT_UPDATE_LIST_JSON, "Android", force_local=True, local_only=True,
+    )
+    match result:
+        case DownloadAssetResult.SendFile(file_path=path):
+            manifest = json.loads(Path(path).read_bytes())
+        case DownloadAssetResult.Response(response=manifest):
+            pass
+        case _:
+            raise LocalManifestUnavailable("The selected asset manifest is not available offline")
+    if (
+        not isinstance(manifest, dict)
+        or manifest.get("versionId") != version
+        or not isinstance(manifest.get("abInfos"), list)
+    ):
+        raise ValueError("The selected local manifest does not match its resource version")
+    index_name = manifest.get("manifestName")
+    if (
+        not isinstance(index_name, str)
+        or Path(index_name).suffix != ".idx"
+        or not is_valid_asset_filename(index_name)
+        or not any(isinstance(entry, dict) and entry.get("name") == index_name for entry in manifest["abInfos"])
+    ):
+        raise ValueError("The selected local manifest does not identify a native index")
+    index = await download_asset(
+        version, get_asset_filename(index_name), "Android", force_local=True, local_only=True,
+    )
+    if not isinstance(index, DownloadAssetResult.SendFile):
+        raise LocalManifestUnavailable("The selected native index is not available offline")
+    with ZipFile(index.file_path) as archive:
+        try:
+            index_data = archive.read(index_name)
+        except (KeyError, RuntimeError) as error:
+            raise ValueError("The selected native index archive is unreadable") from error
+    if not index_data:
+        raise ValueError("The selected native index is empty")
+
+    publication = runtime_assets.publication(version)
+    if publication is not None and not all(Path(path).is_file() for path in publication.files.values()):
+        raise ValueError("The selected local publication is incomplete")
+
+
+async def publish_pool_schedule(schedule, *, local_only=False, save_settings=True):
+    try:
+        effective = schedule
+        if schedule:
+            options = {"force_local": True}
+            if local_only:
+                options["local_only"] = True
+            base_version = gacha_schedule.base_version()
+            manifest = await download_asset(base_version, HOT_UPDATE_LIST_JSON, "Android", **options)
+            if not isinstance(manifest, DownloadAssetResult.SendFile):
+                raise ValueError("未取得原始热更新清单。")
+            stock_manifest = gacha_bundle.load_stock_manifest(manifest.file_path)
+            await fetch_stock_inputs(schedule, options)
+            historical = gacha_schedule.history_catalog()
+            await fetch_history_sources(
+                {key: historical[key] for key, mode in schedule.items() if mode == "open" and key in historical},
+                options,
+            )
+            effective = await asyncio.to_thread(stock_base.effective_schedule, schedule)
+        if effective:
+            version = gacha_schedule.resource_version(effective)
+            windows = gacha_schedule.open_contract_shop_windows(effective)
+            prepare_shop = windows and not gacha_bundle.is_published_version(version, require_shop=True)
+            if prepare_shop:
+                gacha_shop_bundle.mark_publication(version, ready=False)
+            source = runtime_assets.source_path(base_version, gacha_bundle.asset_name())
+            if prepare_shop:
+                shop_source = runtime_assets.source_path(base_version, gacha_shop_bundle.asset_name())
+                await asyncio.to_thread(gacha_shop_bundle.publish_shop_bundle, shop_source, version, windows)
+            opened = {
+                key: historical[key] for key, mode in effective.items()
+                if mode == "open" and key in historical
+            }
+            if opened:
+                await asyncio.to_thread(prepare_historical_pools, version, opened)
+            gacha_bundle.publish_asset(source, effective, stock_manifest)
+            if prepare_shop:
+                gacha_shop_bundle.mark_publication(version, ready=True)
+        if save_settings:
+            if runtime_assets.active_roots().generated is not None:
+                # Prepare the selected manifest without changing any other request's effective schedule.
+                with gacha_schedule.preparing_schedule(effective):
+                    runtime_assets.validate_activation()
+                    version = (await prepare_android_assets())["resVersion"]
+                    await verify_local_android_manifest(version)
+            gacha_schedule.write_atomic(gacha_schedule.SCHEDULE_PATH, json.dumps(schedule).encode())
+            gacha_schedule.set_effective_schedule(effective if effective != schedule else None)
+    except (BadZipFile, httpx.HTTPError, OSError, ValueError) as error:
+        logger.warning("Could not publish gacha pool schedule: %s", error)
+        raise HTTPException(status_code=503, detail="卡池热更新生成失败，原档期已保留。") from error
+
+
+async def migrate_pool_schedules():
+    if not gacha_schedule.schedule_supported():
+        return
+    async with pool_schedule_lock:
+        active = gacha_schedule.load_configured_schedule()
+        schedule = gacha_schedule.without_retired_pools(active)
+        if schedule != active or schedule_needs_publish(schedule):
+            try:
+                await publish_pool_schedule(schedule)
+            except HTTPException:
+                # Keep the previous published revision available if rebuilding it fails.
+                return
+
+
+def schedule_needs_publish(schedule):
+    effective = stock_base.effective_schedule(schedule)
+    versions = gacha_schedule.resource_versions(effective)
+    return len(versions) > 1 and not gacha_bundle.is_published_version(
+        versions[0], require_shop=bool(gacha_schedule.open_contract_shop_windows(effective)),
+    )
+
+
+@router.put("/api/pool-schedules")
+async def save_all_pool_schedules(draft: BulkPoolScheduleDraft):
+    require_pool_schedule()
+    if active_resources() is not None:
+        return await _save_resource_setting("pool-schedules", draft.model_dump(), pool_schedules)
+    async with side_story_reopen_lock, pool_schedule_lock:
+        schedule = {pool_id: "open" for pool_id in gacha_schedule.schedule_pools()} if draft.mode == "open" else {}
+        require_default_frozen_overlays(schedule)
+        if (
+            schedule != gacha_schedule.load_configured_schedule()
+            or schedule != gacha_schedule.load_schedule()
+            or schedule_needs_publish(schedule)
+        ):
+            await publish_pool_schedule(schedule)
+    return pool_schedule_response(schedule)
+
+
+@router.put("/api/pool-schedules/{pool_id}")
+async def save_pool_schedule(pool_id: str, draft: PoolScheduleDraft):
+    require_pool_schedule()
+    if pool_id not in gacha_schedule.schedule_pools():
+        raise HTTPException(status_code=404, detail="找不到可调整档期的卡池。")
+    if active_resources() is not None:
+        return await _save_resource_setting("pool-schedules", {"mode": draft.mode, "poolId": pool_id}, pool_schedules)
+    async with side_story_reopen_lock, pool_schedule_lock:
+        active = gacha_schedule.load_configured_schedule()
+        schedule = gacha_schedule.without_retired_pools(active)
+        if draft.mode == "default":
+            schedule.pop(pool_id, None)
+        else:
+            schedule[pool_id] = draft.mode
+        require_default_frozen_overlays(schedule)
+        if schedule != active or schedule != gacha_schedule.load_schedule() or schedule_needs_publish(schedule):
+            await publish_pool_schedule(schedule)
+    return pool_schedule_response(schedule)
+
+
+@router.get("/api/pools/{pool_id}")
+async def pool_override(pool_id: str):
+    try:
+        rows = admin_gacha.get_pool_override(pool_id)
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=404, detail="找不到可编辑的标准寻访卡池。") from error
+    characters = const_json_loader[CHARACTER_TABLE]
+    names = {row["id"]: characters[row["id"]]["name"] for row in rows or ()}
+    return {"rows": rows, "names": names}
+
+
+@router.put("/api/pools/{pool_id}")
+async def save_pool_override(pool_id: str, draft: PoolDraft):
+    try:
+        return {"rows": admin_gacha.set_pool_override(pool_id, [row.model_dump() for row in draft.rows])}
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=404, detail="找不到可编辑的标准寻访卡池。") from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@router.delete("/api/pools/{pool_id}")
+async def remove_pool_override(pool_id: str):
+    try:
+        admin_gacha.clear_pool_override(pool_id)
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=404, detail="找不到可编辑的标准寻访卡池。") from error
+    return {"rows": None}

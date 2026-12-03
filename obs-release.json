@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "kind": "obs",
+  "hostApi": 1,
+  "assetApi": 1,
+  "clientContent": "cn-2.8.01",
+  "pythonAbi": "cp312",
+  "dependencySet": "obc-python-0.1.30",
+  "requiredAssets": {},
+  "state": {
+    "readWriteEpochs": [
+      0,
+      1
+    ],
+    "writesEpoch": 1
+  }
+}

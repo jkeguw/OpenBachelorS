@@ -1,0 +1,543 @@
+from copy import deepcopy
+
+from ..const.filepath import SANDBOX_PERM_TABLE, SANDBOX_TMPL_JSON
+from .const_json_loader import const_json_loader
+from .opening_mission import apply_mission_changes, copy_mission_state
+from .opening_reclamation import _fill_missing
+from .opening_reclamation_v2_base import MOTH_PEN_KEY, advance_v2_base
+from .opening_reclamation_v2_missions import (
+    STONE_MISSION_READY_DAY, advance_v2_missions, refresh_v2_stone_mission,
+)
+from .opening_reclamation_v2_progress import (
+    ASSESSMENT_KEY,
+    begin_v2_progress,
+    record_v2_assessment,
+    v2_prosperity_balance,
+)
+from .opening_reclamation_v2_racing import LEGACY_RACE_TOKEN, RACE_CLAIMS
+from .opening_reclamation_v2_raids import advance_reclamation_raids
+from .opening_reclamation_v2_rift import (
+    FIXED_RIFT2_REVISIT_STATE, RIFT_EXTRA_FIELDS, VARIANT_RIFT_STATE, active_rift, discard_rift_ap,
+    expire_rift_order_visit, legacy_rift_info, next_rift_day,
+)
+from .opening_reclamation_v2_story import STORY_KEY, STORY_ORIGIN_KEY
+from .opening_reclamation_v2_story_progress import advance_story, close_story_intro, offer_story_intro
+from .opening_reclamation_v2_special import (
+    BATTLE_ATTEMPT_KEY,
+    SPECIAL_KEY,
+    active_challenge,
+    active_side_battle,
+    challenge_next_day,
+    clear_side_battles,
+)
+
+
+V2_TOPIC = "sandbox_1"
+V2_TEMPLATE = "SANDBOX_V2"
+WORLD_FIELDS = (
+    "status", "base", "main", "rift", "riftInfo", "quest", "mission", "troop",
+    "cook", "build", "bag", "tech", "bank", "buff", "supply", "shop", "racing",
+)
+WORLD_EXTRA_FIELDS = (
+    *RIFT_EXTRA_FIELDS, VARIANT_RIFT_STATE, FIXED_RIFT2_REVISIT_STATE, RACE_CLAIMS, STORY_KEY,
+    STONE_MISSION_READY_DAY, MOTH_PEN_KEY,
+)
+_NESTED_EXTRA_FIELDS = (STORY_KEY, VARIANT_RIFT_STATE, FIXED_RIFT2_REVISIT_STATE)
+SEASON_TYPES = {"NONE": 0, "DRY": 1, "RAINY": 2}
+V2_CHALLENGE_MODE = 0
+STANDARD_RUNES = ("normal_mode_buff1", "normal_mode_buff3")
+LOAD_COOLDOWN = 30
+V2_STARTER_STAMP = "starterSupply"
+V2_GUIDE_NODE = "n918E"
+
+
+def active_reclamation_battle(extra):
+    attempt = extra.get(BATTLE_ATTEMPT_KEY)
+    if attempt and "finish" not in attempt:
+        return attempt
+
+
+def _season(game_const, day):
+    first = game_const["firstSeasonDuration"]
+    if day <= first:
+        return {"type": SEASON_TYPES["NONE"], "remain": first - day + 1, "total": first}
+    durations = game_const["seasonDurationLoop"].copy()
+    offset = (day - first - 1) % sum(durations)
+    for index, duration in enumerate(durations):
+        if offset < duration:
+            season = game_const["seasonTransitionLoop"][index]
+            return {"type": SEASON_TYPES[season], "remain": duration - offset, "total": duration}
+        offset -= duration
+
+
+def _start_main(detail):
+    game_const = detail["gameConst"]
+    map_id = game_const["mainMapId"]
+    graph = detail["mapData"][map_id]
+    home = graph["centerNodeId"]
+    old = const_json_loader[SANDBOX_TMPL_JSON]["template"][V2_TEMPLATE][V2_TOPIC]["main"]
+    topology = old["map"]["node"]
+    start_visible = {home, *topology[home]["relate"]["adj"].copy()}
+    home_zone = topology[home]["zone"]
+    nodes = {}
+    stages = {}
+    for node_id, _ in graph["nodes"]:
+        node = topology[node_id]
+        nodes[node_id] = {
+            "zone": node["zone"],
+            "type": node["type"],
+            "state": 2 if node_id in start_visible else 1,
+            "relate": node["relate"].copy(),
+            "stageId": node["stageId"],
+            "weatherLv": 0,
+        }
+        stages[node_id] = {
+            "id": node["stageId"], "state": 0, "view": "", "building": [], "action": [],
+        }
+    stages[home]["base"] = [
+        trap.copy()
+        for _, trap in old["stage"]["node"][home]["base"]
+        if trap["key"] == game_const["baseTrapId"]
+    ]
+    stages[home]["animal"] = []
+    return {
+        "game": {"mapId": map_id, "day": 1, "maxDay": 0, "ap": 2, "maxAp": 2},
+        "map": {
+            "season": _season(game_const, 1),
+            "zone": {zone: {"state": int(zone == home_zone), "weather": 0}
+                     for zone, _ in graph["zones"]},
+            "node": nodes,
+        },
+        "stage": {"node": stages},
+        "enemy": {"enemyRush": {}, "rareAnimal": {}},
+        "npc": {"node": {}, "favor": {}},
+        "report": {"settle": None, "daily": None},
+        "event": {"node": {}, "effect": []},
+    }
+
+
+def _open_starter_guide(main):
+    map_data = main["map"]
+    node = map_data["node"][V2_GUIDE_NODE]
+    node["state"] = 2
+    zone = map_data["zone"][node["zone"]]
+    if not zone["state"]:
+        zone["state"] = 1
+
+
+def _grant_starter(theme, detail, checkpoints):
+    main = theme["main"]
+    drinks = main["game"]["maxAp"] * detail["basicConst"]["miniSquadDrinkCost"]
+    theme["cook"]["drink"] = drinks
+    _open_starter_guide(main)
+    daily = checkpoints.get("daily")
+    if daily is not None:
+        daily["cook"]["drink"] = drinks
+        _open_starter_guide(daily["main"])
+    checkpoints[V2_STARTER_STAMP] = True
+
+
+def recover_v2_starter(theme, detail, extra):
+    checkpoints = extra.get(ASSESSMENT_KEY, {})
+    if (
+        V2_STARTER_STAMP in checkpoints or BATTLE_ATTEMPT_KEY in extra or extra.get(SPECIAL_KEY)
+        or any(checkpoints.get(key) for key in ("battle_days", "craft_days", "assessments"))
+    ):
+        return
+    daily = checkpoints.get("daily")
+    archive = theme["archive"]
+    status = theme["status"]
+    if (
+        not daily or archive["daily"] is None or archive["daily"]["day"] != 1
+        or "loadTimes" not in archive or archive["loadTimes"] or len(archive["save"])
+        or status["state"] != 1 or status["isChallenge"]
+        or ("isRift" in status and status["isRift"])
+    ):
+        return
+
+    main = daily.get("main", {})
+    game = main.get("game", {})
+    guide = main.get("map", {}).get("node", {}).get(V2_GUIDE_NODE)
+    if (
+        game.get("day") != 1 or game.get("maxDay") != 0
+        or game.get("ap") != 2 or game.get("maxAp") != 2
+        or guide is None or guide["state"] != 1
+        or daily.get("cook") != {"drink": 0, "extraDrink": 0, "book": {}, "food": {}}
+        or daily.get("bag") != {"material": {}, "craft": []}
+    ):
+        return
+    # Guide flags, squad preparation and the refreshed status version can differ at the same dawn.
+    fields = ("main", "cook", "bag", "base", "build", "bank", "tech", "quest")
+    if any(
+        key not in theme or key not in daily or copy_mission_state(theme[key]) != daily[key]
+        for key in fields
+    ):
+        return
+    _grant_starter(theme, detail, checkpoints)
+
+
+def _snapshot_metadata(world, timestamp, slot):
+    main = world["main"]
+    game = main["game"]
+    return {
+        "slot": slot, "day": game["day"], "maxAp": game["maxAp"],
+        "season": main["map"]["season"], "ts": timestamp,
+    }
+
+
+def _daily_report(from_day, *, season_change=False, is_load=False):
+    return {
+        "isLoad": is_load, "fromDay": from_day, "seasonChange": season_change,
+        "mission": None, "baseProduct": [],
+    }
+
+
+class OpeningReclamationV2:
+    def __init__(self, player_data, timestamp):
+        self.player_data = player_data
+        self.timestamp = timestamp
+        sandbox = player_data["sandboxPerm"]
+        self.theme = sandbox["template"][V2_TEMPLATE][V2_TOPIC]
+        self.summary = sandbox["summary"][V2_TEMPLATE][V2_TOPIC]
+        self.archive = self.theme["archive"]
+        self.detail = const_json_loader[SANDBOX_PERM_TABLE]["detail"][V2_TEMPLATE][V2_TOPIC]
+        self.game_const = self.detail["gameConst"]
+        self.extra = player_data.extra_save.save_obj
+        self.checkpoints = self.extra.get(ASSESSMENT_KEY, {})
+
+    def _game(self):
+        if "main" not in self.theme or self.theme["main"] is None:
+            return None
+        main = self.theme["main"]
+        return main["game"] if "game" in main else None
+
+    def _require_main_world(self):
+        if self._game() is None:
+            return {"result": 1, "error": "Reclamation Algorithm run is inactive"}
+        status = self.theme["status"]
+        if status["isChallenge"] or ("isRift" in status and status["isRift"]):
+            return {"result": 1, "error": "This action requires the main Reclamation world"}
+
+    def _require_playable_world(self):
+        if not active_challenge(self):
+            return self._require_main_world()
+
+    def _require_day_transition(self, *, challenge=False):
+        error = self._require_playable_world() if challenge else self._require_main_world()
+        if error:
+            return error
+        if active_reclamation_battle(self.extra) or active_side_battle(self.extra):
+            return {"result": 1, "error": "Reclamation Algorithm battle is still active"}
+        return self._require_base()
+
+    def _require_base(self):
+        main = self.theme["main"]
+        if "stage" not in main:
+            return
+        stages = main["stage"]["node"]
+        game = self._game()
+        home = self.detail["mapData"][game["mapId"]]["centerNodeId"]
+        if home in stages and "base" in stages[home]:
+            for _, base in stages[home]["base"]:
+                if base["key"] == self.game_const["baseTrapId"] and base["isDead"]:
+                    return {"result": 1, "error": "Restore a checkpoint after the base was destroyed"}
+
+    def _world(self):
+        world = {
+            key: copy_mission_state(self.theme[key]) for key in WORLD_FIELDS if key in self.theme
+        }
+        for key in WORLD_EXTRA_FIELDS:
+            if key in self.extra:
+                value = self.extra[key]
+                world[key] = deepcopy(value) if key in _NESTED_EXTRA_FIELDS else copy_mission_state(value)
+        return world
+
+    def _restore_world(self, world):
+        previous = self._world()
+        for key in WORLD_EXTRA_FIELDS:
+            previous.pop(key, None)
+        state = {
+            key: value for key, value in world.items()
+            if key not in WORLD_EXTRA_FIELDS and key != LEGACY_RACE_TOKEN
+        }
+        # Keep removals and sibling updates in the same serialized player delta.
+        empty = dict.fromkeys(previous.keys() - state.keys())
+        apply_mission_changes(self.theme, previous, {**empty, **state})
+        for key in WORLD_EXTRA_FIELDS:
+            if key in world:
+                value = world[key]
+                self.extra[key] = deepcopy(value) if key in _NESTED_EXTRA_FIELDS else copy_mission_state(value)
+            else:
+                self.extra.pop(key, None)
+
+    def _save_daily(self, world):
+        self.archive["daily"] = _snapshot_metadata(world, self.timestamp, -1)
+        self.checkpoints["daily"] = world
+        self.extra[ASSESSMENT_KEY] = self.checkpoints
+
+    def _mode_runes(self, mode):
+        if mode == V2_CHALLENGE_MODE:
+            return []
+        return [rune for rune in STANDARD_RUNES if rune in self.detail["runeDatas"]]
+
+    def switch_mode(self, request):
+        mode = request.get("mode")
+        if type(mode) is not int or not 0 <= mode < len(self.detail["basicConst"]["diffList"]):
+            return {"result": 1, "error": "Unknown Reclamation Algorithm difficulty"}
+        if self._game() is not None:
+            error = self._require_main_world()
+            if error:
+                return error
+            _fill_missing(self.theme, {"buff": {"rune": {"global": [], "node": {}, "char": {}}}})
+            runes = self.theme["buff"]["rune"]
+            previous = runes["global"].copy()
+            updated = [rune for rune in previous if rune not in STANDARD_RUNES]
+            updated.extend(self._mode_runes(mode))
+            if updated != previous:
+                runes["global"] = updated
+        status = self.theme["status"]
+        if status["mode"] != mode:
+            status["mode"] = mode
+        return {}
+
+    def create_game(self, _request):
+        if self._game() is not None:
+            return {}
+        basic = self.detail["basicConst"]
+        mode = self.theme["status"]["mode"]
+        self.theme["status"] = {
+            "state": 1, "ts": self.timestamp, "mode": mode, "exploreMode": True,
+            "isRift": False, "isGuide": False, "isChallenge": False,
+        }
+        self.theme["main"] = _start_main(self.detail)
+        self.theme["troop"] = {
+            "squad": [{"slots": [], "tools": []} for _ in range(basic["totalSquadCnt"])],
+            "food": {}, "usedChar": [],
+        }
+        self.theme["cook"] = {"drink": 0, "extraDrink": 0, "book": {}, "food": {}}
+        self.theme["build"] = {"book": {}, "building": {}, "tactical": {}, "animal": {}}
+        self.theme["buff"] = {"rune": {"global": self._mode_runes(mode), "node": {}, "char": {}}}
+        self.summary["day"] = 1
+        self.summary["inChallenge"] = False
+        self.archive["save"] = []
+        self.archive["nextLoadTs"] = 0
+        self.archive["loadTimes"] = 0
+        self.archive["loadTs"] = self.timestamp
+        self.checkpoints = {}
+        _grant_starter(self.theme, self.detail, self.checkpoints)
+        begin_v2_progress(self.player_data, self.theme)
+        if V2_STARTER_STAMP in self.checkpoints:
+            self.extra[STORY_ORIGIN_KEY] = "ready"
+        self.extra.pop(BATTLE_ATTEMPT_KEY, None)
+        self.extra.pop(MOTH_PEN_KEY, None)
+        self._save_daily(self._world())
+        return {}
+
+    def guide_load(self, request):
+        if self._game() is None:
+            self.create_game(request)
+        error = self._require_main_world()
+        if error:
+            return error
+        if self._game()["day"] == 1:
+            self.theme["status"]["isGuide"] = True
+            if not active_reclamation_battle(self.extra):
+                offer_story_intro(self)
+        return {}
+
+    def discard_ap(self, _request):
+        if active_rift(self):
+            return discard_rift_ap(self)
+        error = self._require_day_transition(challenge=True)
+        if error:
+            return error
+        game = self._game()
+        if game["ap"]:
+            game["ap"] = 0
+        return {}
+
+    def _next_world(self, *, ordinary=True):
+        world = self._world()
+        main = world["main"]
+        game = main["game"]
+        day = game["day"]
+        game["day"] = day + 1
+        game["maxDay"] = max(game.get("maxDay", 0), day)
+        game.setdefault("maxAp", 2)
+        game["ap"] = game["maxAp"]
+        region = main.setdefault("map", {})
+        prior = region.get("season", _season(self.game_const, day))
+        season = _season(self.game_const, day + 1) if ordinary else prior
+        region["season"] = season
+        main.setdefault("report", {})["daily"] = _daily_report(
+            day, season_change=prior["type"] != season["type"],
+        )
+        world.setdefault("troop", {})["usedChar"] = []
+        world["status"]["isGuide"] = False
+        if ordinary:
+            advance_v2_base(world, self.detail, day + 1, self.game_const["daysBetweenAssessment"])
+            advance_v2_missions(world, day + 1)
+        advance_reclamation_raids(world, self.detail)
+        if ordinary:
+            advance_story(world, self.detail, self.extra.get(STORY_ORIGIN_KEY))
+            expire_rift_order_visit(world)
+            refresh_v2_stone_mission(world, world.get(STONE_MISSION_READY_DAY))
+        return world
+
+    def settle_day(self, _request):
+        error = self._require_day_transition()
+        if error:
+            return error
+        game = self._game()
+        day = game["day"]
+        if day % self.game_const["daysBetweenAssessment"] or game["ap"] != 0:
+            return {"result": 1, "error": "Reclamation Algorithm assessment is not ready"}
+        if self.checkpoints.get("assessment_day") == day:
+            return {}
+
+        _fill_missing(self.theme["main"], {"report": {}})
+        self.theme["main"]["report"]["settle"] = record_v2_assessment(self, day)
+        limit = self.game_const["maxSaveCnt"]
+        prior = self.archive["save"].copy() if "save" in self.archive else []
+        kept = [save for save in prior if save["day"] != day][:limit - 1]
+        occupied = {save["slot"] for save in kept}
+        slot = next(index for index in range(limit) if index not in occupied)
+        world = self._next_world()
+        metadata = _snapshot_metadata(world, self.timestamp, slot)
+        metadata["day"] = day
+        self.archive["save"] = [metadata, *kept]
+        known = self.checkpoints.get("assessments", {})
+        self.checkpoints["assessments"] = {
+            str(save["day"]): known[str(save["day"])]
+            for save in kept if str(save["day"]) in known
+        }
+        self.checkpoints["assessments"][str(day)] = world
+        self.checkpoints["assessment_day"] = day
+        self.extra[ASSESSMENT_KEY] = self.checkpoints
+        return {}
+
+    def next_day(self, _request):
+        if active_rift(self):
+            return next_rift_day(self)
+        error = self._require_day_transition(challenge=True)
+        if error:
+            return error
+        game = self._game()
+        day = game["day"]
+        if game["ap"] != 0:
+            return {"result": 1, "error": "Reclamation Algorithm decisions remain"}
+        if active_challenge(self):
+            return challenge_next_day(self)
+        is_assessment = day % self.game_const["daysBetweenAssessment"] == 0
+        if is_assessment and self.checkpoints.get("assessment_day") != day:
+            return {"result": 1, "error": "Reclamation Algorithm assessment is pending"}
+        close_story_intro(self)
+        world = self._next_world()
+        self._restore_world(world)
+        self.summary["day"] = day + 1
+        self.extra.pop("cur_node_id", None)
+        assessment = self.checkpoints.get("assessments", {}).get(str(day))
+        if is_assessment and assessment == world:
+            self.archive["daily"] = None
+            self.checkpoints.pop("daily", None)
+        else:
+            self._save_daily(world)
+        return {}
+
+    def load(self, request):
+        error = self._require_main_world()
+        if error:
+            return error
+        if "day" not in request:
+            return {}
+        day = request["day"]
+        if type(day) is not int or day < 1:
+            return {"result": 1, "error": "Unknown Reclamation Algorithm checkpoint"}
+        daily = self.checkpoints.get("daily")
+        if daily and daily["main"]["game"]["day"] == day:
+            world = daily
+        else:
+            world = self.checkpoints.get("assessments", {}).get(str(day))
+        if world is None:
+            return {"result": 1, "error": "Reclamation Algorithm checkpoint is unavailable"}
+        if "nextLoadTs" in self.archive and self.timestamp < self.archive["nextLoadTs"]:
+            return {"result": 1, "error": "Reclamation Algorithm load is cooling down"}
+
+        from_day = self._game()["day"]
+        additions = {}
+        if "racing" not in world:
+            additions["racing"] = copy_mission_state(self.theme["racing"])
+            if LEGACY_RACE_TOKEN in world:
+                additions["racing"]["token"] = world[LEGACY_RACE_TOKEN]
+        if "riftInfo" not in world:
+            additions["riftInfo"] = legacy_rift_info(self, world)
+        world = {**world, **additions}
+        close_story_intro(self)
+        self._restore_world(world)
+        v2_prosperity_balance(self.player_data, self.theme)
+        self.theme["main"]["report"]["daily"] = _daily_report(from_day, is_load=True)
+        target_day = world["main"]["game"]["day"]
+        self.summary["day"] = target_day
+        self.summary["inChallenge"] = self.theme["status"]["isChallenge"]
+        self.archive["loadTs"] = self.timestamp
+        self.archive["nextLoadTs"] = self.timestamp + LOAD_COOLDOWN
+        loads = self.archive["loadTimes"] if "loadTimes" in self.archive else 0
+        self.archive["loadTimes"] = loads + 1
+        self.checkpoints.pop("assessment_day", None)
+        self.extra.pop("cur_node_id", None)
+        self.extra.pop(BATTLE_ATTEMPT_KEY, None)
+        clear_side_battles(self.extra)
+        for key in ("battle_days", "craft_days"):
+            activity = self.checkpoints.get(key, {})
+            for date in list(activity):
+                if int(date) >= target_day:
+                    del activity[date]
+        removals = self.checkpoints.get("supply_removals", {})
+        for char, date in list(removals.items()):
+            if date >= target_day:
+                del removals[char]
+        if daily and daily["main"]["game"]["day"] != target_day:
+            self.archive["daily"] = None
+            self.checkpoints.pop("daily", None)
+        return {}
+
+    def settle_game(self, _request):
+        if self._game() is None:
+            return {}
+        error = self._require_main_world()
+        if error:
+            return error
+        tech = self.theme["tech"]
+        development = self.detail["developmentData"]
+        refund = tech["token"] + sum(
+            development[tech_id]["tokenCost"]
+            for tech_id in set(tech["unlock"].copy()) if tech_id in development
+        )
+        basic = self.detail["basicConst"]
+        status = self.theme["status"]
+        reset = {
+            "status": {
+                "ver": status["ver"], "state": 0, "isChallenge": False, "mode": status["mode"],
+            },
+            "base": {"baseLv": self.detail["baseUpdate"][0]["baseLevel"]},
+            "quest": {"pending": [], "complete": []},
+            "bag": {"material": {}, "craft": []},
+            "bank": {
+                "book": [],
+                "coin": {basic["goldItemId"]: 0, basic["dimensioncoinItemId"]: 0},
+            },
+            "tech": {"token": refund, "cent": 0, "unlock": []},
+        }
+        self._restore_world(reset)
+        self.archive["save"] = []
+        self.archive["daily"] = None
+        self.archive["nextLoadTs"] = 0
+        self.archive["loadTimes"] = 0
+        self.summary["day"] = 0
+        self.summary["inChallenge"] = False
+        self.extra.pop(ASSESSMENT_KEY, None)
+        self.extra.pop(STORY_ORIGIN_KEY, None)
+        self.extra.pop(BATTLE_ATTEMPT_KEY, None)
+        clear_side_battles(self.extra)
+        self.extra.pop("cur_node_id", None)
+        return {}

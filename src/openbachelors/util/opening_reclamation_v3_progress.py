@@ -1,0 +1,269 @@
+from ..const.filepath import CHARACTER_TABLE
+from .const_json_loader import const_json_loader
+from .opening_reclamation_v3 import DEFAULT_BAND, ReclamationExpeditionError
+from .opening_reclamation_v3_settlement import node_cleared
+
+
+BAND_TECHS = {
+    "band_farmer": (None, 2, 9),
+    "band_merchant": (None, 11, 14),
+    "band_nomadic": (None, 10, 18),
+    "band_tailor": (None, 5, 8),
+    "band_slaveholder": (6, 13, 15),
+    "band_urbanplanner": (7, 17, 19),
+}
+BAND_ITEMS = {
+    "band_farmer": ((3, "sandbox_2_relic_13", 1),),
+    "band_nomadic": ((2, "sandbox_2_tactical_11", 2), (3, "sandbox_2_building_producer_12", 1)),
+    "band_tailor": ((1, "sandbox_2_recipe_process_3", 1), (3, "sandbox_2_relic_15", 1)),
+    "band_slaveholder": ((2, "sandbox_2_diamond", 1), (3, "sandbox_2_diamond", 1)),
+    "band_urbanplanner": ((2, "sandbox_2_recipe_aesthetics_2", 1),),
+}
+CHAPTER_LOGS = {
+    "wonder_1": "story_1",
+    "wonder_2": "story_2",
+    "wonder_3": "story_3",
+    "wonder_4": "story_4",
+}
+NOMADIC_HUNT_TARGET = 100
+TAILOR_FLAX_TARGET = 100
+
+
+def switch_mode(player, request, theme, summary, config, metadata):
+    mode_id = request.get("modeId")
+    if not isinstance(mode_id, str) or mode_id not in config["modeDatas"]:
+        raise ReclamationExpeditionError("Unknown expedition mode")
+    theme["game"]["modeId"] = mode_id
+    return {}
+
+
+
+def _upgrade_wonder(config, front):
+    for _, upgrade in config["basementUpdateDatas"]:
+        if not upgrade["wonderId"]:
+            continue
+        if any(
+            rule["limitCond"] == "FinishNode" and rule["param"][0] == front
+            for _, rule in upgrade["conditions"]
+        ):
+            return upgrade["baseLevel"]
+    return 0
+
+
+def region_open(theme, config, zone_id):
+    nodes = config["mainMapData"]["nodes"]
+    for node_id, node in nodes:
+        if node["zoneId"] != zone_id or node["nodeType"] != "STORY":
+            continue
+        if node_cleared(theme, node_id):
+            return True
+        front = node["frontNodeId"]
+        if not front:
+            return True
+        if nodes[front]["zoneId"] != zone_id and node_cleared(theme, front):
+            return theme["base"]["level"] >= _upgrade_wonder(config, front)
+    return False
+
+
+def change_defend(player, request, theme, summary, config, metadata):
+    zone_id = request.get("zoneId")
+    operation = request.get("operate")
+    chars = request.get("chars")
+    max_count = config["gameConst"]["maxDefendCount"]
+    if (
+        type(operation) is not int or operation not in (0, 1) or not isinstance(chars, list)
+        or len(chars) > (1 if operation == 0 else max_count)
+        or any(type(instance) is not int for instance in chars) or len(set(chars)) != len(chars)
+    ):
+        raise ReclamationExpeditionError("Invalid garrison assignment")
+    if (
+        not isinstance(zone_id, str) or zone_id not in config["zoneDefendDatas"]
+        or theme["base"]["level"] < config["gameConst"]["defendUnlockLevel"]
+        or not region_open(theme, config, zone_id)
+    ):
+        raise ReclamationExpeditionError("Garrison region is locked")
+    owned = player["troop"]["chars"]
+    if any(str(instance) not in owned for instance in chars):
+        raise ReclamationExpeditionError("Garrison assignment requires owned operators")
+
+    zones = theme["map"]["zone"]
+    selected = set(chars)
+    for _, zone in zones:
+        defend = zone["defend"]
+        if defend["main"] in selected:
+            defend["main"] = -1
+        previous = defend["sub"].copy()
+        remaining = [instance for instance in previous if instance not in selected]
+        if remaining != previous:
+            defend["sub"] = remaining
+    if zone_id not in zones:
+        zones[zone_id] = {"defend": {"main": -1, "sub": []}}
+    defend = zones[zone_id]["defend"]
+    if operation == 0:
+        defend["main"] = chars[0] if chars else -1
+    else:
+        defend["sub"] = chars
+    return {}
+
+
+def _garrison_score(player, config, instances):
+    chars = player["troop"]["chars"]
+    table = const_json_loader[CHARACTER_TABLE]
+    score = 0
+    for instance in instances:
+        if str(instance) not in chars:
+            continue
+        char = chars[str(instance)]
+        rarity = int(table[char["charId"]]["rarity"].removeprefix("TIER_"))
+        score += max(
+            grade["grade"] for _, grade in config["defendScoreData"]
+            if grade["rarity"] == rarity and (
+                char["evolvePhase"], char["level"]
+            ) >= (grade["evolvePhase"], grade["level"])
+        )
+    return score
+
+
+def expedition_garrison(player, theme, config, node):
+    available, blocked, supplies = [], [], []
+    if theme["base"]["level"] < config["gameConst"]["defendUnlockLevel"]:
+        return {"mainIds": available, "otherIds": blocked}, supplies
+    for zone_id, zone in theme["map"]["zone"]:
+        if zone_id not in config["zoneDefendDatas"] or not region_open(theme, config, zone_id):
+            continue
+        defend = zone["defend"]
+        main, sub = defend["main"], defend["sub"].copy()
+        local = node["zoneId"] == zone_id
+        if main > 0:
+            leaders = available if local or node["nodeType"] == "EXPLORE" else blocked
+            leaders.append(main)
+        blocked.extend(sub)
+        if local:
+            score = _garrison_score(player, config, sub)
+            for _, tier in reversed(list(config["zoneDefendDatas"][zone_id]["rewardDataList"])):
+                if score >= tier["grade"]:
+                    supplies = [{"itemId": item_id, "cnt": count} for item_id, count in tier["rewards"]]
+                    break
+    return {"mainIds": list(dict.fromkeys(available)), "otherIds": list(dict.fromkeys(blocked))}, supplies
+
+
+def project_difficulties(theme, config, metadata):
+    if "dungeon" not in theme:
+        theme["dungeon"] = {"difficulty": {}}
+    elif "difficulty" not in theme["dungeon"]:
+        theme["dungeon"]["difficulty"] = {}
+    difficulty = theme["dungeon"]["difficulty"]
+    levels = {info["difficultyLevel"]: key for key, info in config["exploreStageDifficultyData"]}
+    wins = metadata.get("difficultyWins", [])
+    zones = {zone["name"]: key for key, zone in config["mainMapData"]["zones"]}
+    for difficulty_id, info in config["exploreStageDifficultyData"]:
+        level = info["difficultyLevel"]
+        required = info["unlockCondDescList"]
+        unlocked = level == 0 or (
+            levels[level - 1] in wins and required is not None and all(
+                region_open(theme, config, zones[desc.removeprefix("解锁区域-")])
+                for _, desc in required if desc.startswith("解锁区域-")
+            )
+        )
+        if difficulty_id not in difficulty:
+            difficulty[difficulty_id] = {"state": 2 if unlocked else 0, "cond": []}
+        elif unlocked and difficulty[difficulty_id]["state"] != 2:
+            difficulty[difficulty_id]["state"] = 2
+
+
+def project_bands(theme, config, metadata):
+    if "band" not in theme:
+        theme["band"] = {}
+    bands = theme["band"]
+    tech = set(theme["tech"]["unlock"].copy())
+    earned = {DEFAULT_BAND, *metadata.get("earnedBands", [])}
+    for band_id, requirements in BAND_TECHS.items():
+        if band_id not in config["bandDataMap"]:
+            continue
+        saved_level = bands[band_id]["level"] if band_id in bands else 0
+        level = saved_level
+        for requirement in requirements[saved_level:]:
+            if requirement is None:
+                if band_id not in earned:
+                    break
+            elif f"sandbox_2_tech_initial_{requirement}" not in tech:
+                break
+            level += 1
+        if band_id not in bands:
+            bands[band_id] = {"level": level, "cond": [], "badge": bool(level)}
+        elif level > saved_level:
+            bands[band_id]["level"] = level
+            bands[band_id]["badge"] = True
+
+
+def apply_band(current, config, band_id, level):
+    from .opening_reclamation_v3_shop import _add_to_bag
+
+    bag = current["bag"].copy()
+    effect = current["effect"]
+    if band_id == "band_merchant":
+        _add_to_bag(bag, config["gameConst"]["dayPassRecruitRefreshItemId"], 30)
+    elif band_id == "band_nomadic":
+        effect["rune"] = [*effect["rune"].copy(), "sandbox_v3_talent_29"]
+    elif band_id == "band_urbanplanner":
+        rune = "sandbox_v3_talent_37" if level >= 2 else "sandbox_v3_talent_36"
+        effect["rune"] = [*effect["rune"].copy(), rune]
+        if level >= 3:
+            _add_to_bag(bag, config["gameConst"]["aestheticsRewardItem"], 5)
+    for required, item_id, count in BAND_ITEMS.get(band_id, ()):
+        if level >= required and item_id not in bag["relic"] and item_id not in bag["recipe"]:
+            _add_to_bag(bag, item_id, count)
+    current["bag"] = bag
+
+
+def record_expedition(theme, config, metadata, current, battle, stage):
+    if battle["success"] and stage["stageId"] in config["exploreStageData"]:
+        difficulty = current["game"]["difficultyId"]
+        wins = metadata.setdefault("difficultyWins", [])
+        if difficulty not in wins:
+            wins.append(difficulty)
+    if not battle.get("giveUp"):
+        gold = config["gameConst"]["dayPassRecruitRefreshItemId"]
+        coins = current["bag"]["coin"]
+        earned = metadata.setdefault("earnedBands", [])
+        flax_credit = metadata["run"].get("flaxCredit", 0)
+        if flax_credit:
+            metadata["bandFlax"] = metadata.get("bandFlax", 0) + flax_credit
+            if metadata["bandFlax"] >= TAILOR_FLAX_TARGET and "band_tailor" not in earned:
+                earned.append("band_tailor")
+        if gold in coins and coins[gold] >= 500 and "band_merchant" not in earned:
+            earned.append("band_merchant")
+        statis = battle.get("statis")
+        caught = statis.get("musbeastKill") if isinstance(statis, dict) else None
+        if type(caught) is int and caught > 0 and "band_nomadic" not in earned:
+            total = metadata.get("bandAnimals", 0) + caught
+            metadata["bandAnimals"] = total
+            if total >= NOMADIC_HUNT_TARGET:
+                earned.append("band_nomadic")
+    project_difficulties(theme, config, metadata)
+    project_bands(theme, config, metadata)
+
+
+def project_base_progress(theme, config):
+    base = theme["base"]
+    current = base["wonder"].copy() if "wonder" in base else []
+    completed = theme["collect"]["complete"]
+    logs = completed["quest"].copy() if "quest" in completed else []
+    for _, upgrade in config["basementUpdateDatas"]:
+        wonder = upgrade["wonderId"]
+        if wonder not in config["wonderDatas"] or upgrade["baseLevel"] > base["level"]:
+            continue
+        if wonder not in current:
+            current.append(wonder)
+        story_id = CHAPTER_LOGS.get(wonder)
+        if (
+            story_id in config["archiveQuestData"] and story_id not in logs
+            and all(
+                node_cleared(theme, rule["param"][0])
+                for _, rule in upgrade["conditions"] if rule["limitCond"] == "FinishNode"
+            )
+        ):
+            logs.append(story_id)
+    base["wonder"] = current
+    if logs:
+        completed["quest"] = logs

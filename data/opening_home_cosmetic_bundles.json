@@ -1,0 +1,16 @@
+[
+    {"id": "rainbowsix", "name": "水晶箭行动装扮组合包", "art": "Once_154", "backgrounds": ["bg_rainbowsix_1"], "themes": ["tm_rainbowsix_1"]},
+    {"id": "sanrio", "name": "三丽鸥家族装扮组合包", "art": "Once_347", "backgrounds": ["bg_sanrio_1"], "themes": ["tm_sanrio_1"]},
+    {"id": "dungeon", "name": "泰拉饭装扮组合包", "art": "Once_214", "backgrounds": ["bg_dungeon_1"], "themes": ["tm_dungeon_1"]},
+    {"id": "sui", "name": "大荒青禾装扮组合包", "art": "Once_250", "backgrounds": ["bg_sui_1"], "themes": ["tm_sui_1"]},
+    {"id": "volcano", "name": "梦港泉湾装扮组合包", "art": "Once_330", "backgrounds": ["bg_volcano_1"], "themes": ["tm_volcano_1"]},
+    {"id": "avemujica", "name": "无忧梦呓装扮组合包", "art": "Once_332", "backgrounds": ["bg_avemujica_1"], "themes": ["tm_avemujica_1"]},
+    {"id": "lonetrail", "name": "天想星迹装扮组合包", "art": "Once_376", "backgrounds": ["bg_lonetrail_1"], "themes": ["tm_lonetrail_1"]},
+    {"id": "hunter", "name": "泡影苍霆装扮组合包", "art": "Once_444", "backgrounds": ["bg_hunter_1"], "themes": ["tm_hunter_1"]},
+    {"id": "little_pony", "name": "魔法与友谊装扮组合包", "art": "Once_460", "backgrounds": ["bg_little_pony_1"], "themes": []},
+    {"id": "p3r", "name": "月行水上装扮组合包", "art": "Once_481", "backgrounds": ["bg_p3r_1"], "themes": ["tm_p3r_1"]},
+    {"id": "redvelvet", "name": "剧场序幕装扮组合包", "art": "Once_502", "backgrounds": ["bg_redvelvet_1"], "themes": ["tm_redvelvet_1"]},
+    {"id": "anniversary", "name": "罗德岛周年庆典装扮组合包", "backgrounds": ["bg_anniversary_1", "bg_rhodes_flower_1"], "themes": []},
+    {"id": "return_to_terra", "name": "回望泰拉装扮组合包", "backgrounds": [], "themes": ["tm_kaltsit_1"]},
+    {"id": "arcade", "name": "视相博物馆装扮组合包", "backgrounds": ["bg_arcade_1"], "themes": ["tm_arcade_1"]}
+]

@@ -1,0 +1,1417 @@
+"use strict";
+
+const el = (id) => document.getElementById(id);
+const gifts = [];
+const kinds = {
+  item: "道具",
+  operator: "干员",
+  skin: "皮肤",
+  avatar: "头像",
+  background: "首页场景",
+  theme: "首页主题",
+  namecard: "名片主题",
+};
+const mailForm = el("mail-form");
+const player = el("player");
+const identityPlayer = el("identity-player");
+const identityName = el("identity-name");
+const identityNumber = el("identity-number");
+const rosterSearch = el("roster-search");
+const bundlePlayer = el("bundle-player");
+const bundleProduct = el("bundle-product");
+const poolSelect = el("pool");
+const gachaHistoryPlayer = el("gacha-history-player");
+const stageDropForm = el("stage-drop-form");
+const stageDropMultiplier = el("stage-drop-multiplier");
+const weeklySupplySwitch = el("weekly-supply-enabled");
+const sideStoryReopenForm = el("side-story-reopen-form");
+const sideStoryActivity = el("side-story-activity");
+const sideStoryBattleEnd = el("side-story-battle-end");
+const sideStoryReopenReset = el("side-story-reopen-reset");
+let sending = false;
+let historyRequest = 0;
+let identityRequest = 0;
+let rosterRequest = 0;
+let rosterRows = [];
+let bundleRequest = 0;
+let gachaHistoryRequest = 0;
+let bundleRows = [];
+let resettingBundle = false;
+let poolReady = false;
+let chosenPool = null;
+let poolRows = [];
+let savingPool = false;
+let poolSelection = 0;
+let schedulePools = [];
+let savingSchedule = false;
+let scheduleRequest = 0;
+let stageDropsReady = false;
+let stageDropsBusy = false;
+let weeklySupplyBusy = false;
+let weeklySupplySettings = null;
+let sideStoryReopenSettings = null;
+let sideStoryReopenBusy = false;
+let assistView = null;
+let assistRequest = 0;
+let assistRevealTimer;
+const assistPending = new Set();
+const assistTab = document.querySelector('nav button[data-panel="assist"]');
+const assistDelay = el("assist-win-delay");
+const assistFeatures = [
+  ["auto_win", "自动胜利（三星）", 0],
+  ["eat_enemy", "不损失生命", 1],
+  ["speed_3x", "三倍速", 2],
+  ["zero_cost", "部署零费用", 1],
+  ["zero_deploy_cnt", "不占部署人数", 1],
+  ["deploy_everywhere", "任意地块部署", 1],
+  ["zero_cooldown", "无再部署冷却", 1],
+  ["unlimited_token", "召唤物无限", 1],
+  ["no_sp", "技力无限", 1],
+  ["withdraw_everything", "可撤退一切单位", 1],
+  ["heal_everyone", "所有单位可被治疗", 1],
+  ["unlimited_ammo", "弹药无限", 1],
+  ["global_range", "全图攻击范围", 3],
+  ["anti_air", "全员可攻击空中", 3],
+  ["true_aoe", "攻击目标数无上限", 3],
+  ["no_ban_card", "解除干员禁用", 1],
+  ["cloner_assist", "助战可选编队内干员", 4],
+  ["allow_dup_char", "允许重复干员", 4],
+  ["auto_skill", "自动释放技能", 3],
+];
+const assistGroups = [
+  null,
+  ["立即生效", "战斗中随时切换，立即生效。"],
+  ["三倍速", "下次点击战斗速度按钮时生效。关闭后，已处于三倍速的战斗保持三倍速，直到再点一次速度按钮。"],
+  ["对之后部署的单位生效",
+    "全图攻击范围、自动释放技能：修改后新部署的干员（和新创建的投射物）生效。"
+    + "全员可攻击空中、攻击目标数无上限：目标选择立即生效，后者的另一部分效果仅对修改后部署的干员生效。"],
+  ["编队与开战时生效", "下次编辑编队或开始战斗时生效。"],
+];
+
+function node(tag, text, className) {
+  const element = document.createElement(tag);
+  if (text) element.textContent = text;
+  if (className) element.className = className;
+  return element;
+}
+
+function note(id, message = "", error = false) {
+  el(id).textContent = message;
+  el(id).dataset.error = String(error);
+}
+
+async function api(path, method = "GET", data) {
+  const options = { method, cache: "no-store" };
+  if (data !== undefined) {
+    options.headers = { "Content-Type": "application/json" };
+    options.body = JSON.stringify(data);
+  }
+  const response = await fetch("/admin/api/" + path, options);
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const detail = payload.detail;
+    const message = Array.isArray(detail) ? detail[0]?.msg : detail;
+    throw Object.assign(new Error(message || ("请求失败，HTTP " + response.status)), { status: response.status });
+  }
+  return payload;
+}
+
+const resourcePanels = {
+  "pool-schedules": "schedule",
+  "weekly-supply": "weekly-supply",
+  "side-story-reopen": "side-story-reopen",
+};
+const resourceWatches = new Map();
+const resourcePosts = new Set();
+const resourceRevisions = new Map();
+let resourceJobsSupported = null;
+let currentResourceRevision = 0;
+const resourceDelay = () => new Promise((resolve) => setTimeout(resolve, 800));
+
+function resourceJobActive(job) {
+  return job?.status === "queued" || job?.status === "running";
+}
+
+function resourceFormBusy(scope) {
+  return resourcePosts.has(scope) || resourceJobActive(resourceWatches.get(scope)?.job);
+}
+
+function refreshResourceControls(scope) {
+  if (scope === "pool-schedules") updateScheduleControls();
+  if (scope === "weekly-supply") updateWeeklySupplyControls();
+  if (scope === "side-story-reopen") renderSideStoryReopenControls();
+}
+
+function showCurrentResourceSettings(scope) {
+  if (scope === "pool-schedules") drawSchedule();
+  if (scope === "weekly-supply") weeklySupplySwitch.checked = weeklySupplySettings?.enabled ?? false;
+  if (scope === "side-story-reopen" && sideStoryReopenSettings) drawSideStorySettings();
+}
+
+function resourceSettingNote(scope, message, error) {
+  if (!resourceFormBusy(scope) && !resourceWatches.has(scope)) note(resourcePanels[scope] + "-status", message, error);
+}
+
+function observeResourceRevision(scope, revision) {
+  if (!Number.isSafeInteger(revision)) return;
+  resourceRevisions.set(scope, revision);
+  observeCurrentResourceRevision(revision);
+}
+
+function isCurrentResourceJob(job) {
+  return job.current && job.result?.revision === currentResourceRevision;
+}
+
+function observeCurrentResourceRevision(revision) {
+  if (!Number.isSafeInteger(revision) || revision <= currentResourceRevision) return;
+  currentResourceRevision = revision;
+  for (const { job } of resourceWatches.values()) {
+    if (job.current && job.result?.revision < revision) paintResourceJob(job);
+  }
+}
+
+function resourceStatus(scope, message, error = false) {
+  const id = resourcePanels[scope] + "-status";
+  if (el(id).textContent !== message || el(id).dataset.error !== String(error)) note(id, message, error);
+}
+
+function resourceDraftLabel(scope, input) {
+  if (scope === "weekly-supply") return input.enabled ? "开启全周开放" : "恢复原日程";
+  if (scope === "pool-schedules") {
+    const selection = input.poolId ? (schedulePools.find((row) => row.id === input.poolId)?.name || input.poolId) : "全部卡池";
+    return `${selection} · ${{ open: "开启", closed: "关闭", default: "跟随原档期" }[input.mode]}`;
+  }
+  if (!input.activityId && input.battleEndTime == null) return "默认当前官方活动";
+  const activity = sideStoryActivityInfo(input.activityId)?.name || input.activityId || "当前活动";
+  const end = chinaTimeInput(input.battleEndTime).replace("T", " ");
+  return end ? `${activity} · 关卡结束 ${end}（UTC+8）` : activity;
+}
+
+function resourceSize(bytes) {
+  return (bytes / (1024 * 1024)).toFixed(1) + " MiB";
+}
+
+function paintResourceJob(job) {
+  const { scope, status, phase, input, resources, download, compile, result, error } = job;
+  const panel = resourcePanels[scope];
+  const bar = el(panel + "-job-progress");
+  const active = resourceJobActive(job);
+  bar.hidden = !active;
+  const draftLabel = status === "done" ? "" : (active ? "待应用 " : "未应用 ") + resourceDraftLabel(scope, input);
+  el(panel + "-job-draft").textContent = draftLabel;
+
+  let message = {
+    queued: "等待处理", checking: "正在检查本机资源", downloading: "正在下载资源", compiling: "正在编译资源",
+    verifying: "正在验证资源", applying: "正在应用设置",
+  }[phase];
+  if (status === "done") {
+    message = isCurrentResourceJob(job) ? "已应用，请完全退出并重新启动游戏。" : "应用成功，已由后续设置更新。";
+  } else if (status === "interrupted") {
+    message = "资源任务已中断，可以重试。";
+  } else if (status === "failed") {
+    message = (message?.replace(/^正在/, "") || "资源任务") + "失败，设置未提交。";
+  }
+  resourceStatus(scope, message || "正在处理资源", status === "failed" || status === "interrupted");
+
+  const details = [];
+  if (resources.required) {
+    details.push(`命中缓存 ${resources.cached}/${resources.required} · 已下载 ${resources.downloaded} 项 · 待处理 ${resources.pending} 项`);
+  }
+  const downloading = active && download && (phase === "downloading" || phase === "verifying");
+  if (downloading) {
+    const transfer = download.total == null
+      ? `已接收 ${resourceSize(download.received)}` : `${resourceSize(download.received)} / ${resourceSize(download.total)}`;
+    details.push([download.filename, download.source, transfer].filter(Boolean).join(" · "));
+  }
+  if (active && phase === "compiling" && compile) {
+    details.push([compile.name, compile.total == null ? null : `${compile.finished}/${compile.total}`].filter(Boolean).join(" · "));
+  }
+  if (active && job.issue) details.push([job.issue.filename, job.issue.source, job.issue.reason].filter(Boolean).join(" · "));
+  if (error) {
+    details.push(error.message);
+    if (error.retryable && status === "failed") details.push("读取当前设置后可重新提交。");
+  }
+  if (result?.resVersion) details.push(`任务资源版本 ${result.resVersion}`);
+  el(panel + "-job-details").textContent = details.join(" · ");
+
+  const total = downloading ? download.total : phase === "compiling" ? compile?.total : null;
+  if (active && total > 0) {
+    bar.max = total;
+    bar.value = downloading ? download.received : compile.finished;
+  } else bar.removeAttribute("value");
+  refreshResourceControls(scope);
+}
+
+async function resourceJobList(forSave = false) {
+  if (!forSave && resourceJobsSupported === false) return null;
+  try {
+    const view = await api("resource-jobs");
+    resourceJobsSupported = true;
+    observeCurrentResourceRevision(view.revision);
+    return view;
+  } catch (error) {
+    if ((forSave || resourceJobsSupported === null) && (error.status === 404 || error.status === 405)) {
+      resourceJobsSupported = false;
+      return null;
+    }
+    throw error;
+  }
+}
+
+function pendingResourceRequest(scope, data) {
+  try {
+    const key = "obs-resource-request-" + scope;
+    if (data === null) sessionStorage.removeItem(key);
+    else if (data !== undefined) sessionStorage.setItem(key, JSON.stringify(data));
+    else return JSON.parse(sessionStorage.getItem(key) || "null");
+  } catch (error) {
+    console.warn("资源任务草稿无法保存在本页会话。", error);
+  }
+  return null;
+}
+
+function watchResourceJob(initial) {
+  const scope = initial.scope;
+  const current = resourceWatches.get(scope);
+  if (current?.job.jobId === initial.jobId) {
+    acceptResourceJob(current, initial);
+    return current.promise;
+  }
+  const watch = { job: initial };
+  observeCurrentResourceRevision(initial.currentRevision);
+  resourceWatches.set(scope, watch);
+  paintResourceJob(initial);
+  watch.promise = pollResourceJob(watch);
+  return watch.promise;
+}
+
+function acceptResourceJob(watch, job) {
+  const previous = watch.job;
+  if (resourceWatches.get(previous.scope) !== watch || job.jobId !== previous.jobId) return;
+  observeCurrentResourceRevision(job.currentRevision);
+  if (job.sequence > previous.sequence || (job.sequence === previous.sequence && job.currentRevision >= previous.currentRevision)) watch.job = job;
+  paintResourceJob(watch.job);
+}
+
+async function pollResourceJob(watch) {
+  const scope = watch.job.scope;
+  while (resourceWatches.get(scope) === watch && resourceJobActive(watch.job)) {
+    await resourceDelay();
+    let job;
+    try {
+      job = await api("resource-jobs/" + encodeURIComponent(watch.job.jobId));
+    } catch (error) {
+      if (resourceWatches.get(scope) !== watch) break;
+      if (error.status === 404 || error.status === 405) {
+        resourceWatches.delete(scope);
+        el(resourcePanels[scope] + "-job-progress").hidden = true;
+        refreshResourceControls(scope);
+        throw error;
+      }
+      resourceStatus(scope, "连接中断，正在重新查询资源任务。");
+      continue;
+    }
+    acceptResourceJob(watch, job);
+  }
+  if (watch.job.status === "done" && isCurrentResourceJob(watch.job)) await refreshOtherResourceForms(scope);
+  return watch.job;
+}
+
+function refreshOtherResourceForms(scope) {
+  const forms = { "pool-schedules": loadSchedule, "weekly-supply": updateWeeklySupply, "side-story-reopen": updateSideStoryReopen };
+  return Promise.all(Object.entries(forms).filter(([name]) => name !== scope).map(([, read]) => read()));
+}
+
+async function postResourceJob(request) {
+  const scope = request.scope;
+  resourcePosts.add(scope);
+  showCurrentResourceSettings(scope);
+  refreshResourceControls(scope);
+  el(resourcePanels[scope] + "-job-draft").textContent = "待应用 " + resourceDraftLabel(scope, request.input);
+  pendingResourceRequest(scope, request);
+  try {
+    for (;;) {
+      let job;
+      try {
+        job = await api("resource-jobs", "POST", request);
+      } catch (error) {
+        if (error.status && error.status < 500) {
+          pendingResourceRequest(scope, null);
+          throw error;
+        }
+        resourceStatus(scope, "连接中断，正在重新确认资源任务。");
+        await resourceDelay();
+        continue;
+      }
+      pendingResourceRequest(scope, null);
+      return watchResourceJob(job);
+    }
+  } finally {
+    resourcePosts.delete(scope);
+    refreshResourceControls(scope);
+  }
+}
+
+async function submitResourceJob(scope, input) {
+  const view = await resourceJobList(true);
+  if (!view) return null;
+  const requestId = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return postResourceJob({ scope, input, requestId, baseRevision: resourceRevisions.get(scope) ?? view.revision });
+}
+
+async function restoreResourceJobs() {
+  let view;
+  for (;;) {
+    try {
+      view = await resourceJobList();
+      break;
+    } catch (error) {
+      await resourceDelay();
+    }
+  }
+  if (!view) return;
+  const forms = { "pool-schedules": loadSchedule, "weekly-supply": updateWeeklySupply, "side-story-reopen": updateSideStoryReopen };
+  for (const [scope, read] of Object.entries(forms)) {
+    if (resourcePosts.has(scope) || resourceWatches.has(scope)) continue;
+    const pending = pendingResourceRequest(scope);
+    const jobs = view.jobs.filter((job) => job.scope === scope);
+    const saved = pending && jobs.find((job) => job.requestId === pending.requestId);
+    if (saved) pendingResourceRequest(scope, null);
+    const job = saved || jobs.find(resourceJobActive) || jobs[0];
+    let watching;
+    if (pending && !saved) watching = postResourceJob(pending);
+    else if (job) watching = watchResourceJob(job);
+    if ((pending && !saved) || resourceJobActive(job)) read();
+    watching?.then(() => read()).catch((error) => resourceStatus(scope, error.message, true));
+  }
+}
+
+function itemLabel(entry) {
+  return entry.name ? entry.name + " · " + entry.id : entry.id;
+}
+
+function playerLabel(entry) {
+  const display = entry.name + (entry.number ? "#" + entry.number : "");
+  return itemLabel({ ...entry, name: display });
+}
+
+function makeCatalog(inputId, resultId, noteId, kind, minRarity = 0) {
+  const input = el(inputId);
+  const result = el(resultId);
+  let items = [];
+  let timer;
+  let request = 0;
+
+  async function search() {
+    const attempt = ++request;
+    items = [];
+    result.replaceChildren(new Option("正在搜索…", ""));
+    try {
+      const query = new URLSearchParams({ kind: kind(), q: input.value.trim(), min_rarity: minRarity });
+      const data = await api("catalog?" + query);
+      if (attempt !== request) return;
+      items = data.items;
+      result.replaceChildren(new Option(items.length ? "请选择" : "没有匹配项", ""));
+      for (const entry of items) result.append(new Option(itemLabel(entry), entry.id));
+      note(noteId, items.length === 30 ? "显示前 30 项，可继续输入缩小范围。" : "");
+    } catch (error) {
+      if (attempt !== request) return;
+      result.replaceChildren(new Option("搜索失败", ""));
+      note(noteId, error.message, true);
+    }
+  }
+
+  input.addEventListener("input", () => {
+    clearTimeout(timer);
+    timer = setTimeout(search, 170);
+  });
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      clearTimeout(timer);
+      search();
+    }
+  });
+  return { search, chosen: () => items.find((item) => item.id === result.value) };
+}
+
+function rowTitle(title, secondary = "") {
+  const label = node("div", title, "row-label");
+  if (secondary) label.append(node("small", secondary));
+  return label;
+}
+
+function removeButton(name, remove) {
+  const button = node("button", "移除");
+  button.type = "button";
+  button.setAttribute("aria-label", "移除 " + name);
+  button.addEventListener("click", remove);
+  return button;
+}
+
+function updateSend() {
+  el("send-mail").disabled = sending || !player.value || gifts.length === 0;
+}
+
+const giftKind = el("gift-kind");
+const giftSearch = makeCatalog("gift-search", "gift-result", "gift-search-note", () => giftKind.value);
+el("gift-count").addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    el("add-gift").click();
+  }
+});
+giftKind.addEventListener("change", () => {
+  el("gift-count").disabled = giftKind.value !== "item";
+  el("gift-count").value = 1;
+  giftSearch.search();
+});
+
+function drawGifts() {
+  const list = el("gift-list");
+  list.replaceChildren();
+  for (const [index, gift] of gifts.entries()) {
+    const row = node("li");
+    row.append(rowTitle(itemLabel(gift), kinds[gift.kind] + " × " + gift.count),
+      removeButton(gift.name || gift.id, () => {
+        gifts.splice(index, 1);
+        drawGifts();
+      }));
+    list.append(row);
+  }
+  updateSend();
+}
+
+el("add-gift").addEventListener("click", () => {
+  const chosen = giftSearch.chosen();
+  if (!chosen) {
+    note("mail-status", "请先选择附件。", true);
+    return;
+  }
+  const kind = giftKind.value;
+  const count = kind === "item" ? Number(el("gift-count").value) : 1;
+  if (!Number.isSafeInteger(count) || count < 1) {
+    note("mail-status", "数量需为正整数。", true);
+    return;
+  }
+  if (gifts.some((entry) => entry.kind === kind && entry.id === chosen.id)) {
+    note("mail-status", "该附件已添加。", true);
+    return;
+  }
+  gifts.push({ id: chosen.id, name: chosen.name, kind, count });
+  note("mail-status");
+  drawGifts();
+});
+
+async function loadHistory() {
+  const attempt = ++historyRequest;
+  const target = player.value;
+  const history = el("mail-history");
+  history.replaceChildren();
+  note("history-note", target ? "正在读取…" : "选择收件玩家后查看。");
+  if (!target) return;
+  try {
+    const data = await api("players/" + encodeURIComponent(target) + "/mail");
+    if (attempt !== historyRequest) return;
+    note("history-note", data.mail.length ? "" : "暂无发送记录。");
+    for (const mail of data.mail) {
+      const row = node("li");
+      const time = new Date(mail.createdAt * 1000).toLocaleString("zh-CN");
+      const attachments = mail.attachments.map((gift) => gift.id + " × " + gift.count);
+      row.append(rowTitle(mail.subject, [time, mail.claimed ? "已领取" : "待领取", ...attachments].join(" · ")));
+      history.append(row);
+    }
+  } catch (error) {
+    if (attempt === historyRequest) note("history-note", error.message, true);
+  }
+}
+
+player.addEventListener("change", () => {
+  updateSend();
+  loadHistory();
+});
+el("refresh-mail").addEventListener("click", loadHistory);
+mailForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const target = player.value;
+  if (sending || !target || !gifts.length) return;
+  sending = true;
+  updateSend();
+  note("mail-status", "正在发送…");
+  try {
+    await api("players/" + encodeURIComponent(target) + "/mail", "POST", {
+      subject: el("subject").value.trim(),
+      content: el("content").value,
+      attachments: gifts.map(({ id, kind, count }) => ({ id, kind, count })),
+    });
+    if (target === player.value) {
+      el("subject").value = "";
+      el("content").value = "";
+      gifts.length = 0;
+      drawGifts();
+      loadHistory();
+    }
+    note("mail-status", "邮件已发送。");
+  } catch (error) {
+    note("mail-status", error.message, true);
+  } finally {
+    sending = false;
+    updateSend();
+  }
+});
+
+async function loadPlayers() {
+  try {
+    const { players } = await api("players");
+    for (const select of [player, identityPlayer, bundlePlayer, gachaHistoryPlayer]) {
+      select.replaceChildren(new Option(players.length ? "请选择玩家" : "暂无开荒存档", ""));
+      for (const entry of players) select.append(new Option(playerLabel(entry), entry.id));
+    }
+  } catch (error) {
+    player.replaceChildren(new Option("读取玩家失败", ""));
+    identityPlayer.replaceChildren(new Option("读取玩家失败", ""));
+    bundlePlayer.replaceChildren(new Option("读取玩家失败", ""));
+    gachaHistoryPlayer.replaceChildren(new Option("读取玩家失败", ""));
+    note("mail-status", error.message, true);
+    note("identity-status", error.message, true);
+    note("bundle-status", error.message, true);
+    note("gacha-history-status", error.message, true);
+  }
+}
+
+function enableIdentity(enabled) {
+  identityName.disabled = !enabled;
+  identityNumber.disabled = !enabled;
+  el("save-identity").disabled = !enabled;
+  el("skip-tutorial").disabled = !enabled;
+  el("graduate-player").disabled = !enabled;
+}
+
+function identityPath(target) {
+  return "players/" + encodeURIComponent(target) + "/identity";
+}
+
+function drawRoster() {
+  const query = rosterSearch.value.trim().toLowerCase();
+  const operators = rosterRows.filter((entry) =>
+    [entry.name, entry.id, entry.profession].some((value) => value.toLowerCase().includes(query)));
+  el("roster-rows").replaceChildren(...operators.map((entry) => {
+    const row = node("tr");
+    const name = node("th", entry.name);
+    name.scope = "row";
+    if (entry.profession) name.append(node("small", entry.profession));
+    row.append(name, node("td", entry.rarity === null ? "—" : entry.rarity + "★"),
+      node("td", String(entry.phase)), node("td", String(entry.level)), node("td", String(entry.potential)));
+    return row;
+  }));
+  el("roster-table").hidden = !operators.length;
+  const total = "已拥有 " + rosterRows.length + " 名";
+  note("roster-status", query ? "找到 " + operators.length + " 名 · " + total : total);
+}
+
+async function loadRoster() {
+  const request = ++rosterRequest;
+  const target = identityPlayer.value;
+  rosterRows = [];
+  rosterSearch.disabled = true;
+  el("refresh-roster").disabled = true;
+  el("roster-table").hidden = true;
+  el("roster-rows").replaceChildren();
+  note("roster-status", target ? "正在读取干员…" : "请先选择玩家。");
+  if (!target) return;
+  try {
+    const { operators } = await api("players/" + encodeURIComponent(target) + "/operators");
+    if (request !== rosterRequest) return;
+    rosterRows = operators;
+    rosterSearch.disabled = !operators.length;
+    drawRoster();
+  } catch (error) {
+    if (request === rosterRequest) note("roster-status", error.message, true);
+  } finally {
+    if (request === rosterRequest) el("refresh-roster").disabled = false;
+  }
+}
+
+rosterSearch.addEventListener("input", drawRoster);
+el("refresh-roster").addEventListener("click", loadRoster);
+
+identityPlayer.addEventListener("change", async () => {
+  const request = ++identityRequest;
+  const target = identityPlayer.value;
+  const exportPlayer = el("export-player");
+  exportPlayer.hidden = !target;
+  if (target) exportPlayer.href = "/admin/api/players/" + encodeURIComponent(target) + "/export";
+  else exportPlayer.removeAttribute("href");
+  rosterSearch.value = "";
+  loadRoster();
+  identityName.value = identityNumber.value = "";
+  enableIdentity(false);
+  note("identity-status", target ? "正在读取…" : "");
+  if (!target) return;
+  try {
+    const { player: entry } = await api(identityPath(target));
+    if (request !== identityRequest) return;
+    identityName.value = entry.name;
+    identityNumber.value = entry.number;
+    enableIdentity(true);
+    note("identity-status");
+  } catch (error) {
+    if (request === identityRequest) note("identity-status", error.message, true);
+  }
+});
+
+el("identity-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const target = identityPlayer.value;
+  if (!target || identityPlayer.disabled || identityName.disabled) return;
+  const fields = { name: identityName.value.trim(), number: identityNumber.value };
+  identityPlayer.disabled = true;
+  enableIdentity(false);
+  note("identity-status", "正在保存…");
+  try {
+    const { player: entry } = await api(identityPath(target), "PUT", fields);
+    identityName.value = entry.name;
+    identityNumber.value = entry.number;
+    for (const select of [player, identityPlayer, bundlePlayer, gachaHistoryPlayer]) {
+      const option = Array.from(select.options).find((item) => item.value === target);
+      if (option) option.text = playerLabel(entry);
+    }
+    note("identity-status", "玩家资料已保存。");
+  } catch (error) {
+    note("identity-status", error.message, true);
+  } finally {
+    identityPlayer.disabled = false;
+    enableIdentity(true);
+  }
+});
+
+el("skip-tutorial").addEventListener("click", async () => {
+  const target = identityPlayer.value;
+  if (!target || identityPlayer.disabled || identityName.disabled) return;
+  const label = identityPlayer.selectedOptions[0].text;
+  if (!window.confirm("为「" + label + "」跳过新手教程？操作前会备份存档，保留关卡、干员和资源。")) return;
+  identityPlayer.disabled = true;
+  enableIdentity(false);
+  note("identity-status", "正在备份并跳过新手教程…");
+  try {
+    const { backup } = await api("players/" + encodeURIComponent(target) + "/skip-tutorial", "POST");
+    note("identity-status", backup
+      ? "已跳过新手教程。请重新登录游戏。原存档备份 " + backup
+      : "新手教程已跳过。请重新登录游戏。");
+  } catch (error) {
+    note("identity-status", error.message, true);
+  } finally {
+    identityPlayer.disabled = false;
+    enableIdentity(true);
+  }
+});
+
+el("graduate-player").addEventListener("click", async () => {
+  const target = identityPlayer.value;
+  if (!target || identityPlayer.disabled || identityName.disabled) return;
+  const label = identityPlayer.selectedOptions[0].text;
+  if (!window.confirm("为「" + label + "」加载完全体存档？此操作会备份原存档并覆盖当前游戏进度。")) return;
+  identityPlayer.disabled = true;
+  enableIdentity(false);
+  note("identity-status", "正在备份并加载完全体存档…");
+  try {
+    const { backup } = await api("players/" + encodeURIComponent(target) + "/graduate", "POST");
+    note("identity-status", "完全体存档已载入。请重新登录游戏。原存档备份 " + backup);
+    loadRoster();
+  } catch (error) {
+    note("identity-status", error.message, true);
+  } finally {
+    identityPlayer.disabled = false;
+    enableIdentity(true);
+  }
+});
+
+function selectedBundle() {
+  return bundleRows.find((row) => row.id === bundleProduct.value);
+}
+
+function showBundleLimit() {
+  const row = selectedBundle();
+  bundleProduct.disabled = resettingBundle || !bundleRows.length;
+  el("reset-bundle").disabled = resettingBundle || !row || row.remaining === row.limit;
+  el("refresh-bundle").disabled = resettingBundle || !bundlePlayer.value;
+  note("bundle-count", row
+    ? "已购 " + (row.limit - row.remaining) + " / " + row.limit
+      + " 次，剩余 " + row.remaining + " 次" + (row.onSale ? "" : " · 当前未上架")
+    : "");
+}
+
+function bundlePath(playerId) {
+  return "players/" + encodeURIComponent(playerId) + "/shop-bundle-limits";
+}
+
+async function loadBundleLimits(previous = "") {
+  const request = ++bundleRequest;
+  const target = bundlePlayer.value;
+  bundleRows = [];
+  bundleProduct.replaceChildren(new Option(target ? "正在读取礼包…" : "请先选择玩家", ""));
+  showBundleLimit();
+  note("bundle-status");
+  if (!target) return;
+  try {
+    const { bundles } = await api(bundlePath(target));
+    if (request !== bundleRequest) return;
+    bundleRows = bundles;
+    bundleProduct.replaceChildren(new Option("请选择礼包", ""));
+    for (const row of bundles) {
+      bundleProduct.append(new Option(itemLabel(row), row.id));
+    }
+    if (bundles.some((row) => row.id === previous)) bundleProduct.value = previous;
+    showBundleLimit();
+  } catch (error) {
+    if (request !== bundleRequest) return;
+    bundleProduct.replaceChildren(new Option("读取礼包失败", ""));
+    note("bundle-status", error.message, true);
+  }
+}
+
+bundlePlayer.addEventListener("change", () => loadBundleLimits());
+el("refresh-bundle").addEventListener("click", () => loadBundleLimits(bundleProduct.value));
+
+bundleProduct.addEventListener("change", () => {
+  note("bundle-status");
+  showBundleLimit();
+});
+
+el("reset-bundle").addEventListener("click", async () => {
+  const target = bundlePlayer.value;
+  const row = selectedBundle();
+  if (!target || !row || resettingBundle || row.remaining === row.limit) return;
+  const label = bundlePlayer.selectedOptions[0].text;
+  if (!window.confirm("为「" + label + "」重置「" + row.name + "」的购买次数？已获奖励会保留。")) return;
+  resettingBundle = bundlePlayer.disabled = true;
+  showBundleLimit();
+  note("bundle-status", "正在重置…");
+  try {
+    const { bundle } = await api(bundlePath(target) + "/" + encodeURIComponent(row.id), "DELETE");
+    bundleRows[bundleRows.indexOf(row)] = bundle;
+    note("bundle-status", "已重置。请在游戏中重新打开商店。");
+  } catch (error) {
+    note("bundle-status", error.message, true);
+  } finally {
+    resettingBundle = bundlePlayer.disabled = false;
+    showBundleLimit();
+  }
+});
+
+const operators = makeCatalog("operator-search", "operator-result", "operator-search-note", () => "operator", 3);
+const poolTotal = () => poolRows.reduce((total, entry) => total + (entry.weight ?? 0), 0);
+const scheduleDate = new Intl.DateTimeFormat("zh-CN", {
+  timeZone: "Asia/Shanghai", month: "numeric", day: "numeric",
+});
+
+function drawSchedule() {
+  const limited = el("schedule-limited");
+  const regular = el("schedule-regular");
+  limited.replaceChildren();
+  regular.replaceChildren();
+  el("pool-schedule-groups").hidden = !schedulePools.length;
+  el("pool-schedule-actions").hidden = !schedulePools.length;
+  for (const pool of schedulePools) {
+    const row = node("li");
+    const label = node("div", "", "row-label");
+    label.append(node("strong", pool.name), node("small", pool.id));
+    const details = [pool.active ? "开放中" : "未开放", ...pool.limited];
+    label.append(node("div", details.join(" · "), "hint"));
+    const original = [pool.originalStart, pool.originalEnd].map((time) => scheduleDate.format(time * 1000));
+    label.append(node("div", "原档期 " + original.join(" – "), "hint"));
+    const mode = node("select");
+    mode.setAttribute("aria-label", pool.id + " 的开放档期");
+    mode.replaceChildren(
+      new Option("跟随原档期", "default"),
+      new Option("手动开启", "open"),
+      new Option("手动关闭", "closed")
+    );
+    mode.value = pool.mode;
+    mode.addEventListener("change", () => saveSchedule(mode.value, pool.id));
+    row.append(label, mode);
+    (pool.limited.length ? limited : regular).append(row);
+  }
+  updateScheduleControls();
+}
+
+function updateScheduleControls() {
+  const disabled = savingSchedule || resourceFormBusy("pool-schedules");
+  el("open-all-pools").disabled = disabled;
+  el("restore-all-pools").disabled = disabled;
+  for (const control of el("pool-schedule-groups").querySelectorAll("select")) {
+    control.disabled = disabled;
+  }
+}
+
+function updateScheduledOptions() {
+  const availability = new Map(schedulePools.map((pool) => [pool.id, pool.active]));
+  const [live, others] = poolSelect.querySelectorAll("optgroup");
+  const selection = poolSelect.value;
+  for (const option of Array.from(poolSelect.options)) {
+    if (!availability.has(option.value)) continue;
+    const active = availability.get(option.value);
+    option.dataset.active = String(active);
+    const group = active ? live : others;
+    if (option.parentElement !== group) group.append(option);
+  }
+  poolSelect.value = selection;
+  if (chosenPool && availability.has(chosenPool.id)) {
+    chosenPool.active = availability.get(chosenPool.id);
+    updatePoolNote();
+  }
+}
+
+async function loadSchedule() {
+  if (savingSchedule) return;
+  const attempt = ++scheduleRequest;
+  try {
+    const { pools, revision } = await api("pool-schedules");
+    if (attempt !== scheduleRequest) return;
+    observeResourceRevision("pool-schedules", revision);
+    schedulePools = pools;
+    updateScheduledOptions();
+    drawSchedule();
+    resourceSettingNote("pool-schedules", pools.length ? "" : "当前服务端资源配置不支持调整寻访档期。");
+  } catch (error) {
+    if (attempt === scheduleRequest) resourceSettingNote("pool-schedules", error.message, true);
+  }
+}
+
+async function saveSchedule(mode, poolId) {
+  if (savingSchedule || resourceFormBusy("pool-schedules")) return;
+  ++scheduleRequest;
+  savingSchedule = true;
+  updateScheduleControls();
+  note("schedule-status", "正在发布卡池档期…");
+  try {
+    const path = poolId ? "pool-schedules/" + encodeURIComponent(poolId) : "pool-schedules";
+    const job = await submitResourceJob("pool-schedules", poolId ? { mode, poolId } : { mode });
+    const { pools, revision } = job ? await api("pool-schedules") : await api(path, "PUT", { mode });
+    observeResourceRevision("pool-schedules", revision);
+    schedulePools = pools;
+    updateScheduledOptions();
+    if (!job) note("schedule-status", "档期已发布，请重启游戏同步。");
+  } catch (error) {
+    note("schedule-status", error.message, true);
+  } finally {
+    savingSchedule = false;
+    drawSchedule();
+  }
+}
+
+el("open-all-pools").addEventListener("click", () => saveSchedule("open"));
+el("restore-all-pools").addEventListener("click", () => saveSchedule("default"));
+
+function updatePoolNote() {
+  note("pool-note", [chosenPool.active ? "开放中" : "当前未开放",
+    chosenPool.customized ? "使用自定义配置" : "使用默认配置"].join(" · "));
+}
+
+function updatePoolTotal() {
+  const total = poolTotal();
+  const valid = total === 10000 && poolRows.every((entry) => entry.weight > 0);
+  el("pool-total").textContent = "合计 " + (total / 100).toFixed(2) + "%";
+  el("pool-total").dataset.state = valid ? "ok" : (poolRows.length ? "error" : "");
+  el("save-pool").disabled = savingPool || !chosenPool || !valid;
+  el("reset-pool").disabled = savingPool || !chosenPool?.customized;
+  el("add-operator").disabled = savingPool || !chosenPool;
+}
+
+function drawPool() {
+  const list = el("pool-rows");
+  list.replaceChildren();
+  for (const [index, entry] of poolRows.entries()) {
+    const row = node("li");
+    const control = node("input", "", "row-control");
+    control.type = "number";
+    control.min = "0.01";
+    control.max = "100";
+    control.step = "0.01";
+    control.value = entry.weight === null ? "" : (entry.weight / 100).toFixed(2);
+    control.setAttribute("aria-label", (entry.name || entry.id) + " 的概率百分比");
+    control.addEventListener("input", () => {
+      const match = /^(\d{1,3})(?:\.(\d{1,2}))?$/.exec(control.value);
+      entry.weight = match ? Number(match[1]) * 100 + Number((match[2] || "").padEnd(2, "0")) : null;
+      updatePoolTotal();
+    });
+    row.append(rowTitle(itemLabel(entry)), control, node("span", "%"),
+      removeButton(entry.name || entry.id, () => {
+        poolRows.splice(index, 1);
+        drawPool();
+      }));
+    list.append(row);
+  }
+  updatePoolTotal();
+}
+
+async function selectPool() {
+  const attempt = ++poolSelection;
+  const option = poolSelect.selectedOptions[0];
+  chosenPool = null;
+  poolRows = [];
+  drawPool();
+  note("pool-status");
+  note("pool-note", option.value ? "正在读取卡池…" : "");
+  if (!option.value) return;
+  try {
+    const state = await api("pools/" + encodeURIComponent(option.value));
+    if (attempt !== poolSelection) return;
+    chosenPool = { id: option.value, active: option.dataset.active === "true", customized: state.rows !== null };
+    poolRows = (state.rows || []).map((row) => ({ ...row, name: state.names[row.id] }));
+    updatePoolNote();
+    drawPool();
+  } catch (error) {
+    if (attempt === poolSelection) note("pool-note", error.message, true);
+  }
+}
+
+async function loadPools() {
+  if (poolReady) return;
+  try {
+    const { pools } = await api("pools");
+    const live = node("optgroup");
+    live.label = "开放中";
+    const others = node("optgroup");
+    others.label = "其他档期";
+    for (const pool of pools) {
+      const option = new Option(itemLabel(pool), pool.id);
+      option.dataset.active = String(pool.active);
+      (pool.active ? live : others).append(option);
+    }
+    poolSelect.replaceChildren(new Option("请选择卡池", ""), live, others);
+    updateScheduledOptions();
+    if (live.children.length) {
+      poolSelect.value = live.children[0].value;
+      selectPool();
+    }
+    poolReady = true;
+  } catch (error) {
+    note("pool-note", error.message, true);
+  }
+}
+
+poolSelect.addEventListener("change", selectPool);
+el("add-operator").addEventListener("click", () => {
+  const chosen = operators.chosen();
+  if (!chosen) {
+    note("pool-status", "请先选择干员。", true);
+    return;
+  }
+  if (poolRows.some((entry) => entry.id === chosen.id)) {
+    note("pool-status", "该干员已在卡池中。", true);
+    return;
+  }
+  poolRows.push({ ...chosen, weight: Math.max(0, 10000 - poolTotal()) });
+  note("pool-status");
+  drawPool();
+});
+
+async function submitPool(method, rows) {
+  if (!chosenPool || savingPool) return;
+  savingPool = poolSelect.disabled = true;
+  updatePoolTotal();
+  note("pool-status", "正在保存…");
+  try {
+    await api("pools/" + encodeURIComponent(chosenPool.id), method, rows);
+    await selectPool();
+    if (!savingSchedule) await loadSchedule();
+    note("pool-status", method === "PUT" ? "自定义卡池已保存。" : "已恢复默认卡池。");
+  } catch (error) {
+    note("pool-status", error.message, true);
+  } finally {
+    savingPool = poolSelect.disabled = false;
+    updatePoolTotal();
+  }
+}
+
+el("pool-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (!el("save-pool").disabled) {
+    submitPool("PUT", { rows: poolRows.map(({ id, weight }) => ({ id, weight })) });
+  }
+});
+el("reset-pool").addEventListener("click", async () => {
+  if (window.confirm("恢复这个卡池的默认配置？")) await submitPool("DELETE");
+});
+
+const drawTime = new Intl.DateTimeFormat("zh-CN", { dateStyle: "short", timeStyle: "medium" });
+const drawRate = new Intl.NumberFormat("zh-CN", { style: "percent", maximumFractionDigits: 1 });
+
+function renderDrawTotals(title, { pullCount, rarities, sixStarRate }) {
+  const card = node("div", "", "draw-total");
+  card.append(node("strong", title), node("p", pullCount + " 抽", "total"));
+  if (pullCount) {
+    const stars = ["6", "5", "4", "3", "2", "1", "unknown"]
+      .filter((star) => Number(star) >= 3 || rarities[star])
+      .map((star) => (star === "unknown" ? "未知" : star + "★") + " " + (rarities[star] || 0));
+    card.append(
+      node("div", stars.join(" · "), "hint"),
+      node("small", "六星占比 " + drawRate.format(sixStarRate)),
+    );
+  }
+  return card;
+}
+
+function drawSummary(tag, name, noteText, countText, className) {
+  const line = node(tag, "", className);
+  const label = node("span", "", "draw-label");
+  label.append(node("strong", name), node("small", noteText));
+  line.append(label, node("span", countText, "draw-count"));
+  return line;
+}
+
+function renderDrawSegment({ otherPulls, sixStar, partial, pullCount, createdAt }) {
+  const summary = drawSummary(
+    otherPulls.length ? "summary" : "div",
+    sixStar ? "6★ " + sixStar.name : "本段尚未出六星",
+    drawTime.format(createdAt * 1000),
+    (partial ? "至少 " : "") + pullCount + " 抽",
+    "draw-line",
+  );
+  const segment = node(otherPulls.length ? "details" : "div", "", "draw-segment");
+  if (sixStar) segment.classList.add("draw-six-star");
+  segment.append(summary);
+  if (otherPulls.length) {
+    const pulls = node("ol", "", "draw-pulls");
+    for (const { name, rarity, createdAt } of otherPulls) {
+      const row = node("li");
+      const label = node("span", name, "draw-operator");
+      label.append(node("span", rarity ? rarity + "★" : "星级未知", "draw-rarity"));
+      row.append(label, node("small", drawTime.format(createdAt * 1000)));
+      pulls.append(row);
+    }
+    segment.append(pulls);
+  }
+  return segment;
+}
+
+async function loadGachaHistory() {
+  const attempt = ++gachaHistoryRequest;
+  const target = gachaHistoryPlayer.value;
+  const list = el("gacha-history-rows");
+  const overview = el("gacha-history-totals");
+  el("refresh-gacha-history").disabled = !target;
+  overview.replaceChildren();
+  list.replaceChildren();
+  note("gacha-history-status", target ? "正在读取…" : "选择玩家后查看。");
+  if (!target) return;
+  try {
+    const { pools, totals, limit, atLimit } = await api(
+      "players/" + encodeURIComponent(target) + "/gacha-history?grouped=true",
+    );
+    if (attempt !== gachaHistoryRequest) return;
+    note("gacha-history-status", pools.length
+      ? "按单个卡池的已保存记录计数。" +
+        (atLimit ? "已达 " + limit + " 批保留上限，各池最早一段可能还有更早的抽数。" : "")
+      : "暂无抽卡记录。");
+    if (pools.length) {
+      overview.append(
+        renderDrawTotals("全部寻访", totals.all),
+        renderDrawTotals("标准寻访（Common）", totals.standard),
+      );
+    }
+    for (const { poolId, poolName, segments, pullCount, sixStarCount } of pools) {
+      const pool = node("details", "", "draw-pool");
+      pool.open = !list.childElementCount;
+      pool.append(drawSummary(
+        "summary", poolName, poolName === poolId ? "" : poolId,
+        pullCount + " 抽 · " + sixStarCount + " 个六星", "draw-line",
+      ));
+      const rows = node("div", "", "draw-segments");
+      rows.append(...segments.map(renderDrawSegment));
+      pool.append(rows);
+      list.append(pool);
+    }
+  } catch (error) {
+    if (attempt === gachaHistoryRequest) note("gacha-history-status", error.message, true);
+  }
+}
+
+gachaHistoryPlayer.addEventListener("change", loadGachaHistory);
+el("refresh-gacha-history").addEventListener("click", loadGachaHistory);
+
+async function updateStageDrops(multiplier) {
+  if (stageDropsBusy) return;
+  stageDropsBusy = true;
+  const saving = multiplier !== undefined;
+  for (const control of stageDropForm.elements) control.disabled = true;
+  note("stage-drop-status", saving ? "保存中…" : "读取中…");
+  try {
+    const settings = saving
+      ? await api("stage-drops", "PUT", { multiplier })
+      : await api("stage-drops");
+    stageDropMultiplier.value = settings.multiplier;
+    stageDropsReady = true;
+    note("stage-drop-status", saving ? "已保存，下次结算生效。" : "");
+  } catch (error) {
+    note("stage-drop-status", error.message, true);
+  } finally {
+    stageDropsBusy = false;
+    for (const control of stageDropForm.elements) control.disabled = !stageDropsReady;
+  }
+}
+
+stageDropForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  updateStageDrops(stageDropMultiplier.valueAsNumber);
+});
+el("reset-stage-drops").addEventListener("click", () => updateStageDrops(1));
+
+function updateWeeklySupplyControls() {
+  weeklySupplySwitch.disabled = weeklySupplyBusy || resourceFormBusy("weekly-supply") || !weeklySupplySettings
+    || (Boolean(weeklySupplySettings.unavailableReason) && !weeklySupplySettings.enabled);
+}
+
+async function updateWeeklySupply(enabled) {
+  if (weeklySupplyBusy) return;
+  if (enabled !== undefined && resourceFormBusy("weekly-supply")) return;
+  weeklySupplyBusy = true;
+  updateWeeklySupplyControls();
+  const saving = enabled !== undefined;
+  if (saving) note("weekly-supply-status", "保存中…");
+  else resourceSettingNote("weekly-supply", "读取中…");
+  try {
+    const job = saving && await submitResourceJob("weekly-supply", { enabled });
+    weeklySupplySettings = saving && !job
+      ? await api("weekly-supply", "PUT", { enabled })
+      : await api("weekly-supply");
+    observeResourceRevision("weekly-supply", weeklySupplySettings.revision);
+    const reason = weeklySupplySettings.unavailableReason;
+    if (saving && !job) note("weekly-supply-status", "已保存，请重新启动游戏。");
+    else if (reason) resourceSettingNote("weekly-supply", reason, true);
+    else if (weeklySupplySettings.enabled && !weeklySupplySettings.active) {
+      resourceSettingNote("weekly-supply", "资源未就绪，请重新开启全周开放。", true);
+    } else resourceSettingNote("weekly-supply");
+  } catch (error) {
+    if (saving) note("weekly-supply-status", error.message, true);
+    else resourceSettingNote("weekly-supply", error.message, true);
+  } finally {
+    weeklySupplyBusy = false;
+    weeklySupplySwitch.checked = weeklySupplySettings?.enabled ?? false;
+    updateWeeklySupplyControls();
+  }
+}
+
+weeklySupplySwitch.addEventListener("change", () => updateWeeklySupply(weeklySupplySwitch.checked));
+
+function chinaTimeInput(timestamp) {
+  if (timestamp == null) return "";
+  const date = new Date((timestamp + 8 * 3600) * 1000);
+  return Number.isFinite(date.getTime()) ? date.toISOString().slice(0, 19) : "";
+}
+
+function sideStoryActivityInfo(id) {
+  return sideStoryReopenSettings?.activities.find((activity) => activity.id === id);
+}
+
+function sideStoryBattleEndTime() {
+  return Date.parse(`${sideStoryBattleEnd.value}+08:00`) / 1000;
+}
+
+function renderSideStoryReopenControls() {
+  const activity = sideStoryActivityInfo(sideStoryActivity.value);
+  const disabled = sideStoryReopenBusy || resourceFormBusy("side-story-reopen") || !sideStoryReopenSettings;
+  const bundledEnd = activity?.bundledBattleEndTime;
+  sideStoryActivity.disabled = disabled;
+  sideStoryBattleEnd.disabled = disabled || !activity;
+  if (bundledEnd != null && !sideStoryBattleEnd.value) sideStoryBattleEnd.value = chinaTimeInput(bundledEnd);
+  sideStoryReopenForm.querySelector('button[type="submit"]').disabled = disabled;
+  sideStoryReopenReset.disabled = disabled || !sideStoryReopenSettings.configuredActivityId;
+  el("side-story-reopen-window").hidden = !activity;
+  el("side-story-history-hint").hidden = !activity || activity.id === "act56side";
+  const minEnd = activity ? activity.originalBattleEndTime + 1 : null;
+  sideStoryBattleEnd.min = chinaTimeInput(minEnd);
+  const requestedEnd = sideStoryBattleEndTime();
+  const rewardEnd = activity && Number.isSafeInteger(requestedEnd) && requestedEnd >= minEnd
+    ? chinaTimeInput(requestedEnd + activity.rewardDuration).replace("T", " ") : "";
+  note("side-story-reward-end", rewardEnd ? `领奖与兑换至 ${rewardEnd}（UTC+8）` : "领奖期沿用该活动原有长度。");
+}
+
+function drawSideStorySettings() {
+  const { activities, configuredActivityId, activeActivityId, configuredBattleEndTime, resVersion } = sideStoryReopenSettings;
+  sideStoryActivity.replaceChildren(
+    new Option("默认当前官方活动", ""),
+    ...activities.map((activity) => new Option(activity.name, activity.id)),
+  );
+  sideStoryActivity.value = configuredActivityId ?? "";
+  sideStoryBattleEnd.value = chinaTimeInput(configuredBattleEndTime);
+  const activeName = sideStoryActivityInfo(activeActivityId)?.name ?? "默认当前官方活动";
+  note("side-story-active", `当前生效：${activeName}${resVersion ? ` · 资源版本 ${resVersion}` : ""}`);
+}
+
+async function updateSideStoryReopen(draft) {
+  if (sideStoryReopenBusy) return;
+  if (draft !== undefined && resourceFormBusy("side-story-reopen")) return;
+  sideStoryReopenBusy = true;
+  const saving = draft !== undefined;
+  const name = saving ? sideStoryActivityInfo(draft.activityId)?.name : null;
+  renderSideStoryReopenControls();
+  if (saving) note("side-story-reopen-status", name ? `正在发布「${name}」…` : "正在切回官方默认…");
+  else resourceSettingNote("side-story-reopen", "读取中…");
+  try {
+    const job = saving && await submitResourceJob("side-story-reopen", draft);
+    sideStoryReopenSettings = saving && !job
+      ? await api("side-story-reopen", "PUT", draft)
+      : await api("side-story-reopen");
+    observeResourceRevision("side-story-reopen", sideStoryReopenSettings.revision);
+    drawSideStorySettings();
+    const reason = sideStoryReopenSettings.unavailableReason;
+    if (saving && !job) note("side-story-reopen-status", reason || "已应用，请完全退出并重新打开游戏。", Boolean(reason));
+    else resourceSettingNote("side-story-reopen", reason, Boolean(reason));
+  } catch (error) {
+    if (saving) note("side-story-reopen-status", error.message, true);
+    else resourceSettingNote("side-story-reopen", error.message, true);
+  } finally {
+    sideStoryReopenBusy = false;
+    renderSideStoryReopenControls();
+  }
+}
+
+sideStoryActivity.addEventListener("change", () => {
+  const activity = sideStoryActivityInfo(sideStoryActivity.value);
+  if (activity?.bundledBattleEndTime != null) sideStoryBattleEnd.value = chinaTimeInput(activity.bundledBattleEndTime);
+  renderSideStoryReopenControls();
+});
+sideStoryBattleEnd.addEventListener("input", renderSideStoryReopenControls);
+sideStoryReopenForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const activityId = sideStoryActivity.value || null;
+  const battleEndTime = activityId ? sideStoryBattleEndTime() : null;
+  if (!activityId || Number.isSafeInteger(battleEndTime)) updateSideStoryReopen({ activityId, battleEndTime });
+});
+sideStoryReopenReset.addEventListener("click", () => updateSideStoryReopen({ activityId: null }));
+
+function assistToggle(key, label) {
+  const box = document.createElement("input");
+  box.type = "checkbox";
+  box.dataset.assistKey = key;
+  box.disabled = true;
+  const bad = node("span", "安装失败", "assist-bad");
+  bad.hidden = true;
+  const row = node("label", "", "assist-toggle");
+  row.append(box, node("span", label), bad);
+  return row;
+}
+
+for (const [index, group] of assistGroups.entries()) {
+  if (!group) continue;
+  const card = node("div", "", "card identity-card assist-card");
+  card.append(node("h3", group[0]), node("p", group[1], "hint"));
+  for (const [key, label, groupIndex] of assistFeatures) {
+    if (groupIndex === index) card.append(assistToggle(key, label));
+  }
+  el("assist-groups").append(card);
+}
+
+function renderAssist() {
+  const { state, client } = assistView;
+  const status = client?.status ?? {};
+  const bad = new Set((status.bad ?? "").split(",").filter(Boolean));
+  for (const [key] of assistFeatures) {
+    const box = document.querySelector('#assist [data-assist-key="' + key + '"]');
+    if (!assistPending.has(key)) box.checked = state[key];
+    box.disabled = assistPending.has(key);
+    const marker = box.parentElement.querySelector(".assist-bad");
+    if (marker) marker.hidden = !bad.has(key);
+  }
+  if (!assistPending.has("win_delay_s") && document.activeElement !== assistDelay) {
+    assistDelay.value = state.win_delay_s;
+  }
+  assistDelay.disabled = assistPending.has("win_delay_s");
+
+  let text = "离线";
+  if (client !== null && client.age_s <= 10) {
+    const wins = Number.parseInt(status.wins, 10) || 0;
+    const synced = status.rev === String(state.rev) ? "已生效" : "等待游戏同步…";
+    text = "游戏脚本在线 · " + Math.floor(client.age_s) + " 秒前 · 已自动胜利 " + wins + " 次 · " + synced;
+  }
+  note("assist-status", text);
+}
+
+async function refreshAssist() {
+  const attempt = ++assistRequest;
+  try {
+    const view = await api("assist");
+    if (attempt !== assistRequest) return;
+    assistView = view;
+    renderAssist();
+  } catch (error) {
+    if (attempt === assistRequest) note("assist-status", error.message, true);
+  }
+}
+
+async function saveAssist(key, value) {
+  assistPending.add(key);
+  assistRequest++;
+  renderAssist();
+  note("assist-message");
+  try {
+    assistView = await api("assist", "PUT", { [key]: value });
+  } catch (error) {
+    note("assist-message", error.message, true);
+  } finally {
+    assistPending.delete(key);
+    if (key === "win_delay_s") assistDelay.value = assistView.state.win_delay_s;
+    renderAssist();
+  }
+}
+
+for (const box of document.querySelectorAll("#assist [data-assist-key]")) {
+  box.addEventListener("change", () => saveAssist(box.dataset.assistKey, box.checked));
+}
+
+assistDelay.addEventListener("change", () => {
+  const seconds = assistDelay.valueAsNumber;
+  if (Number.isFinite(seconds) && seconds >= 0 && seconds <= 600) saveAssist("win_delay_s", seconds);
+  else {
+    note("assist-message", "延迟秒数需在 0 到 600 之间。", true);
+    assistDelay.value = assistView.state.win_delay_s;
+  }
+});
+
+async function revealAssistTab() {
+  if (document.hidden) return;
+  try {
+    if ((await api("assist")).client === null) return;
+    assistTab.hidden = false;
+    clearInterval(assistRevealTimer);
+  } catch (error) {
+    console.warn("战斗辅助状态检查失败：" + error.message);
+  }
+}
+
+setInterval(() => {
+  if (!el("assist").hidden && !document.hidden) refreshAssist();
+}, 2000);
+
+for (const button of document.querySelectorAll("nav button")) {
+  button.addEventListener("click", () => {
+    for (const tab of document.querySelectorAll("nav button")) {
+      if (tab === button) tab.setAttribute("aria-current", "page");
+      else tab.removeAttribute("aria-current");
+      el(tab.dataset.panel).hidden = tab !== button;
+    }
+    if (button.dataset.panel === "pools") {
+      loadSchedule();
+      if (!poolReady) {
+        loadPools();
+        operators.search();
+      }
+    }
+    if (button.dataset.panel === "stage-drops") {
+      updateStageDrops();
+      updateWeeklySupply();
+      updateSideStoryReopen();
+    }
+    if (button.dataset.panel === "assist") refreshAssist();
+  });
+}
+
+updateSend();
+updatePoolTotal();
+loadPlayers();
+giftSearch.search();
+revealAssistTab();
+assistRevealTimer = setInterval(revealAssistTab, 10000);
+restoreResourceJobs();

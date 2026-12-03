@@ -1,0 +1,97 @@
+from ..const.filepath import BUILDING_DATA
+from .const_json_loader import const_json_loader
+from .opening_guide import opening_items
+
+
+ACTIVE_MORALE_CHARS = "opening_workforce_active_chars"
+MAX_MORALE = 24 * 360000
+PRODUCTIVE_ROOMS = {"MANUFACTURE", "TRADING", "HIRE", "RECYCLE", "MEETING", "TRAINING"}
+TEAM_DISCOUNTS = {
+    "MANUFACTURE": "manufactManpowerCostByNum",
+    "TRADING": "tradingManpowerCostByNum",
+}
+
+
+def workforce_rates(building):
+    config = const_json_loader[BUILDING_DATA]
+    chars = building["chars"]
+    rooms = building["rooms"]
+    staffed_rooms = {}
+    for slot_id, slot in opening_items(building["roomSlots"]):
+        if "state" not in slot or slot["state"] != 2 or "charInstIds" not in slot:
+            continue
+        staff = [
+            str(char_id) for char_id in slot["charInstIds"].copy()
+            if char_id != -1 and str(char_id) in chars
+        ]
+        if staff:
+            staffed_rooms[slot_id] = slot, staff
+
+    threshold = config["tiredApThreshold"]
+    control_slot = config["controlSlotId"]
+    control_staff = staffed_rooms.get(control_slot, (None, []))[1]
+    global_discount = sum(chars[char_id]["ap"] > threshold for char_id in control_staff)
+    global_discount *= config["controlData"]["basicCostBuff"]
+    rates = {}
+    for slot_id, (slot, staff) in staffed_rooms.items():
+        room_type = slot["roomId"]
+        phase = slot["level"] - 1
+        if room_type == "DORMITORY":
+            dorm = config["dormData"]["phases"][phase]
+            comfort = min(dorm["decorationLimit"], rooms[room_type][slot_id]["comfort"])
+            rate = dorm["manpowerRecover"] + comfort // config["comfortManpowerRecoverFactor"]
+        else:
+            base_cost = config["rooms"][room_type]["phases"][phase]["manpowerCost"]
+            if not base_cost:
+                continue
+            if room_type in PRODUCTIVE_ROOMS and rooms[room_type][slot_id]["state"] != 1:
+                continue
+            team_discount = 0
+            if room_type in TEAM_DISCOUNTS:
+                awake = sum(chars[char_id]["ap"] > threshold for char_id in staff)
+                team_discount = config[TEAM_DISCOUNTS[room_type]][awake]
+            rate = -max(0, base_cost + global_discount + team_discount)
+            if room_type == "TRAINING":
+                trainer = slot["charInstIds"][0]
+                staff = [str(trainer)] if trainer != -1 else []
+        rates.update(dict.fromkeys(staff, rate))
+    return rates
+
+
+def sync_workforce(player_data, timestamp, stopped_at=None):
+    if not player_data.is_opening:
+        return
+    building = player_data["building"]
+    stopped_at = stopped_at or {}
+    extra = player_data.extra_save.save_obj
+    chars = building["chars"]
+    previous = extra.get(ACTIVE_MORALE_CHARS)
+    if previous is None:
+        # Existing profiles start at their saved morale on first use.
+        affected = {char_id for char_id, char in opening_items(chars) if char["changeScale"]}
+    else:
+        affected = {char_id for char_id in previous if char_id in chars}
+        for char_id in affected:
+            char = chars[char_id]
+            rate = char["changeScale"]
+            cutoff = stopped_at.get(char["roomSlotId"]) if rate < 0 else None
+            end = min(timestamp, cutoff) if cutoff is not None else timestamp
+            elapsed = end - char["lastApAddTime"]
+            if elapsed > 0 and rate:
+                ap = char["ap"]
+                new_ap = min(MAX_MORALE, max(0, ap + elapsed * rate))
+                if ap != new_ap:
+                    char["ap"] = new_ap
+                    char["lastApAddTime"] = timestamp
+            if cutoff is not None and char["lastApAddTime"] < timestamp:
+                char["lastApAddTime"] = timestamp
+
+    rates = workforce_rates(building)
+    for char_id in affected | rates.keys():
+        char = chars[char_id]
+        rate = rates.get(char_id, 0)
+        old_rate = char["changeScale"]
+        if rate != old_rate or (previous is None and rate):
+            char["changeScale"] = rate
+            char["lastApAddTime"] = timestamp
+    extra[ACTIVE_MORALE_CHARS] = sorted(char_id for char_id, rate in rates.items() if rate)

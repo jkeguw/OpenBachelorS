@@ -1,0 +1,184 @@
+from fastapi import APIRouter
+from fastapi import Depends
+from fastapi import HTTPException
+from fastapi import Request
+
+from ..const.json_const import true, false, null
+from ..const.filepath import CONFIG_JSON, GAMEDATA_CONST, VERSION_JSON
+from ..util.const_json_loader import const_json_loader
+from ..util.faketime import faketime
+from ..util.opening_base_visits import receive_opening_social_point
+from ..util.player_data import is_opening_mode, player_data_decorator
+from ..util.opening_social import (
+    delete_opening_friend,
+    opening_friend_and_sent_lists,
+    opening_friend_details,
+    opening_sort_friends,
+    process_opening_friend_request,
+    send_opening_friend_request,
+)
+
+
+router = APIRouter()
+
+
+async def require_opening_mode():
+    if not is_opening_mode():
+        raise HTTPException(status_code=404)
+
+
+opening_router = APIRouter(dependencies=[Depends(require_opening_mode)])
+
+
+@router.post("/social/getSortListInfo")
+@player_data_decorator
+async def social_getSortListInfo(player_data, request: Request):
+    request_json = await request.json()
+    if player_data.is_opening:
+        payload = request_json.get("param") or {}
+        return opening_sort_friends(player_data, request_json.get("type", 1), payload.get("nickName", ""))
+    return {"result": []}
+
+
+@router.post("/social/getFriendList")
+@player_data_decorator
+async def social_getFriendList(player_data, request: Request):
+    request_json = await request.json()
+    if player_data.is_opening:
+        return opening_friend_details(player_data, request_json["idList"], "friends")
+    return {"friends": [], "friendAlias": [], "resultIdList": []}
+
+
+@opening_router.post("/social/searchPlayer")
+@player_data_decorator
+async def social_searchPlayer(player_data, request: Request):
+    payload = await request.json()
+    return opening_friend_details(player_data, payload["idList"], "players")
+
+
+@opening_router.post("/social/getFriendRequestList")
+@player_data_decorator
+async def social_getFriendRequestList(player_data, request: Request):
+    payload = await request.json()
+    return opening_friend_details(player_data, payload["idList"], "requestList")
+
+
+@opening_router.post("/social/getFriendAndRequestSendList")
+@player_data_decorator
+async def social_getFriendAndRequestSendList(player_data, request: Request):
+    return opening_friend_and_sent_lists(player_data)
+
+
+@opening_router.post("/social/sendFriendRequest")
+@player_data_decorator
+async def social_sendFriendRequest(player_data, request: Request):
+    payload = await request.json()
+    return send_opening_friend_request(player_data, payload["friendId"])
+
+
+@opening_router.post("/social/processFriendRequest")
+@player_data_decorator
+async def social_processFriendRequest(player_data, request: Request):
+    payload = await request.json()
+    return process_opening_friend_request(player_data, payload["friendId"], payload["action"])
+
+
+@opening_router.post("/social/deleteFriend")
+@player_data_decorator
+async def social_deleteFriend(player_data, request: Request):
+    payload = await request.json()
+    return delete_opening_friend(player_data, payload["friendId"])
+
+
+@opening_router.post("/social/receiveSocialPoint")
+@player_data_decorator
+async def social_receiveSocialPoint(player_data, request: Request):
+    return receive_opening_social_point(player_data, int(faketime()))
+
+
+@router.post("/social/setAssistCharList")
+@player_data_decorator
+async def social_setAssistCharList(player_data, request: Request):
+    request_json = await request.json()
+
+    assist_char_list = request_json["assistCharList"]
+
+    player_data["social"]["assistCharList"] = assist_char_list
+
+    response = {}
+    return response
+
+
+@router.post("/social/setCardShowMedal")
+@player_data_decorator
+async def social_setCardShowMedal(player_data, request: Request):
+    request_json = await request.json()
+    social = player_data["social"]
+
+    if "medalBoardList" in request_json:
+        requested = request_json["medalBoardList"]
+        limit_key = "friendNameCardShowMedalGroupCountLimit"
+        consts = const_json_loader[GAMEDATA_CONST]
+        if not isinstance(requested, list) or limit_key not in consts or len(requested) > consts[limit_key]:
+            raise HTTPException(status_code=400, detail="Invalid medal board list")
+        boards = [_requested_medal_board(item) for item in requested]
+        social["medalBoardList"] = boards
+        # The client falls back to the legacy board when the list is empty.
+        social["medalBoard"] = boards[0] if boards else {"type": "EMPTY", "custom": None, "template": None}
+    else:
+        board = _requested_medal_board(request_json)
+        social["medalBoard"] = board
+        if "medalBoardList" in social:
+            existing = social["medalBoardList"]
+            boards = existing.copy() if existing is not None else []
+            social["medalBoardList"] = _replace_legacy_medal_board(boards, board)
+    return {}
+
+
+def _medal_board_selection(board):
+    if board.get("type") in (1, "CUSTOM"):
+        return "CUSTOM", board.get("custom") or None
+    if board.get("type") in (2, "TEMPLATE"):
+        return "TEMPLATE", board.get("template") or None
+    return None
+
+
+def _replace_legacy_medal_board(boards, board):
+    selection = _medal_board_selection(board)
+    if selection is None:
+        return boards[1:]
+    others = [other for other in boards if _medal_board_selection(other) != selection]
+    if len(others) == len(boards):
+        # A new legacy choice replaces the first slot. A selected board moves there.
+        others = boards[1:]
+    return [board, *others]
+
+
+def _requested_medal_board(payload):
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="Invalid medal board")
+    kind = payload.get("type")
+    custom = payload.get("customIndex")
+    template = payload.get("templateGroup")
+    if type(kind) not in (int, str) or kind not in (0, 1, 2, "EMPTY", "CUSTOM", "TEMPLATE"):
+        raise HTTPException(status_code=400, detail="Invalid medal board type")
+    if (custom is not None and not isinstance(custom, str)) or (
+        template is not None and not isinstance(template, str)
+    ):
+        raise HTTPException(status_code=400, detail="Invalid medal board selection")
+    return {"type": kind, "custom": custom, "template": template}
+
+
+@router.post("/social/setStarFriendList")
+@player_data_decorator
+async def social_setStarFriendList(player_data, request: Request):
+    request_json = await request.json()
+
+    response = {
+        "result": 0,
+        "newIdList": [],
+    }
+    return response
+
+
+router.include_router(opening_router)
