@@ -27,6 +27,7 @@ from ..util import (
     opening_crisis_assets, opening_weekly_supply, runtime_assets, stock_base,
 )
 from ..util.mod_loader import mod_loader, mod_windows_loader
+from ..util.opening_side_story_frozen import frozen_snapshot_for_version
 from ..util.helper import (
     is_valid_res_version,
     is_valid_asset_filename,
@@ -292,6 +293,10 @@ async def download_asset(res_version, asset_filename, platform_name, *, force_lo
         return DownloadAssetResult.HttpStatusCode(status_code=400)
 
     if platform_name == "Android":
+        if frozen := frozen_snapshot_for_version(res_version):
+            return await serve_publication(
+                frozen.publication, asset_filename, force_local=force_local, local_only=local_only, prepare=prepare,
+            )
         if publication := runtime_assets.publication(res_version):
             return await serve_publication(
                 publication, asset_filename, force_local=force_local, local_only=local_only, prepare=prepare,

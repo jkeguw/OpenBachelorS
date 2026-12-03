@@ -1,0 +1,95 @@
+"""Verify packaged historical activities against their pinned APK and level receipts."""
+
+import argparse
+from hashlib import file_digest, sha256
+import json
+from pathlib import Path
+from struct import pack
+from zipfile import ZipFile
+
+from ..util import gacha_bundle
+from ..util.helper import get_asset_filename
+from ..util.opening_side_story_history import LEVEL_HEADER_SIZE, RECOMPILED_LEVEL_BUNDLES
+from ..util.runtime_assets import SIDE_STORY_RESOURCES
+
+
+def verify(root, client_apk=None, stock_assets=None):
+    catalog = json.loads((root / "catalog.json").read_bytes())
+    records = {row["path"]: row for row in catalog["files"]}
+    actual = {path.relative_to(root).as_posix() for path in root.rglob("*") if path.is_file()}
+    expected = {*records, "catalog.json"}
+    if actual != expected:
+        raise ValueError(f"Packaged file list differs: {actual.symmetric_difference(expected)}")
+    for relative, row in records.items():
+        path = root / relative
+        with path.open("rb") as source:
+            digest = file_digest(source, "sha256").hexdigest()
+        if path.stat().st_size != row["bytes"] or digest != row["sha256"]:
+            raise ValueError(f"Packaged resource differs from its receipt: {relative}")
+
+    embedded = {}
+    if stock_assets is not None:
+        manifest = stock_assets / catalog["baseline"]["resVersion"] / "hot_update_list.json"
+        if sha256(manifest.read_bytes()).hexdigest() != catalog["baseline"]["manifestSha256"]:
+            raise ValueError("The stock resource manifest differs from the pinned baseline")
+    if client_apk is not None:
+        with client_apk.open("rb") as source:
+            if file_digest(source, "sha256").hexdigest() != catalog["baseline"]["apkSha256"]:
+                raise ValueError("The APK is not the pinned adapted client")
+        with ZipFile(client_apk) as apk:
+            for activity in catalog["activities"].values():
+                for row in activity["required"]:
+                    if "clientSha256" in row and row["name"] not in embedded:
+                        member = apk.read(f"assets/AB/Android/{row['name']}")
+                        embedded[row["name"]] = sha256(member).hexdigest()
+
+    level_count = 0
+    for activity_id, activity in catalog["activities"].items():
+        version = activity["version"]
+        manifest = json.loads((root / version / "hot_update_list.json").read_bytes())
+        entries = {row["name"]: row for row in manifest["abInfos"]}
+        for row in activity["required"]:
+            if row["name"] not in entries:
+                raise ValueError(f"Required bundle is absent from the manifest: {row['name']}")
+            if "path" in row and row["path"] not in records:
+                raise ValueError(f"Required bundle is absent from the package: {row['path']}")
+            if "path" in row and entries[row["name"]].get("pid"):
+                raise ValueError(f"Standalone dependency still requests an aggregate pack: {row['name']}")
+            if stock_assets is not None and "sourceVersion" in row:
+                source = stock_assets / row["sourceVersion"] / row["filename"]
+                with ZipFile(source) as archive:
+                    if sha256(archive.read(row["name"])).hexdigest() != row["memberSha256"]:
+                        raise ValueError(f"Stock CDN dependency differs: {row['name']}")
+            if client_apk is not None and "clientSha256" in row and embedded[row["name"]] != row["clientSha256"]:
+                raise ValueError(f"Client-embedded dependency differs: {row['name']}")
+        name = RECOMPILED_LEVEL_BUNDLES[activity_id]
+        with ZipFile(root / version / get_asset_filename(name)) as archive:
+            bundle = archive.read(name)
+        _, _, data = gacha_bundle.read_bundle(bundle)
+        for row in activity["levels"]:
+            encoded = row["asset"].encode()
+            prefix = pack("<I", len(encoded)) + encoded
+            prefix += bytes(-len(prefix) % 4)
+            prefix += pack("<I", LEVEL_HEADER_SIZE + row["v080Size"]) + bytes(LEVEL_HEADER_SIZE)
+            position = data.find(prefix)
+            if position < 0 or data.find(prefix, position + 1) >= 0:
+                raise ValueError(f"Compiled TextAsset is absent or ambiguous: {row['asset']}")
+            start = position + len(prefix)
+            if sha256(data[start:start + row["v080Size"]]).hexdigest() != row["v080FlatbufferSha256"]:
+                raise ValueError(f"Compiled level differs from its receipt: {row['asset']}")
+            level_count += 1
+        print(f"{activity_id}: {len(activity['required'])} dependencies, {len(activity['levels'])} compiled levels OK")
+    print(f"OK: {len(records)} packaged files, {sum(row['bytes'] for row in records.values())} bytes, {level_count} compiled levels")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, default=SIDE_STORY_RESOURCES)
+    parser.add_argument("--client-apk", type=Path)
+    parser.add_argument("--stock-assets", type=Path, help="full current-version CDN cache, containing resource-version directories")
+    args = parser.parse_args()
+    verify(args.root, args.client_apk, args.stock_assets)
+
+
+if __name__ == "__main__":
+    main()

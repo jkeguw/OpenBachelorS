@@ -2,6 +2,7 @@ from ..const.filepath import CHARACTER_TABLE
 from .const_json_loader import const_json_loader
 from .faketime import faketime
 from .helper import get_char_num_id
+from .opening_activity_medals import refresh_historical_side_story_operator_medal
 from .opening_medals import refresh_opening_medals
 from .opening_template import add_opening_operator
 
@@ -61,6 +62,8 @@ def award_opening_operator(player_data, char_id, gain_time=None, *, classic=Fals
         refresh_opening_medals(
             player_data, gain_time, templates={"CharNum", "GotChars"}, changed_char_id=char_id,
         )
+    timestamp = int(faketime()) if gain_time is None else gain_time
+    refresh_historical_side_story_operator_medal(player_data, timestamp, gained_char_id=char_id)
     return {
         "charInstId": char_inst_id,
         "charId": char_id,

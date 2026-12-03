@@ -13,6 +13,7 @@ from .opening_side_story import side_story_local_rewards, side_story_stage_activ
 MODULE_PROGRESS = "opening_module_missions"
 LEGACY_DOBERMANN_MISSIONS = ("uniequip_002_doberm_1", "uniequip_002_doberm_2")
 FAVOR_TABLE = RES_EXCEL_DIRPATH + "favor_table.json"
+NON_OPERATOR_PROFESSIONS = {"TOKEN", "TRAP"}
 logger = logging.getLogger(__name__)
 
 BATTLE_COUNT_MODULE_MISSIONS = {
@@ -376,6 +377,26 @@ def battle_member_definition(char_id):
     return None
 
 
+def first_deployed_operator(stats):
+    counters = stats.get("charStats")
+    if not isinstance(counters, list):
+        return None
+    # The client appends new manual spawn counters in deployment order.
+    for entry in counters:
+        key = entry.get("Key") if isinstance(entry, dict) else None
+        if not isinstance(key, dict) or key.get("counterType") != "SPAWN":
+            continue
+        char_id = key.get("charId")
+        definition = battle_member_definition(char_id)
+        if definition is None:
+            return None
+        if definition["profession"] in NON_OPERATOR_PROFESSIONS:
+            continue
+        value = entry.get("Value")
+        return char_id if type(value) is int and value > 0 else None
+    return None
+
+
 def matching_module_squad(members, field, requirements):
     definitions = [battle_member_definition(member) for member in members]
     if any(definition is None for definition in definitions):
@@ -401,6 +422,8 @@ def module_mission_delta(rule, attempt, stats, char_id, other_members):
             return skill_count(stats, params[0], params[1])
         case "EquipmentDeployTotal" if params[2] == char_id:
             return deployment_count(stats, params[1])
+        case "EquipmentDeployCharOrder" if params[2] == char_id and params[1] == "1":
+            return int(attempt.get("moduleFirstDeployed") == char_id)
         case "EquipmentDamageTotal" if params[0] == char_id:
             return element_damage_count(stats, char_id, params[2])
         case "EquipmentDamageTypeTotal" if params[0] == char_id:
@@ -489,6 +512,9 @@ def record_opening_module_battle(player_data, attempt, summary):
     if not eligible or attempt["practice"] or attempt["completeState"] < 2:
         return
     stats = opening_battle_stats(summary)
+    first_deployed = first_deployed_operator(stats)
+    if first_deployed is not None:
+        attempt["moduleFirstDeployed"] = first_deployed
     for field, expected in (("charStats", list), ("skillTrigStats", list), ("extraBattleInfo", dict)):
         if field in stats and not isinstance(stats[field], expected):
             logger.warning("Ignoring unreadable module objective battle counters in %s", field)
@@ -559,7 +585,11 @@ def record_opening_module_replay(player_data, attempt, replay):
     own = {squad[instance] for instance in attempt.get("moduleEligible", ())}
     rules = const_json_loader[UNIEQUIP_TABLE]["missionList"]
     for mission_id in matching_replay_missions(own, deployed, attempt.get("moduleNoEvac", ())):
-        add_module_mission_count(player_data, mission_id, 1, module_mission_target(rules[mission_id]))
+        rule = rules[mission_id]
+        if ("moduleFirstDeployed" in attempt and rule["template"] == "EquipmentDeployCharOrder"
+                and rule["paramList"][1] == "1"):
+            continue
+        add_module_mission_count(player_data, mission_id, 1, module_mission_target(rule))
     attempt["moduleReplayRecorded"] = True
 
 
@@ -573,7 +603,10 @@ def replay_deployment_order(journal):
             continue
         signature = row.get("signiture")
         char_id = signature.get("charId") if isinstance(signature, dict) else None
-        if battle_member_definition(char_id) is not None:
+        definition = battle_member_definition(char_id)
+        if definition is None:
+            break
+        if definition["profession"] not in NON_OPERATOR_PROFESSIONS:
             deployed.append(char_id)
     return deployed
 

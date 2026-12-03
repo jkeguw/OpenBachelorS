@@ -7,7 +7,7 @@ from pathlib import Path
 from struct import pack, pack_into, unpack_from
 from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile, ZipInfo
 
-from . import gacha_bundle, gacha_history, gacha_linkage_asset, stock_base as stock
+from . import gacha_bundle, gacha_history, gacha_linkage_asset, runtime_assets, stock_base as stock
 from .helper import get_asset_filename
 
 
@@ -65,10 +65,10 @@ def _activity_asset_map(bundle):
     return header, directory, data, row, data_offset, name, mapping
 
 
-def _recompiled_level_cab(directory, original, root):
+def _recompiled_level_cab(directory, original, input_path):
     if unpack_from(">IQQ", directory) != (1, 0, len(original)):
         raise stock.StockError("历史关卡的重编资源需要单个序列化文件。")
-    receipt = json.loads((root / "all-levels.json").read_bytes())
+    receipt = json.loads(input_path("all-levels.json").read_bytes())
     expected = {row["asset"]: row for row in receipt}
     if len(expected) != len(receipt) or len(expected) != 17:
         raise stock.StockError("活动需要 17 个唯一的重编关卡。")
@@ -97,7 +97,7 @@ def _recompiled_level_cab(directory, original, root):
             or sha256(original[payload:payload + length]).hexdigest() != record["signedSourceSha256"]
         ):
             raise stock.StockError(f"重编记录与原始关卡不匹配：{name}。")
-        buffer = (root / f"{name}.v080-flatbuffer").read_bytes()
+        buffer = input_path(f"{name}.v080-flatbuffer").read_bytes()
         if len(buffer) != record["v080Size"] or sha256(buffer).hexdigest() != record["v080FlatbufferSha256"]:
             raise stock.StockError(f"重编关卡未通过完整性校验：{name}。")
         # This is a local launcher resource. Its reserved header carries no publisher signature.
@@ -115,26 +115,39 @@ def _recompiled_level_cab(directory, original, root):
     return directory, cab
 
 
+def _configured_input_root(env_key):
+    if value := os.environ.get(env_key):
+        path = Path(value)
+        if not path.is_absolute():
+            raise stock.StockError(f"{env_key} 必须使用绝对路径。")
+        return path
+
+
+def _release_input_path(roots, logical_path):
+    # The launcher accepts only direct files below a resource version.
+    key = sha256(logical_path.encode()).hexdigest()
+    file = runtime_assets.release_path(roots, stock.base_version(), f"obs_side_story_{key}.dat")
+    if file is None or not file.is_file():
+        raise stock.StockError(f"本地发布资源缺少历史活动输入：{logical_path}。")
+    return file
+
+
 class HistoricalAssets:
     def __init__(self, activity_id):
-        directory = os.environ.get("OBS_SIDE_STORY_HISTORY_ROOT")
-        if not directory or not Path(directory).is_absolute():
-            raise stock.StockError("历史活动需要配置独立的 OBS_SIDE_STORY_HISTORY_ROOT。")
-        root = Path(directory)
-        compiled_root = os.environ.get("OBS_SIDE_STORY_RECOMPILED_LEVEL_ROOT")
-        if not compiled_root or not Path(compiled_root).is_absolute():
-            raise stock.StockError("历史活动需要配置绝对路径的 V080 重编关卡目录。")
-        self.recompiled_levels = Path(compiled_root) / f"staged-{activity_id}"
-        if not self.recompiled_levels.is_dir():
-            raise stock.StockError(f"缺少 {activity_id} 的 V080 重编关卡。")
-        manifest = json.loads((root / "manifests" / f"{activity_id}.json").read_bytes())
-        self.directory = root / "assets" / manifest["versionId"]
         self.activity_id = activity_id
+        self.history_root = _configured_input_root("OBS_SIDE_STORY_HISTORY_ROOT")
+        self.compiled_root = _configured_input_root("OBS_SIDE_STORY_RECOMPILED_LEVEL_ROOT")
+        self.release_roots = runtime_assets.active_roots()
+        compiled_dir = f"staged-{activity_id}"
+        if self.compiled_root is not None and not (self.compiled_root / compiled_dir).is_dir():
+            raise stock.StockError(f"缺少 {activity_id} 的 V080 重编关卡。")
+        manifest = json.loads(self._history_input(f"manifests/{activity_id}.json").read_bytes())
+        self.source_version = manifest["versionId"]
         self.legacy = None
         self.isolated_bundles = {}
         self.battle_ui = None
         if activity_id == CRYSTAL_ACTIVITY:
-            legacy_path = self.recompiled_levels / "legacy-projection.json"
+            legacy_path = self._compiled_input("legacy-projection.json")
             if not legacy_path.is_file():
                 raise stock.StockError("缺少水晶箭行动的 Unity 2017 资源索引。")
             self.legacy = json.loads(legacy_path.read_bytes())
@@ -147,7 +160,7 @@ class HistoricalAssets:
                 if activity_id in address[0]
             }
             self.receipts = self.legacy["archiveHashes"]
-            isolation = self.recompiled_levels / "legacy-isolation.json"
+            isolation = self._compiled_input("legacy-isolation.json")
             if not isolation.is_file():
                 raise stock.StockError("缺少水晶箭行动的 Unity 2017 资源包隔离记录。")
             record = json.loads(isolation.read_bytes())
@@ -156,7 +169,7 @@ class HistoricalAssets:
             self.isolated_bundles = record["bundles"]
             self.battle_ui = record["battleUI"]
         else:
-            inventory = json.loads((root / "modern-index-inventory.json").read_bytes())
+            inventory = json.loads(self._history_input("modern-index-inventory.json").read_bytes())
             if activity_id not in inventory:
                 raise stock.StockError(f"{activity_id} 的历史索引格式尚未接入。")
             selection = inventory[activity_id]
@@ -167,7 +180,7 @@ class HistoricalAssets:
                 path for path, bundle in selection["addresses"].items()
                 if bundle in self.graph and activity_id in path
             }
-            receipts = json.loads((root / "battle-support-report.json").read_bytes())
+            receipts = json.loads(self._history_input("battle-support-report.json").read_bytes())
             self.receipts = {
                 row["name"]: row["transport_sha256"]
                 for row in receipts if row["event"] == activity_id and row["version"] == manifest["versionId"]
@@ -179,9 +192,20 @@ class HistoricalAssets:
         self.digests = {}
         self.scripts = None
 
+    def _history_input(self, logical_path):
+        if self.history_root is not None:
+            return self.history_root / logical_path
+        return _release_input_path(self.release_roots, logical_path)
+
+    def _compiled_input(self, relative):
+        logical_path = f"staged-{self.activity_id}/{relative}"
+        if self.compiled_root is not None:
+            return self.compiled_root / logical_path
+        return _release_input_path(self.release_roots, logical_path)
+
     def _source(self, name):
         entry = self.manifest.entries[name]
-        path = self.directory / get_asset_filename(name)
+        path = self._history_input(f"assets/{self.source_version}/{get_asset_filename(name)}")
         try:
             archive = path.read_bytes()
         except FileNotFoundError as error:
@@ -232,8 +256,8 @@ class HistoricalAssets:
         return history
 
     def _legacy_levels(self, name):
-        receipt = json.loads((self.recompiled_levels / "bundle-receipt.json").read_bytes())
-        archive = (self.recompiled_levels / get_asset_filename(name)).read_bytes()
+        receipt = json.loads(self._compiled_input("bundle-receipt.json").read_bytes())
+        archive = self._compiled_input(get_asset_filename(name)).read_bytes()
         if (
             receipt["activityId"] != self.activity_id or receipt["member"] != name
             or receipt["sourceArchiveSha256"] != self.digests[name]
@@ -245,7 +269,7 @@ class HistoricalAssets:
 
     def _isolated_bundle(self, name, record):
         destination = record["destination"]
-        archive = (self.recompiled_levels / "isolated" / get_asset_filename(destination)).read_bytes()
+        archive = self._compiled_input(f"isolated/{get_asset_filename(destination)}").read_bytes()
         if record["sourceArchiveSha256"] != self.digests[name] or sha256(archive).hexdigest() != record["archiveSha256"]:
             raise stock.StockError(f"水晶箭行动隔离资源未通过完整性校验：{name}。")
         with ZipFile(io.BytesIO(archive)) as reader:
@@ -348,7 +372,7 @@ class HistoricalAssets:
                     raw = self._legacy_levels(name)
                 header, directory, data = gacha_bundle.read_bundle(raw)
                 if self.legacy is None and name == RECOMPILED_LEVEL_BUNDLES[self.activity_id]:
-                    directory, data = _recompiled_level_cab(directory, data, self.recompiled_levels)
+                    directory, data = _recompiled_level_cab(directory, data, self._compiled_input)
                 if matches or name in level_bundles or separate_lighting:
                     own, replacement = cab.encode(), self._local_cab(cab)
                     directory, data = directory.replace(own, replacement), data.replace(own, replacement)

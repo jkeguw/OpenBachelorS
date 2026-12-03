@@ -929,8 +929,10 @@ function sideStoryBattleEndTime() {
 function renderSideStoryReopenControls() {
   const activity = sideStoryActivityInfo(sideStoryActivity.value);
   const disabled = sideStoryReopenBusy || !sideStoryReopenSettings;
+  const bundledEnd = activity?.bundledBattleEndTime;
   sideStoryActivity.disabled = disabled;
   sideStoryBattleEnd.disabled = disabled || !activity;
+  if (bundledEnd != null && !sideStoryBattleEnd.value) sideStoryBattleEnd.value = chinaTimeInput(bundledEnd);
   sideStoryReopenForm.querySelector('button[type="submit"]').disabled = disabled;
   sideStoryReopenReset.disabled = disabled || !sideStoryReopenSettings.configuredActivityId;
   el("side-story-reopen-window").hidden = !activity;
@@ -973,7 +975,11 @@ async function updateSideStoryReopen(draft) {
   }
 }
 
-sideStoryActivity.addEventListener("change", renderSideStoryReopenControls);
+sideStoryActivity.addEventListener("change", () => {
+  const activity = sideStoryActivityInfo(sideStoryActivity.value);
+  if (activity?.bundledBattleEndTime != null) sideStoryBattleEnd.value = chinaTimeInput(activity.bundledBattleEndTime);
+  renderSideStoryReopenControls();
+});
 sideStoryBattleEnd.addEventListener("input", renderSideStoryReopenControls);
 sideStoryReopenForm.addEventListener("submit", (event) => {
   event.preventDefault();

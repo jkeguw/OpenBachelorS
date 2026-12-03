@@ -5,6 +5,7 @@ from .opening_furniture_shop import FURNITURE_SHOP, carousel_furniture_catalog, 
 from .opening_high_voucher_shop import KERNEL_CONTRACTS, KERNEL_SELECTION, STANDARD_CONTRACTS
 from .opening_shop import SHOP_CLIENT_TABLE
 from .opening_shop_bundles import bundle_catalog, bundle_goods, carousel_bundle_issue
+from .opening_side_story_shop import historical_side_story_shop_issues
 from .opening_voucher_shop import (
     CLASSIC_RULES, VOUCHER_SKIN_IDS, voucher_pool_window, voucher_skin_content_present, voucher_skin_item,
     voucher_skin_release_time,
@@ -18,7 +19,7 @@ UNREVIEWED_BUNDLE_IDS = (
 
 
 def shop_overlay_items():
-    issues = {}
+    issues = historical_side_story_shop_issues()
     for good in bundle_catalog()["oneTimeGP"]:
         if good.get("carouselWindow") and (reason := carousel_bundle_issue(good)):
             issues[f"shop-bundle:{good['goodId']}"] = reason

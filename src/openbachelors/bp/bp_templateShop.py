@@ -43,10 +43,13 @@ async def templateShop_buyGood(player_data, request: Request):
         return Response(status_code=404)
     request_json = await request.json()
     shop_id = request_json.get("shopId")
-    if shop_id is not None and shop_id == side_story_shop_id():
-        return buy_side_story_good(player_data, request_json.get("goodId"), request_json.get("count"), int(faketime()))
-    if active_side_story_id() != ACTIVITY_ID and shop_id == side_story_shop_id(active_side_story_id()):
-        return {"result": 1, "error": "Activity good is unavailable"}
+    activity_id = active_side_story_id()
+    if shop_id is not None and shop_id == side_story_shop_id(activity_id):
+        return buy_side_story_good(
+            player_data, request_json.get("goodId"), request_json.get("count"), int(faketime()), activity_id
+        )
+    if activity_id != ACTIVITY_ID and shop_id == side_story_shop_id():
+        return {"result": 1, "error": "Activity rewards are unavailable"}
     if not reclamation_shop_topic(shop_id):
         return Response(status_code=404)
     if not opening_reclamation_available(player_data):

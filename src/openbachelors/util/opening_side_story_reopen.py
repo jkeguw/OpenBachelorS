@@ -111,6 +111,8 @@ def active_reopen_version():
 
 
 def reopen_settings():
+    from .opening_side_story_frozen import frozen_snapshot_for_activity
+
     settings = _read_settings()
     window = _configured_window(settings)
     version = _published_version(settings, window)
@@ -127,11 +129,13 @@ def reopen_settings():
     activities = []
     for activity_id in ACTIVITY_TYPES:
         if basic := side_story_basic(activity_id):
+            frozen = frozen_snapshot_for_activity(activity_id)
             activities.append({
                 "id": activity_id,
                 "name": basic["name"],
                 "originalBattleEndTime": basic["endTime"],
                 "rewardDuration": basic["rewardEndTime"] - basic["endTime"],
+                "bundledBattleEndTime": frozen.window.battle_end if frozen else None,
             })
     return {
         "activities": activities,

@@ -26,7 +26,10 @@ from ..util.opening_draw_history import DRAW_HISTORY_LIMIT, group_draw_history, 
 from ..util.opening_drops import STAGE_DROPS_PATH, load_stage_drop_multiplier
 from ..util.opening_shop_diagnostics import shop_overlay_items
 from ..util.opening_side_story import side_story_missing_stages
-from ..util.opening_side_story_reopen import ACTIVITY_ID, apply_reopen_setting, build_reopen_window, reopen_settings
+from ..util.opening_side_story_frozen import frozen_snapshot_for_activity
+from ..util.opening_side_story_reopen import (
+    ACTIVITY_ID, apply_reopen_setting, build_reopen_window, configured_reopen, reopen_settings,
+)
 from ..util.player_data import is_opening_mode
 from .bp_assetbundle import DownloadAssetResult, HOT_UPDATE_LIST_JSON, download_asset
 from .bp_config import prepare_android_assets
@@ -181,9 +184,15 @@ async def weekly_supply_settings():
     }
 
 
+def require_default_frozen_overlays(custom):
+    if custom and (window := configured_reopen()) and frozen_snapshot_for_activity(window.activity_id):
+        raise HTTPException(status_code=409, detail="切回默认活动后可调整卡池档期和资源关日程。")
+
+
 @router.put("/api/weekly-supply")
 async def update_weekly_supply_settings(draft: WeeklySupplyDraft):
-    async with weekly_supply_lock:
+    async with side_story_reopen_lock, weekly_supply_lock:
+        require_default_frozen_overlays(draft.enabled)
         try:
             await asyncio.to_thread(opening_weekly_supply.save_settings, draft.enabled)
         except (BadZipFile, ValueError) as error:
@@ -220,9 +229,12 @@ async def update_side_story_reopen(draft: SideStoryReopenDraft):
                     raise ValueError("官方默认活动使用官服结束时间。")
                 window = None
             else:
-                if draft.battleEndTime is None:
+                end = draft.battleEndTime
+                if end is None and (frozen := frozen_snapshot_for_activity(activity_id)):
+                    end = frozen.window.battle_end
+                if end is None:
                     raise ValueError("请选择本地活动的关卡结束时间。")
-                window = build_reopen_window(draft.battleEndTime, activity_id)
+                window = build_reopen_window(end, activity_id)
         except ValueError as error:
             raise HTTPException(status_code=422, detail=str(error)) from error
         version = await prepare_android_assets(reopen=window)
@@ -647,8 +659,9 @@ def schedule_needs_publish(schedule):
 @router.put("/api/pool-schedules")
 async def save_all_pool_schedules(draft: BulkPoolScheduleDraft):
     require_pool_schedule()
-    async with pool_schedule_lock:
+    async with side_story_reopen_lock, pool_schedule_lock:
         schedule = {pool_id: "open" for pool_id in gacha_schedule.schedule_pools()} if draft.mode == "open" else {}
+        require_default_frozen_overlays(schedule)
         if (
             schedule != gacha_schedule.load_configured_schedule()
             or schedule != gacha_schedule.load_schedule()
@@ -663,13 +676,14 @@ async def save_pool_schedule(pool_id: str, draft: PoolScheduleDraft):
     require_pool_schedule()
     if pool_id not in gacha_schedule.schedule_pools():
         raise HTTPException(status_code=404, detail="找不到可调整档期的卡池。")
-    async with pool_schedule_lock:
+    async with side_story_reopen_lock, pool_schedule_lock:
         active = gacha_schedule.load_configured_schedule()
         schedule = gacha_schedule.without_retired_pools(active)
         if draft.mode == "default":
             schedule.pop(pool_id, None)
         else:
             schedule[pool_id] = draft.mode
+        require_default_frozen_overlays(schedule)
         if schedule != active or schedule != gacha_schedule.load_schedule() or schedule_needs_publish(schedule):
             await publish_pool_schedule(schedule)
     return pool_schedule_response(schedule)

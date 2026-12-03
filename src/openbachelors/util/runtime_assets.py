@@ -9,6 +9,7 @@ from ..const.filepath import ASSET_DIRPATH
 
 
 MANIFEST_NAME = "hot_update_list.json"
+SIDE_STORY_RESOURCES = Path("data/side_story_resources")
 
 
 @dataclass(frozen=True)
@@ -65,6 +66,33 @@ def release_path(roots, version, filename):
     return None
 
 
+@lru_cache(maxsize=4)
+def packaged_assets(root):
+    try:
+        manifest = json.loads((root / "catalog.json").read_bytes())
+    except FileNotFoundError:
+        return {}
+    return {row["path"]: row for row in manifest["files"]}
+
+
+def packaged_path(version, filename):
+    root = SIDE_STORY_RESOURCES.absolute()
+    key = f"{version}/{filename}"
+    if record := packaged_assets(root).get(key):
+        path = root / key
+        if path.is_file():
+            signature = path.stat()
+            _check_packaged_asset(path, record["sha256"], signature.st_size, signature.st_mtime_ns)
+        return path
+    return None
+
+
+@lru_cache(maxsize=1024)
+def _check_packaged_asset(path, expected, size, modified):
+    if digest(path) != expected:
+        raise ValueError(f"Packaged SideStory asset failed its checksum: {path.name}")
+
+
 def explicit_roots(version):
     return next(
         (roots for roots in read_roots() if release_manifest(roots.release)[0] == version),
@@ -95,6 +123,8 @@ def source_path(version, filename, roots=None):
     release = release_path(roots, version, filename)
     if release is not None:
         return release
+    if packaged := packaged_path(version, filename):
+        return packaged
     downloaded = download_path(version, filename, roots)
     return downloaded if downloaded.is_file() else Path(ASSET_DIRPATH) / version / filename
 
