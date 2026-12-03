@@ -10,6 +10,7 @@ from ..const.filepath import CHARACTER_TABLE, CONFIG_JSON, GACHA_DATA, GACHA_TAB
 from ..const.region import GAME_REGION, GameRegion
 from .const_json_loader import const_json_loader
 from .faketime import faketime
+from .resource_runtime_state import active_resources
 from .runtime_assets import active_version, version_key
 from .stock_base import base_banners, base_client_version, base_version  # noqa: F401
 
@@ -48,6 +49,8 @@ def table_pool_ids():
 
 def is_schedulable(pool_id):
     """A current gacha pool whose banner is in the base or whose banner a history source can restore."""
+    if active := active_resources():
+        return pool_id in active.settings["gachaPoolIds"]
     if pool_id not in table_pool_ids():
         return False
     if pool_id.lower() in base_banners():
@@ -85,6 +88,8 @@ def schedule_supported():
 
 
 def load_configured_schedule():
+    if active := active_resources():
+        return {**active.settings["gachaSchedule"], **active.settings.get("gachaPending", {})}
     try:
         return json.loads(SCHEDULE_PATH.read_bytes())
     except FileNotFoundError:
@@ -95,6 +100,8 @@ def load_schedule():
     preparing = _preparing_schedule.get()
     if preparing is not None:
         return preparing.copy()
+    if active := active_resources():
+        return active.settings["gachaSchedule"].copy()
     if _effective_schedule is not None:
         return _effective_schedule.copy()
     return load_configured_schedule()
@@ -102,7 +109,10 @@ def load_schedule():
 
 def load_schedule_for_settlement():
     schedule = load_schedule()
-    if _effective_schedule is not None:
+    if active := active_resources():
+        # Retaining the request protects existing contracts from conversion while its art is pending.
+        schedule.update((pool_id, "open") for pool_id, mode in active.settings.get("gachaPending", {}).items() if mode == "open")
+    elif _effective_schedule is not None:
         # A deferred publication must not convert contracts that the saved schedule would keep active.
         desired = without_retired_pools(load_configured_schedule())
         schedule.update(
@@ -229,7 +239,8 @@ def list_schedule_pools(schedule, overrides):
                 limited_ids.update(char_id for _, char_id in rate["char_id_lst"])
     characters = const_json_loader[CHARACTER_TABLE]
     rows = []
-    effective = schedule if _effective_schedule is None else _effective_schedule
+    active = active_resources()
+    effective = active.settings["gachaSchedule"] if active else (schedule if _effective_schedule is None else _effective_schedule)
     for pool_id, pool in schedule_pools().items():
         limited = {pool["limitParam"]["limitedCharId"]} if pool["limitParam"] else set()
         if pool_id in limited_data:

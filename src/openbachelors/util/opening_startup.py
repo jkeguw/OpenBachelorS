@@ -6,7 +6,9 @@ from fastapi import HTTPException
 
 from ..bp import bp_admin, bp_config
 from . import gacha_schedule, runtime_assets, stock_base
-from .opening_state_epoch import OPENING_STATE_EPOCH, read_opening_state_epoch
+from .opening_state_epoch import (
+    LEGACY_OPENING_STATE_EPOCH, OPENING_STATE_EPOCH, complete_opening_state_upgrade, read_opening_state_epoch,
+)
 from .player_data import migrate_opening_profiles
 
 
@@ -86,7 +88,16 @@ async def prepare_embedded_startup(app):
         stage = "state"
         epoch = read_opening_state_epoch()
         result["stateEpoch"] = epoch
-        if epoch != OPENING_STATE_EPOCH or epoch != delivery["stateEpoch"]:
+        runtime = getattr(app.state, "opening_resources", None)
+        target = delivery["stateEpoch"]
+        if target == OPENING_STATE_EPOCH:
+            if runtime is None or (
+                epoch != OPENING_STATE_EPOCH and not (delivery["trial"] and epoch == LEGACY_OPENING_STATE_EPOCH)
+            ):
+                raise ValueError("Opening state cannot be upgraded in this runtime")
+            if epoch == OPENING_STATE_EPOCH and await asyncio.to_thread(runtime.publications.current) is None:
+                raise ValueError("Opening state is missing its committed resource publication")
+        elif target != LEGACY_OPENING_STATE_EPOCH or epoch != LEGACY_OPENING_STATE_EPOCH:
             raise ValueError("The selected state epoch does not match this runtime")
 
         stage = "profiles"
@@ -97,7 +108,15 @@ async def prepare_embedded_startup(app):
             return
 
         stage = "assets"
-        result["resources"] = await _prepare_embedded_assets(managed=True)
+        if target == OPENING_STATE_EPOCH:
+            await asyncio.to_thread(runtime_assets.validate_release_identity, runtime_assets.active_roots())
+            await runtime.start()
+            current = runtime.publications.current()
+            result["resources"] = {"resVersion": current.version, "poolSchedulePending": bool(current.settings.get("gachaPending"))}
+            stage = "state"
+            result["stateEpoch"] = complete_opening_state_upgrade()
+        else:
+            result["resources"] = await _prepare_embedded_assets(managed=True)
         result["strictReady"] = True
     except Exception:
         logger.exception("Managed opening startup was rejected during %s", stage)

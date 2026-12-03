@@ -7,6 +7,7 @@ from threading import RLock
 from ..const.filepath import ACTIVITY_TABLE
 from .const_json_loader import const_json_loader
 from .gacha_schedule import base_version, write_atomic
+from .resource_runtime_state import active_resources
 
 
 ACTIVITY_ID = "act56side"
@@ -79,6 +80,8 @@ def _configured_window(data):
 
 
 def configured_reopen():
+    if active := active_resources():
+        return _configured_window(active.settings["sideStoryReopen"] or {})
     return _configured_window(_read_settings())
 
 
@@ -100,12 +103,16 @@ def _published_version(data, window):
 
 
 def active_reopen():
+    if active_resources() is not None:
+        return configured_reopen()
     settings = _read_settings()
     window = _configured_window(settings)
     return window if _published_version(settings, window) is not None else None
 
 
 def active_reopen_version():
+    if active := active_resources():
+        return active.version if configured_reopen() is not None else None
     settings = _read_settings()
     return _published_version(settings, _configured_window(settings))
 
@@ -113,9 +120,10 @@ def active_reopen_version():
 def reopen_settings():
     from .opening_side_story_frozen import frozen_snapshot_for_activity
 
-    settings = _read_settings()
+    active = active_resources()
+    settings = (active.settings["sideStoryReopen"] or {}) if active else _read_settings()
     window = _configured_window(settings)
-    version = _published_version(settings, window)
+    version = active_reopen_version() if active else _published_version(settings, window)
     reason = None
     if settings.get("battleEndTime") is not None:
         if window is None:

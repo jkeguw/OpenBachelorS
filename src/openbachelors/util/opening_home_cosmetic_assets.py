@@ -12,6 +12,7 @@ from .gacha_schedule import write_atomic
 from .helper import get_asset_filename
 from .opening_crisis_entry_hub import hub_record, string_vector
 from .opening_home_cosmetic_bundles import HOME_BUNDLE_PREFIX, home_bundle_definitions
+from .resource_runtime_state import active_resources
 
 
 GP_HUB = "arts/shop/gpimages/gp_hub"
@@ -233,6 +234,8 @@ def publish_home_cosmetic_assets(parent_version):
 
 
 def home_cosmetic_covers():
+    if active := active_resources():
+        return active.settings["cosmeticCovers"].copy()
     if _last_publication and _last_publication[0][0] == (runtime_assets.active_roots(), stock.base_version()):
         return _last_publication[2]
     return {}
@@ -240,9 +243,12 @@ def home_cosmetic_covers():
 
 def home_cosmetic_overlay_items():
     ready = home_cosmetic_covers()
-    reasons = _last_publication[3] if _last_publication and (
-        _last_publication[0][0] == (runtime_assets.active_roots(), stock.base_version())
-    ) else {}
+    if active := active_resources():
+        reasons = active.settings["cosmeticReasons"]
+    else:
+        reasons = _last_publication[3] if _last_publication and (
+            _last_publication[0][0] == (runtime_assets.active_roots(), stock.base_version())
+        ) else {}
     return [
         {"id": f"home-cosmetic-bundle:{good_id}", "state": "on" if good_id in ready else "off",
          "reason": None if good_id in ready else reasons.get(good_id, "装扮礼包资源尚未发布。")}

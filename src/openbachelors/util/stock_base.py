@@ -9,6 +9,7 @@ from zipfile import BadZipFile, ZipFile
 from ..const.filepath import VERSION_JSON
 from .const_json_loader import const_json_loader
 from .helper import get_asset_filename
+from .resource_runtime_state import active_resources
 from .runtime_assets import active_roots, source_path
 
 
@@ -569,7 +570,12 @@ def overlay_items(schedule, gate=None):
         ids += ["gacha-history-index", "gacha-shop", "gacha-linkage", "weekly-supply", "crisis-entry"]
         ids += [f"gacha-supplement:{name}" for name in roles]
         return [{"id": item, "state": "off", "reason": gate} for item in ids]
-    effective, state, states, shop_pools = evaluate(schedule)
+    managed = active_resources() is not None
+    if managed:
+        effective = schedule
+        shop_pools = gacha_schedule.open_contract_shop_windows(schedule)
+    else:
+        effective, state, states, shop_pools = evaluate(schedule)
     shop_open = any(mode == "open" and pool_id in shop_pools for pool_id, mode in schedule.items())
     linkage_open = gacha_schedule.needs_linkage_script_asset(schedule)
     crisis = opening_crisis_assets.active_season()
@@ -590,7 +596,7 @@ def overlay_items(schedule, gate=None):
         if not is_needed:
             items.append({"id": item, "state": "unused", "reason": None})
             continue
-        reason = states[item] if item in states else state(item)
+        reason = None if managed else (states[item] if item in states else state(item))
         items.append({"id": item, "state": "off" if reason else "on", "reason": reason})
     for name in roles:
         item = f"gacha-supplement:{name}"

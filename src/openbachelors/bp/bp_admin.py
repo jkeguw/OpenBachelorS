@@ -19,6 +19,7 @@ from ..const.filepath import CHARACTER_TABLE
 from ..util import admin_backup, admin_gacha, admin_graduation, admin_mail, admin_players, admin_shop_bundles
 from ..util import gacha_bundle, gacha_history, gacha_linkage_asset, gacha_schedule, gacha_shop_bundle
 from ..util import opening_assist, opening_weekly_supply, runtime_assets, stock_base
+from ..util.resource_runtime_state import active_resources, resource_runtime, resource_view
 from ..util.const_json_loader import const_json_loader
 from ..util.gacha_schedule import SHOP_CLIENT_TABLE
 from ..util.helper import get_asset_filename, is_valid_asset_filename
@@ -177,11 +178,24 @@ async def update_stage_drop_settings(draft: StageDropDraft):
 
 @router.get("/api/weekly-supply")
 async def weekly_supply_settings():
-    return {
+    return _with_resource_revision({
         "enabled": opening_weekly_supply.configured(),
         "active": opening_weekly_supply.enabled(),
         "unavailableReason": opening_weekly_supply.unavailable_reason(),
-    }
+    })
+
+
+def _with_resource_revision(data):
+    if active := active_resources():
+        data["revision"] = active.revision
+    return data
+
+
+async def _save_resource_setting(scope, input, read):
+    runtime = resource_runtime()
+    active = await runtime.legacy_save(scope, input, active_resources().revision)
+    with resource_view(runtime, active):
+        return await read()
 
 
 def require_default_frozen_overlays(custom):
@@ -191,6 +205,8 @@ def require_default_frozen_overlays(custom):
 
 @router.put("/api/weekly-supply")
 async def update_weekly_supply_settings(draft: WeeklySupplyDraft):
+    if active_resources() is not None:
+        return await _save_resource_setting("weekly-supply", draft.model_dump(), weekly_supply_settings)
     async with side_story_reopen_lock, weekly_supply_lock:
         require_default_frozen_overlays(draft.enabled)
         try:
@@ -210,16 +226,18 @@ async def assist_settings():
 
 @router.get("/api/side-story-reopen")
 async def side_story_reopen_settings():
-    return await asyncio.to_thread(reopen_settings)
+    return _with_resource_revision(await asyncio.to_thread(reopen_settings))
 
 
 @router.put("/api/side-story-reopen")
 async def update_side_story_reopen(draft: SideStoryReopenDraft):
     from ..util.opening_side_story_assets import reopen_publication_ready
 
+    if not draft.model_fields_set:
+        raise HTTPException(status_code=422, detail="请选择当前活动。")
+    if active_resources() is not None:
+        return await _save_resource_setting("side-story-reopen", draft.model_dump(exclude_unset=True), side_story_reopen_settings)
     async with side_story_reopen_lock:
-        if not draft.model_fields_set:
-            raise HTTPException(status_code=422, detail="请选择当前活动。")
         activity_id = draft.activityId
         if "activityId" not in draft.model_fields_set and draft.battleEndTime is not None:
             activity_id = ACTIVITY_ID
@@ -422,16 +440,20 @@ async def pools():
 
 def pool_schedule_response(schedule):
     pools = gacha_schedule.list_schedule_pools(schedule, admin_gacha.load_pool_overrides())
-    return {"pools": pools}
+    return _with_resource_revision({"pools": pools})
 
 
 @router.get("/api/overlays")
 async def overlays():
     from ..util.opening_home_cosmetic_assets import home_cosmetic_overlay_items
 
-    configured = await asyncio.to_thread(gacha_schedule.load_configured_schedule)
+    active = active_resources()
+    configured = active.settings["gachaSchedule"] if active else await asyncio.to_thread(gacha_schedule.load_configured_schedule)
     gate = gacha_schedule.schedule_gate()
     items = await asyncio.to_thread(stock_base.overlay_items, configured, gate)
+    if active is not None:
+        items.extend({"id": f"gacha-pool:{pool_id}", "state": "off", "reason": "历史卡池资源待准备。"}
+                     for pool_id in sorted(active.settings.get("gachaPending", {})))
     local_items = await asyncio.to_thread(lambda: side_story_missing_stages() + shop_overlay_items())
     for item in local_items:
         stock_base.log_off(item["id"], item["reason"])
@@ -659,6 +681,8 @@ def schedule_needs_publish(schedule):
 @router.put("/api/pool-schedules")
 async def save_all_pool_schedules(draft: BulkPoolScheduleDraft):
     require_pool_schedule()
+    if active_resources() is not None:
+        return await _save_resource_setting("pool-schedules", draft.model_dump(), pool_schedules)
     async with side_story_reopen_lock, pool_schedule_lock:
         schedule = {pool_id: "open" for pool_id in gacha_schedule.schedule_pools()} if draft.mode == "open" else {}
         require_default_frozen_overlays(schedule)
@@ -676,6 +700,8 @@ async def save_pool_schedule(pool_id: str, draft: PoolScheduleDraft):
     require_pool_schedule()
     if pool_id not in gacha_schedule.schedule_pools():
         raise HTTPException(status_code=404, detail="找不到可调整档期的卡池。")
+    if active_resources() is not None:
+        return await _save_resource_setting("pool-schedules", {"mode": draft.mode, "poolId": pool_id}, pool_schedules)
     async with side_story_reopen_lock, pool_schedule_lock:
         active = gacha_schedule.load_configured_schedule()
         schedule = gacha_schedule.without_retired_pools(active)

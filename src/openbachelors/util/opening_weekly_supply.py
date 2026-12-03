@@ -6,6 +6,7 @@ from ..const.filepath import STAGE_TABLE
 from . import gacha_bundle, gacha_schedule, stock_base
 from .const_json_loader import const_json_loader
 from .helper import get_asset_filename
+from .resource_runtime_state import active_resources
 from .runtime_assets import active_roots, generated_path, source_path as stock_path, version_key
 from .stock_base import StockError
 
@@ -37,6 +38,8 @@ def asset_name():
 
 
 def configured():
+    if active := active_resources():
+        return active.settings["weeklySupply"]
     try:
         return json.loads(SETTINGS_PATH.read_bytes())["enabled"] is True
     except FileNotFoundError:
@@ -110,6 +113,8 @@ def check():
 
 
 def unavailable_reason():
+    if active_resources() is not None:
+        return None
     if gate := gacha_schedule.schedule_gate():
         return "资源关全周开放不可用：" + gate
     try:
@@ -121,6 +126,8 @@ def unavailable_reason():
 
 
 def enabled():
+    if active := active_resources():
+        return active.settings["weeklySupply"]
     return configured() and unavailable_reason() is None and asset_path().is_file()
 
 

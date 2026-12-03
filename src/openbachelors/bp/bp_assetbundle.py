@@ -28,6 +28,9 @@ from ..util import (
 )
 from ..util.mod_loader import mod_loader, mod_windows_loader
 from ..util.opening_side_story_frozen import frozen_snapshot_for_version
+from ..util.resource_inputs import InvalidResource
+from ..util.resource_publications import ResourcePublicationError
+from ..util.resource_runtime_state import resource_runtime
 from ..util.helper import (
     is_valid_res_version,
     is_valid_asset_filename,
@@ -293,6 +296,13 @@ async def download_asset(res_version, asset_filename, platform_name, *, force_lo
         return DownloadAssetResult.HttpStatusCode(status_code=400)
 
     if platform_name == "Android":
+        if runtime := resource_runtime():
+            try:
+                path = await runtime.download(res_version, asset_filename, local_only=local_only)
+            except (InvalidResource, ResourcePublicationError, OSError):
+                return DownloadAssetResult.HttpStatusCode(status_code=503)
+            if path is not None:
+                return DownloadAssetResult.SendFile(file_path=path)
         if frozen := frozen_snapshot_for_version(res_version):
             return await serve_publication(
                 frozen.publication, asset_filename, force_local=force_local, local_only=local_only, prepare=prepare,
@@ -314,6 +324,8 @@ async def download_asset(res_version, asset_filename, platform_name, *, force_lo
             legacy = Path(ASSET_DIRPATH) / res_version / asset_filename
             if legacy.is_file():
                 return DownloadAssetResult.SendFile(file_path=legacy)
+            return DownloadAssetResult.HttpStatusCode(status_code=404)
+        if runtime is not None and runtime.candidate_version(res_version):
             return DownloadAssetResult.HttpStatusCode(status_code=404)
 
     return await download_asset_overlay(
@@ -441,7 +453,8 @@ async def assetbundle_official_Android_assets(
         case DownloadAssetResult.HttpStatusCode(status_code=status_code):
             return Response(status_code=status_code)
         case DownloadAssetResult.SendFile(file_path=file_path):
-            return FileResponse(file_path)
+            media_type = "application/octet-stream" if asset_filename.endswith(".dat") else None
+            return FileResponse(file_path, media_type=media_type)
         case DownloadAssetResult.Redirect(url=url):
             return RedirectResponse(url)
         case _:

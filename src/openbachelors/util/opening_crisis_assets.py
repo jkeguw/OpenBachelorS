@@ -10,6 +10,7 @@ from . import opening_crisis_entry_hub as entry_hub
 from .const_json_loader import const_json_loader
 from .helper import get_asset_filename
 from .opening_crisis import LOCAL_CATALOG_REWARD_END, LOCAL_CATALOG_START
+from .resource_runtime_state import active_resources
 from .runtime_assets import generated_path, source_path, version_key
 from .stock_base import StockError
 
@@ -144,6 +145,8 @@ def active_resource_version(res_version):
 
 
 def active_season():
+    if active := active_resources():
+        return active.settings["activeCrisisSeason"] == SEASON
     version = const_json_loader[VERSION_JSON]
     return (
         "crisis_v2_season" in version

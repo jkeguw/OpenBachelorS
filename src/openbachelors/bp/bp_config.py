@@ -16,6 +16,7 @@ from ..util import (
     opening_side_story_reopen, opening_weekly_supply, runtime_assets, stock_base,
 )
 from ..util.runtime_announcement import BRANCH, CHINA_TIME, format_china_time, read_runtime_announcement
+from ..util.resource_runtime_state import active_resources
 from ..util.server_url import get_server_url
 from . import bp_assetbundle
 
@@ -118,6 +119,10 @@ async def prepare_android_assets(*, reopen=_SAVED_REOPEN, save_settings=True):
 
 @router.get("/config/prod/official/Android/version")
 async def config_prod_official_Android_version(request: Request):
+    if active := active_resources():
+        version = const_json_loader[VERSION_JSON]["version"].copy()
+        version["resVersion"] = active.version
+        return version
     version = await prepare_android_assets()
     if const_json_loader[CONFIG_JSON]["mod"]:
         src_res_version = version["resVersion"]

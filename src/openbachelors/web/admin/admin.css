@@ -77,6 +77,7 @@ button:disabled { opacity: 0.52; cursor: default; }
 .add-row label { max-width: 100px; margin-bottom: 0; }
 .hint { font-size: 13px; color: var(--muted); margin: 10px 0; line-height: 1.45; }
 .hint:empty, .rows:empty { display: none; }
+.resource-job-progress { width: 100%; accent-color: var(--accent); }
 .total { font-variant-numeric: tabular-nums; font-weight: 700; margin: 0; }
 .total[data-state="ok"] { color: #126047; }
 .total[data-state="error"] { color: #9b261f; }

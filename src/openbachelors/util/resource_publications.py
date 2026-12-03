@@ -1,0 +1,530 @@
+from dataclasses import asdict, dataclass
+from errno import EACCES
+from functools import lru_cache
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import re
+from tempfile import NamedTemporaryFile
+from time import sleep
+from types import MappingProxyType
+from typing import Mapping
+
+from .helper import get_asset_filename, is_valid_asset_filename, is_valid_res_version
+from .resource_inputs import (
+    AssetInput, Digest, InvalidResource, LocalAsset, ObjectRef, ResourceCache, acquisition_lock, run_file_operation,
+)
+from .resource_patch import MemberIdentity
+
+
+MANIFEST = "hot_update_list.json"
+
+
+class ResourcePublicationError(ValueError):
+    pass
+
+
+class ResourceRevisionConflict(ResourcePublicationError):
+    pass
+
+
+@dataclass(frozen=True)
+class FrozenDownload:
+    name: str
+    size: int
+    members: tuple[MemberIdentity, ...]
+    base_version: str | None
+    ref: ObjectRef | None
+
+
+@dataclass(frozen=True)
+class FrozenResources:
+    version: str
+    digest: str
+    descriptor: str
+    base_version: str
+    manifest: Path
+    files: Mapping[str, FrozenDownload]
+    cache: ResourceCache
+
+
+@dataclass(frozen=True)
+class ActiveResources:
+    revision: int
+    version: str
+    digest: str
+    descriptor: str
+    settings: dict
+    job_id: str
+    previous_version: str | None = None
+
+
+def check_digest(value):
+    if not isinstance(value, str) or re.fullmatch(r"[0-9a-f]{64}", value) is None:
+        raise ResourcePublicationError("Expected a full resource publication digest")
+
+
+def check_version(version):
+    if not isinstance(version, str) or not version or not is_valid_res_version(version):
+        raise ResourcePublicationError("Invalid resource publication version")
+
+
+def json_bytes(data):
+    return json.dumps(data, ensure_ascii=False, sort_keys=True, allow_nan=False, separators=(",", ":")).encode()
+
+
+def write_atomic(path, contents):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile(dir=path.parent, suffix=".partial", delete=False) as stream:
+        temporary = Path(stream.name)
+    try:
+        with temporary.open("wb") as stream:
+            stream.write(contents)
+            stream.flush()
+            os.fsync(stream.fileno())
+        replace_record(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def _retry_windows_sharing(operation, *args):
+    for retry in range(11):
+        try:
+            return operation(*args)
+        except PermissionError as error:
+            # Windows can report a concurrent replace as either WinError or CRT EACCES.
+            winerror = getattr(error, "winerror", None)
+            sharing = winerror in (5, 32, 33) or (winerror is None and error.errno == EACCES)
+            if os.name != "nt" or not sharing or retry == 10:
+                raise
+            sleep(0.02)
+
+
+def replace_record(temporary, path):
+    _retry_windows_sharing(os.replace, temporary, path)
+
+
+def decode_record(contents, name):
+    try:
+        data = json.loads(contents)
+    except ValueError as error:
+        raise ResourcePublicationError(f"Invalid resource record {name}") from error
+    if not isinstance(data, dict):
+        raise ResourcePublicationError(f"Invalid resource record {name}")
+    return data
+
+
+def read_json(path):
+    try:
+        contents = _retry_windows_sharing(path.read_bytes)
+    except FileNotFoundError:
+        return None
+    return decode_record(contents, path.name)
+
+
+def read_activation(path):
+    data = read_json(path)
+    if data is None:
+        return None
+    try:
+        active = ActiveResources(**data)
+    except TypeError as error:
+        raise ResourcePublicationError("Invalid resource activation record") from error
+    check_version(active.version)
+    check_digest(active.digest)
+    check_digest(active.descriptor)
+    if active.previous_version is not None:
+        check_version(active.previous_version)
+    if (
+        type(active.revision) is not int or active.revision < 1
+        or not isinstance(active.settings, dict) or not isinstance(active.job_id, str) or not active.job_id
+    ):
+        raise ResourcePublicationError("Invalid resource activation record")
+    return active
+
+
+def read_manifest(contents, version):
+    try:
+        data = json.loads(contents)
+    except ValueError as error:
+        raise ResourcePublicationError("Invalid resource publication manifest") from error
+    if not isinstance(data, dict) or data.get("versionId") != version:
+        raise ResourcePublicationError("Resource version does not match its manifest")
+    return data
+
+
+def check_downloads(manifest, downloads):
+    bundles = manifest["abInfos"]
+    packs = manifest.get("packInfos") or []
+    rows = bundles + packs
+    entries = {get_asset_filename(row["name"]): row for row in rows}
+    if len(entries) != len(rows) or entries.keys() != downloads.keys():
+        raise ResourcePublicationError("Manifest and download map disagree")
+    members = {row["name"]: [] for row in packs}
+    for row in bundles:
+        name = row["name"]
+        members[name] = [row]
+        if pack := row.get("pid"):
+            members[pack].append(row)
+    for filename, entry in entries.items():
+        download = downloads[filename]
+        if not is_valid_asset_filename(filename) or (entry["name"], entry["totalSize"]) != (download.name, download.size):
+            raise ResourcePublicationError(f"Invalid download map entry: {filename}")
+        declared = {member.name: member for member in download.members}
+        expected = members[entry["name"]]
+        if len(declared) != len(download.members) or declared.keys() != {row["name"] for row in expected}:
+            raise ResourcePublicationError(f"Invalid download map members: {filename}")
+        for row in expected:
+            member = declared[row["name"]]
+            if member.size != row["abSize"] or (len(row["md5"]) == 32 and member.md5 != row["md5"]):
+                raise ResourcePublicationError(f"Invalid download map member identity: {member.name}")
+
+
+def same_member(before, after, name):
+    before_member = next((member for member in before.members if member.name == name), None)
+    after_member = next((member for member in after.members if member.name == name), None)
+    if before_member is None or after_member is None or before_member.size != after_member.size:
+        return False
+    if before_member.sha256 and after_member.sha256:
+        return before_member.sha256 == after_member.sha256
+    if before_member.md5 and after_member.md5:
+        return before_member.md5 == after_member.md5
+    if before.ref and after.ref:
+        return before.ref == after.ref
+    return before.base_version is not None and before.base_version == after.base_version and before.name == after.name
+
+
+def check_update_markers(previous, proposed, candidate):
+    if previous.version == proposed.version:
+        return
+    baseline = read_manifest(previous.manifest.read_bytes(), previous.version)
+    old_rows = {row["name"]: row for row in baseline["abInfos"]}
+    for row in candidate["abInfos"]:
+        name = row["name"]
+        old = old_rows.get(name)
+        if old is None or (row["hash"] != old["hash"] and row["md5"] != old["md5"]):
+            continue
+        filename = get_asset_filename(name)
+        if not same_member(previous.files[filename], proposed.files[filename], name):
+            raise ResourcePublicationError(f"Resource {name} reused an update marker for different content")
+
+
+def read_download(data):
+    ref = ObjectRef(**data["ref"]) if data["ref"] else None
+    download = FrozenDownload(
+        data["name"], data["size"], tuple(MemberIdentity(**member) for member in data["members"]), data["base_version"], ref,
+    )
+    if ref is None:
+        check_version(download.base_version)
+    elif ref.kind != "transport" or ref.size != download.size or download.base_version is not None:
+        raise ResourcePublicationError(f"Invalid frozen transport: {download.name}")
+    return download
+
+
+def path_signature(path):
+    entry = path.stat()
+    return entry.st_size, entry.st_mtime_ns, entry.st_ino
+
+
+@lru_cache(maxsize=8)
+def load_frozen(root, version, record_signature, manifest_signature):
+    directory = root / "versions" / version
+    record_path = directory / "downloads.json"
+    contents = _retry_windows_sharing(record_path.read_bytes)
+    record = decode_record(contents, record_path.name)
+    manifest_path = directory / MANIFEST
+    manifest = _retry_windows_sharing(manifest_path.read_bytes)
+    if record["manifest_sha256"] != sha256(manifest).hexdigest():
+        raise ResourcePublicationError(f"Frozen resource manifest changed: {version}")
+    check_digest(record["digest"])
+    check_version(record["base_version"])
+    files = {name: read_download(data) for name, data in record["files"].items()}
+    check_downloads(read_manifest(manifest, version), files)
+    return FrozenResources(
+        version, record["digest"], sha256(contents).hexdigest(), record["base_version"],
+        manifest_path, MappingProxyType(files), ResourceCache(root / "cache"),
+    )
+
+
+class ResourcePublications:
+    def __init__(self, state_root, generated_root, *, retained_generated=()):
+        self.state = Path(state_root).resolve() / "resource-manager"
+        self.generated = Path(generated_root).resolve() / "resource-manager"
+        self.retained = tuple(Path(root).resolve() / "resource-manager" for root in retained_generated)
+        self.cache = ResourceCache(self.generated / "cache")
+        self.active_path = self.state / "active.json"
+
+    def current(self):
+        return read_activation(self.active_path)
+
+    def _receipt_path(self, job_id):
+        name = sha256(job_id.encode()).hexdigest()
+        return self.state / "commits" / f"{name}.json"
+
+    def result(self, job_id):
+        active = self.current()
+        if active is not None and active.job_id == job_id:
+            return active
+        receipt = read_activation(self._receipt_path(job_id))
+        if receipt is not None and receipt.job_id != job_id:
+            raise ResourcePublicationError("Resource receipt does not match its task")
+        return receipt
+
+    def _version_path(self, version):
+        return self.state / "published" / f"{version}.json"
+
+    def _write_receipt(self, active):
+        path = self._receipt_path(active.job_id)
+        previous = read_activation(path)
+        if previous is None:
+            write_atomic(path, json_bytes(asdict(active)))
+        elif previous != active:
+            raise ResourcePublicationError("Resource task has conflicting commit receipts")
+        if read_activation(path) != active:
+            raise ResourcePublicationError("Resource task receipt could not be read back")
+        marker = self._version_path(active.version)
+        known = read_json(marker)
+        record = {"digest": active.digest, "descriptor": active.descriptor}
+        if known is None:
+            write_atomic(marker, json_bytes(record))
+        elif known != record:
+            raise ResourcePublicationError("Published resource version already has a different digest")
+
+    def _frozen(self, root, version):
+        directory = root / "versions" / version
+        try:
+            record = path_signature(directory / "downloads.json")
+            manifest = path_signature(directory / MANIFEST)
+        except FileNotFoundError:
+            return None
+        return load_frozen(root, version, record, manifest)
+
+    def _find(self, version, digest, descriptor=None):
+        for root in (self.generated, *self.retained):
+            frozen = self._frozen(root, version)
+            if frozen is not None:
+                if frozen.digest != digest or (descriptor is not None and frozen.descriptor != descriptor):
+                    raise ResourcePublicationError(f"Conflicting published resource version: {version}")
+                return frozen
+        return None
+
+    def _published_identity(self, version):
+        active = self.current()
+        if active is not None and version == active.version:
+            return active.digest, active.descriptor
+        marker = read_json(self._version_path(version))
+        if marker is not None:
+            check_digest(marker["digest"])
+            check_digest(marker["descriptor"])
+            return marker["digest"], marker["descriptor"]
+
+    def snapshot(self, version):
+        check_version(version)
+        identity = self._published_identity(version)
+        return self._find(version, *identity) if identity is not None else None
+
+    def manages(self, version):
+        check_version(version)
+        return self._published_identity(version) is not None or any(
+            (root / "versions" / version / "downloads.json").is_file()
+            for root in (self.generated, *self.retained)
+        )
+
+    def _verify_files(self, frozen):
+        for download in frozen.files.values():
+            if download.ref is not None:
+                frozen.cache.read_object(download.ref)
+
+    def _write_frozen(self, version, digest, base_version, manifest, files, expected_descriptor=None):
+        directory = self.generated / "versions" / version
+        metadata = {
+            "digest": digest, "base_version": base_version, "manifest_sha256": sha256(manifest).hexdigest(),
+            "files": {name: asdict(download) for name, download in files.items()},
+        }
+        encoded = json_bytes(metadata)
+        if expected_descriptor is not None and sha256(encoded).hexdigest() != expected_descriptor:
+            raise ResourcePublicationError(f"Frozen resource descriptor changed: {version}")
+        write_atomic(directory / MANIFEST, manifest)
+        write_atomic(directory / "downloads.json", encoded)
+        return self._frozen(self.generated, version)
+
+    async def prepare(self, candidate):
+        """Freeze a candidate for later activation without exposing its version to clients."""
+        check_version(candidate.version)
+        check_version(candidate.base_version)
+        check_digest(candidate.digest)
+        check_digest(candidate.build_key)
+        version_lock = self.generated / "locks" / f"version-{candidate.version}.lock"
+        build_lock = self.generated / "locks" / f"build-{candidate.build_key}.lock"
+        async with acquisition_lock(build_lock), acquisition_lock(version_lock), self.cache.storage_lock():
+            return await run_file_operation(self._prepare, candidate)
+
+    def _prepare(self, candidate):
+        manifest = read_manifest(candidate.manifest, candidate.version)
+        check_downloads(manifest, candidate.downloads)
+        path = self.generated / "builds" / f"{candidate.build_key}.json"
+        known = read_json(path)
+        if known is not None and (known["version"], known["digest"]) != (candidate.version, candidate.digest):
+            raise ResourcePublicationError("One resource build key produced different content")
+        published = self._published_identity(candidate.version)
+        if published is not None and published[0] != candidate.digest:
+            raise ResourcePublicationError(f"Conflicting published resource version: {candidate.version}")
+        previous = self._find(candidate.version, candidate.digest, published[1] if published else None)
+        if previous is not None and previous.manifest.read_bytes() != candidate.manifest:
+            raise ResourcePublicationError(f"Conflicting candidate resource version: {candidate.version}")
+        files = {}
+        for name, download in candidate.downloads.items():
+            ref = None
+            if download.payload is not None:
+                if (sha256(download.payload).hexdigest(), len(download.payload)) != (download.sha256, download.size):
+                    raise ResourcePublicationError(f"Candidate transport does not match its identity: {name}")
+                ref = self.cache.store_transport(download.payload)
+            elif download.base_version != candidate.base_version:
+                raise ResourcePublicationError(f"Unrelated baseline transport in candidate: {name}")
+            files[name] = FrozenDownload(download.name, download.size, download.members, download.base_version, ref)
+        if previous is not None and previous.files != files:
+            raise ResourcePublicationError(f"Resource version already has a different download map: {candidate.version}")
+        if previous is not None and previous.cache.root == self.cache.root:
+            frozen = previous
+        else:
+            expected_descriptor = published[1] if published else known["descriptor"] if known else None
+            frozen = self._write_frozen(
+                candidate.version, candidate.digest, candidate.base_version, candidate.manifest, files, expected_descriptor,
+            )
+        record = {"version": frozen.version, "digest": frozen.digest, "descriptor": frozen.descriptor}
+        if (known is not None and known != record) or (published is not None and published != (frozen.digest, frozen.descriptor)):
+            raise ResourcePublicationError(f"Frozen resource descriptor changed: {frozen.version}")
+        if known is None:
+            write_atomic(path, json_bytes(record))
+        return frozen
+
+    def cached_build(self, build_key):
+        check_digest(build_key)
+        known = read_json(self.generated / "builds" / f"{build_key}.json")
+        if known is None:
+            return None
+        check_version(known["version"])
+        frozen = self._frozen(self.generated, known["version"])
+        if frozen is None:
+            return None
+        if (frozen.digest, frozen.descriptor) != (known["digest"], known["descriptor"]):
+            raise ResourcePublicationError("Resource build cache returned a different version identity")
+        try:
+            self._verify_files(frozen)
+        except (FileNotFoundError, InvalidResource):
+            return None
+        return frozen
+
+    async def activate(self, frozen, settings, *, base_revision, job_id):
+        if not isinstance(settings, dict) or not isinstance(job_id, str) or not job_id:
+            raise ResourcePublicationError("Resource activation needs settings and a task ID")
+        if type(base_revision) is not int or base_revision < 0:
+            raise ResourceRevisionConflict("Invalid base resource settings revision")
+        settings = json.loads(json_bytes(settings))
+        async with acquisition_lock(self.state / "activation.lock"):
+            return await run_file_operation(self._activate, frozen, settings, base_revision, job_id)
+
+    def _activate(self, frozen, settings, base_revision, job_id):
+        approved = self._frozen(self.generated, frozen.version)
+        if approved is None or (approved.digest, approved.descriptor) != (frozen.digest, frozen.descriptor):
+            raise ResourcePublicationError(f"Resource version is not prepared in this generation: {frozen.version}")
+        completed = self.result(job_id)
+        if completed is not None:
+            if (
+                (completed.version, completed.digest, completed.descriptor, json_bytes(completed.settings))
+                != (frozen.version, frozen.digest, frozen.descriptor, json_bytes(settings))
+            ):
+                raise ResourceRevisionConflict("Resource task has already committed other settings")
+            return completed
+        active = self.current()
+        revision = active.revision if active else 0
+        if revision != base_revision:
+            raise ResourceRevisionConflict("Resource settings changed while preparing the candidate")
+        self._verify_files(approved)
+        if active is not None:
+            baseline = self._find(active.version, active.digest, active.descriptor)
+            if baseline is None:
+                raise ResourcePublicationError(f"The current resource version is unavailable: {active.version}")
+            self._check_updates(baseline, approved)
+            self._write_receipt(active)
+        result = ActiveResources(
+            revision + 1, frozen.version, frozen.digest, frozen.descriptor, settings, job_id, active.version if active else None,
+        )
+        write_atomic(self.active_path, json_bytes(asdict(result)))
+        return result
+
+    def _check_updates(self, baseline, approved):
+        candidate = read_manifest(approved.manifest.read_bytes(), approved.version)
+        check_update_markers(baseline, approved, candidate)
+        for path in (self.state / "published").glob("*.json"):
+            version = path.stem
+            if version in (baseline.version, approved.version):
+                continue
+            check_version(version)
+            marker = read_json(path)
+            frozen = self._find(version, marker["digest"], marker["descriptor"])
+            if frozen is not None:
+                check_update_markers(frozen, approved, candidate)
+
+    async def restore_active(self):
+        """Copy the committed publication into a launcher candidate's own generation."""
+        async with acquisition_lock(self.state / "activation.lock"):
+            active = self.current()
+            if active is None:
+                return None
+            lock = self.generated / "locks" / f"version-{active.version}.lock"
+            async with acquisition_lock(lock):
+                frozen = self._find(active.version, active.digest, active.descriptor)
+                if frozen is None:
+                    raise ResourcePublicationError(f"The current resource version is unavailable: {active.version}")
+                if frozen.cache.root == self.cache.root:
+                    await run_file_operation(self._verify_files, frozen)
+                    return frozen
+                for filename, download in frozen.files.items():
+                    if download.ref is None:
+                        continue
+                    ref = download.ref
+                    asset = AssetInput("Android", frozen.version, filename, transport=(Digest("sha256", ref.sha256, ref.size),))
+                    source = LocalAsset(frozen.cache.object_path(ref), "retained publication")
+                    await self.cache.acquire(asset, local=(source,))
+                async with self.cache.storage_lock():
+                    return await run_file_operation(
+                        self._write_frozen, frozen.version, frozen.digest, frozen.base_version,
+                        frozen.manifest.read_bytes(), frozen.files, frozen.descriptor,
+                    )
+
+    async def prune_unreferenced(self):
+        """Reclaim orphaned objects in this generation while keeping snapshots and verified inputs."""
+        async with acquisition_lock(self.state / "activation.lock"), self.cache.storage_lock():
+            return await run_file_operation(self._prune_unreferenced)
+
+    def _prune_unreferenced(self):
+        active = self.current()
+        if active is not None and self._find(active.version, active.digest, active.descriptor) is None:
+            raise ResourcePublicationError(f"The current resource version is unavailable: {active.version}")
+        live = set()
+        for path in (self.generated / "versions").glob("*/downloads.json"):
+            record = read_json(path)
+            for data in record["files"].values():
+                download = read_download(data)
+                if download.ref is not None:
+                    live.add(download.ref.sha256)
+        for path in (self.cache.root / "receipts").glob("*/*.json"):
+            record = read_json(path)
+            live.add(ObjectRef(**record["object"]).sha256)
+
+        removed = []
+        for path in (self.cache.root / "objects").glob("*/*"):
+            if re.fullmatch(r"[0-9a-f]{64}", path.name) and path.parent.name == path.name[:2] and path.name not in live:
+                path.unlink()
+                removed.append(path.name)
+        self.cache.prune_incoming()
+        for root, patterns in (
+            (self.generated, ("versions/*/*.partial", "builds/*.partial")),
+            (self.state, ("*.partial", "published/*.partial", "commits/*.partial")),
+        ):
+            for pattern in patterns:
+                for temporary in root.glob(pattern):
+                    temporary.unlink(missing_ok=True)
+        return tuple(sorted(removed))

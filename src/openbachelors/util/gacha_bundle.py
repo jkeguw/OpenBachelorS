@@ -131,10 +131,11 @@ def database():
     return load_database(stock_base.local_path(entry_name()))
 
 
-def locate_pool(db, pool_id, mode=None):
+def locate_pool(db, pool_id, mode=None, *, base_banners=None):
     """Positions of a pool's start, end, carousel start, carousel end and summary in the database, verified.
 
     The same call serves the pre-check and the build; `mode` "open" also needs the summary to hold the open label.
+    The snapshot composer supplies the banner set from its own verified manifest.
     """
     _, _, data, refs = db
     pool = next(
@@ -142,7 +143,9 @@ def locate_pool(db, pool_id, mode=None):
     )
     if pool is None:
         raise StockError(f"{pool_id} 不在当前卡池表中。")
-    base_pool = pool_id.lower() in stock_base.base_banners()
+    if base_banners is None:
+        base_banners = stock_base.base_banners()
+    base_pool = pool_id.lower() in base_banners
     carousel = [row for _, row in const_json_loader[GACHA_TABLE]["carousel"] if row["poolId"] == pool_id]
     if base_pool and len(carousel) != 1:
         raise StockError(f"{pool_id} 在轮播表中没有唯一记录。")

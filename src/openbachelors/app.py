@@ -6,7 +6,7 @@ if sys.platform == "win32":
 
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
 import uvicorn
 
 from .bp import (
@@ -64,12 +64,15 @@ from .bp import (
     misc_bp,
 )
 from .const.filepath import CONFIG_JSON
+from .bp.bp_resource_jobs import create_resource_jobs_router
 from .util.const_json_loader import const_json_loader
 from .util.db_manager import get_db_conn_or_pool, IS_DB_READY, clear_db_pool
 from .util.helper import get_httpx_client, is_android, is_app_frozen
 from .util.opening_startup import clear_embedded_startup, prepare_embedded_startup
 from .util.player_data import migrate_opening_profiles
 from .util.request_diagnostics import add_request_diagnostics
+from .util.resource_runtime import require_resource_jobs, runtime_for_app
+from .util.resource_runtime_state import resource_view
 from .util.runtime_announcement import close_runtime_announcement
 
 
@@ -82,17 +85,25 @@ async def lifespan(app: FastAPI):
     httpx_client = get_httpx_client()
 
     embedded = getattr(app.state, "obc_embedded_runtime", False)
+    runtime = None
     try:
+        runtime = runtime_for_app(app)
+        app.state.opening_resources = runtime
         if embedded:
             await prepare_embedded_startup(app)
         else:
-            await bp_admin.migrate_pool_schedules()
+            if runtime is None:
+                await bp_admin.migrate_pool_schedules()
+            else:
+                await runtime.start()
             await migrate_opening_profiles()
         yield
     finally:
         if embedded:
             clear_embedded_startup(app)
         try:
+            if runtime is not None:
+                await runtime.close()
             await close_runtime_announcement(app)
             await httpx_client.aclose()
         finally:
@@ -107,8 +118,19 @@ add_request_diagnostics(app, const_json_loader[CONFIG_JSON])
 opening_item_use_dependencies = [Depends(bp_mission.require_opening_missions)]
 
 
+@app.middleware("http")
+async def bind_opening_resource_view(request: Request, call_next):
+    runtime = getattr(request.app.state, "opening_resources", None)
+    if runtime is None or not runtime.ready:
+        return await call_next(request)
+    active = await asyncio.to_thread(runtime.publications.current)
+    with resource_view(runtime, active):
+        return await call_next(request)
+
+
 app.include_router(bp_account.router)
 app.include_router(bp_admin.router)
+app.include_router(create_resource_jobs_router(require_resource_jobs), prefix="/admin", dependencies=[Depends(bp_admin.allow_local_admin)])
 app.include_router(bp_assist.router)
 app.include_router(bp_api.router)
 app.include_router(bp_app.router)

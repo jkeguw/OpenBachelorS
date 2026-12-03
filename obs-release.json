@@ -9,8 +9,9 @@
   "requiredAssets": {},
   "state": {
     "readWriteEpochs": [
-      0
+      0,
+      1
     ],
-    "writesEpoch": 0
+    "writesEpoch": 1
   }
 }
