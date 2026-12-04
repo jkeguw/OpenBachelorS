@@ -3,6 +3,7 @@ from errno import EACCES
 from functools import lru_cache
 from hashlib import sha256
 import json
+import logging
 import os
 from pathlib import Path
 import re
@@ -19,6 +20,14 @@ from .resource_patch import MemberIdentity
 
 
 MANIFEST = "hot_update_list.json"
+logger = logging.getLogger(__name__)
+RESOURCE_SETTING_KEYS = {
+    "pool-schedules": ("gachaSchedule", "gachaPending"),
+    "weekly-supply": ("weeklySupply",),
+    "side-story-reopen": ("sideStoryReopen",),
+}
+POOL_SETTING_KEYS = RESOURCE_SETTING_KEYS["pool-schedules"]
+APPLIED_RESOURCE_DRAFT = "appliedResourceDraft"
 
 
 class ResourcePublicationError(ValueError):
@@ -58,6 +67,44 @@ class ActiveResources:
     settings: dict
     job_id: str
     previous_version: str | None = None
+
+
+@dataclass(frozen=True)
+class ResourceSettingsDraft:
+    revision: int
+    changes: dict
+    # None means a bulk command replaced the entire pool schedule.
+    pool_ids: tuple[str, ...] | None = ()
+
+
+def changed_resource_settings(active, desired):
+    return {
+        key: desired[key]
+        for keys in RESOURCE_SETTING_KEYS.values()
+        if any(active.get(key) != desired.get(key) for key in keys)
+        for key in keys
+        if key in desired
+    }
+
+
+def pool_selection(settings, pool_id):
+    return tuple(settings.get(key, {}).get(pool_id) for key in POOL_SETTING_KEYS)
+
+
+def rebase_pool_settings(active, changes, pool_ids):
+    rebased = {key: value for key, value in changes.items() if key not in POOL_SETTING_KEYS}
+    if not pool_ids:
+        return rebased
+    for key in POOL_SETTING_KEYS:
+        selected = active.get(key, {}).copy()
+        saved = changes.get(key, {})
+        for pool_id in pool_ids:
+            if pool_id in saved:
+                selected[pool_id] = saved[pool_id]
+            else:
+                selected.pop(pool_id, None)
+        rebased[key] = selected
+    return rebased
 
 
 def check_digest(value):
@@ -254,9 +301,66 @@ class ResourcePublications:
         self.retained = tuple(Path(root).resolve() / "resource-manager" for root in retained_generated)
         self.cache = ResourceCache(self.generated / "cache")
         self.active_path = self.state / "active.json"
+        self.draft_path = self.state / "draft.json"
 
     def current(self):
         return read_activation(self.active_path)
+
+    def draft(self, active):
+        receipt = active.settings.get(APPLIED_RESOURCE_DRAFT, {})
+        applied = receipt.get("revision", 0)
+        record = read_json(self.draft_path)
+        if record is None:
+            return ResourceSettingsDraft(applied, {})
+        revision = record.get("revision")
+        changes = record.get("changes")
+        pool_ids = record.get("pool_ids")
+        if (type(revision) is not int or revision < 0 or not isinstance(changes, dict)
+                or pool_ids is not None and (not isinstance(pool_ids, list) or not all(isinstance(pool, str) for pool in pool_ids))):
+            raise ResourcePublicationError("Invalid resource settings draft")
+        if revision < applied:
+            return ResourceSettingsDraft(applied, {})
+        if revision == applied:
+            consumed = {key for scope in receipt.get("scopes", ()) for key in RESOURCE_SETTING_KEYS[scope]}
+            changes = {key: value for key, value in changes.items() if key not in consumed}
+            if any(key in consumed for key in POOL_SETTING_KEYS):
+                pool_ids = ()
+            elif pool_ids is not None:
+                consumed_pools = set(receipt.get("pool_ids", ()))
+                pool_ids = tuple(pool for pool in pool_ids if pool not in consumed_pools)
+        if pool_ids is not None:
+            pool_ids = tuple(pool_ids)
+            changes = rebase_pool_settings(active.settings, changes, pool_ids)
+        changes = changed_resource_settings(active.settings, {**active.settings, **changes})
+        if not changes.keys() & set(POOL_SETTING_KEYS):
+            pool_ids = ()
+        return ResourceSettingsDraft(revision, changes, pool_ids)
+
+    async def stage_settings(self, update, *, scope, pool_id=None):
+        async with acquisition_lock(self.state / "activation.lock"):
+            return await run_file_operation(self._stage_settings, update, scope, pool_id)
+
+    def _stage_settings(self, update, scope, pool_id):
+        active = self.current()
+        if active is None:
+            raise ResourceRevisionConflict("已生效资源尚未就绪。")
+        draft = self.draft(active)
+        desired = update({**active.settings, **draft.changes})
+        changes = changed_resource_settings(active.settings, desired)
+        pool_ids = draft.pool_ids
+        if not changes.keys() & set(POOL_SETTING_KEYS):
+            pool_ids = ()
+        elif scope == "pool-schedules":
+            if pool_id is None:
+                pool_ids = None
+            elif pool_ids is not None:
+                # An individual edit leaves the rest of the applied schedule free to change.
+                pool_ids = tuple(sorted(pool for pool in {*pool_ids, pool_id}
+                                        if pool_selection(active.settings, pool) != pool_selection(desired, pool)))
+        if changes != draft.changes or pool_ids != draft.pool_ids:
+            draft = ResourceSettingsDraft(draft.revision + 1, changes, pool_ids)
+            write_atomic(self.draft_path, json_bytes(asdict(draft)))
+        return active, draft
 
     def _receipt_path(self, job_id):
         name = sha256(job_id.encode()).hexdigest()
@@ -416,24 +520,32 @@ class ResourcePublications:
             return None
         return frozen
 
-    async def activate(self, frozen, settings, *, base_revision, job_id):
+    async def activate(self, frozen, settings, *, base_revision, job_id, draft_revision=None):
         if not isinstance(settings, dict) or not isinstance(job_id, str) or not job_id:
             raise ResourcePublicationError("Resource activation needs settings and a task ID")
         if type(base_revision) is not int or base_revision < 0:
             raise ResourceRevisionConflict("Invalid base resource settings revision")
         settings = json.loads(json_bytes(settings))
         async with acquisition_lock(self.state / "activation.lock"):
-            return await run_file_operation(self._activate, frozen, settings, base_revision, job_id)
+            return await run_file_operation(self._activate, frozen, settings, base_revision, job_id, draft_revision)
 
-    def _activate(self, frozen, settings, base_revision, job_id):
+    def _activate(self, frozen, settings, base_revision, job_id, draft_revision=None):
         approved = self._frozen(self.generated, frozen.version)
         if approved is None or (approved.digest, approved.descriptor) != (frozen.digest, frozen.descriptor):
             raise ResourcePublicationError(f"Resource version is not prepared in this generation: {frozen.version}")
+        if draft_revision is not None:
+            # Commit the applied draft marker atomically with the resources it produced.
+            settings[APPLIED_RESOURCE_DRAFT] = {"revision": draft_revision, "scopes": sorted(RESOURCE_SETTING_KEYS)}
         completed = self.result(job_id)
         if completed is not None:
+            previous_settings = completed.settings.copy()
+            comparable_settings = settings.copy()
+            if draft_revision is None:
+                previous_settings.pop(APPLIED_RESOURCE_DRAFT, None)
+                comparable_settings.pop(APPLIED_RESOURCE_DRAFT, None)
             if (
-                (completed.version, completed.digest, completed.descriptor, json_bytes(completed.settings))
-                != (frozen.version, frozen.digest, frozen.descriptor, json_bytes(settings))
+                (completed.version, completed.digest, completed.descriptor, json_bytes(previous_settings))
+                != (frozen.version, frozen.digest, frozen.descriptor, json_bytes(comparable_settings))
             ):
                 raise ResourceRevisionConflict("Resource task has already committed other settings")
             return completed
@@ -441,6 +553,12 @@ class ResourcePublications:
         revision = active.revision if active else 0
         if revision != base_revision:
             raise ResourceRevisionConflict("Resource settings changed while preparing the candidate")
+        if draft_revision is not None:
+            draft = self.draft(active) if active is not None else None
+            if draft is None or draft.revision != draft_revision or not draft.changes:
+                raise ResourceRevisionConflict("保存的资源设定已更新，请重新确认后重建。")
+        elif active is not None:
+            self._consume_draft_scopes(active, settings)
         self._verify_files(approved)
         if active is not None:
             baseline = self._find(active.version, active.digest, active.descriptor)
@@ -453,6 +571,30 @@ class ResourcePublications:
         )
         write_atomic(self.active_path, json_bytes(asdict(result)))
         return result
+
+    def _consume_draft_scopes(self, active, settings):
+        try:
+            draft = self.draft(active)
+        except (ResourcePublicationError, OSError) as error:
+            logger.warning("Could not check saved resource settings during publication: %s", error)
+            return
+        satisfied = {
+            scope for scope, keys in RESOURCE_SETTING_KEYS.items()
+            if draft.changes.keys() & set(keys)
+            and all(settings.get(key) == draft.changes[key] for key in keys if key in draft.changes)
+        }
+        satisfied_pools = {
+            pool for pool in draft.pool_ids or ()
+            if pool_selection(settings, pool) == pool_selection(draft.changes, pool)
+        }
+        if satisfied or satisfied_pools:
+            previous = active.settings.get(APPLIED_RESOURCE_DRAFT, {})
+            if previous.get("revision") == draft.revision:
+                satisfied.update(previous["scopes"])
+                satisfied_pools.update(previous.get("pool_ids", ()))
+            settings[APPLIED_RESOURCE_DRAFT] = {
+                "revision": draft.revision, "scopes": sorted(satisfied), "pool_ids": sorted(satisfied_pools),
+            }
 
     def _check_updates(self, baseline, approved):
         candidate = read_manifest(approved.manifest.read_bytes(), approved.version)

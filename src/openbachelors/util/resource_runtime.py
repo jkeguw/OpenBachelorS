@@ -10,15 +10,17 @@ from ..const.filepath import ASSET_DIRPATH
 from . import gacha_schedule, opening_crisis_assets, opening_side_story_reopen, opening_weekly_supply, runtime_assets
 from .opening_side_story_frozen import frozen_snapshot_for_activity
 from .opening_state_epoch import OPENING_STATE_EPOCH
-from .resource_inputs import AcquiredResource, AssetInput, Digest, ResourceProgress, ResourceUnavailable
+from .resource_inputs import AcquiredResource, AssetInput, Digest, InvalidResource, ResourceProgress, ResourceUnavailable, run_file_operation
 from .resource_jobs import PreparedInputs, ResourceJobConflict, ResourceJobFailure, ResourceJobRequest, ResourceJobs
+from .resource_patch import ResourcePatchError
 from .resource_patch_crisis import crisis_archive_inputs
 from .resource_patch_gacha import gacha_inputs
 from .resource_patch_rogue import BLACKFLOW_REPAIR, rogue_repair_input
-from .resource_publications import ResourcePublications
+from .resource_publications import RESOURCE_SETTING_KEYS, ResourcePublicationError, ResourcePublications, ResourceRevisionConflict
 from .resource_runtime_build import build_resource_candidate
 from .resource_runtime_sources import ResourceRuntimeSources, online_bootstrap_enabled, packaged_cdn_input
 from .resource_runtime_state import resource_view
+from .stock_base import StockError
 
 
 STATE_ROOT = Path("admin_data")
@@ -85,15 +87,13 @@ class OpeningResourceRuntime:
             repair = _blackflow_setting()
             if repair is not None:
                 settings["rogueRepair"] = repair
-            if settings.get("gachaPending"):
-                try:
-                    settings = await self._prepare_saved_schedule(settings)
-                except ResourceUnavailable as error:
-                    logger.warning("Keeping the verified publication while saved pools remain pending: %s", error)
+            applied = await self._apply_startup_draft(active, settings)
+            if applied is not None:
+                active, settings = applied, applied.settings
+            else:
+                settings = await self._startup_settings(settings)
         else:
-            settings = await self._prepare_saved_schedule(_legacy_settings(), initial=True)
-        if not settings["crisis"]:
-            settings["crisis"] = await self._crisis_available(allow_network=active is None and self.sources.online_bootstrap)
+            settings = await self._startup_settings(_legacy_settings(), initial=True)
         if active is None or active.settings != settings:
             try:
                 candidate = await build_resource_candidate(
@@ -108,6 +108,35 @@ class OpeningResourceRuntime:
                 await self.publications.activate(candidate.frozen, candidate.settings, base_revision=revision, job_id=f"startup:{revision}")
         await self.jobs.recover()
         self.ready = True
+
+    async def _startup_settings(self, settings, *, initial=False):
+        if initial or settings.get("gachaPending"):
+            try:
+                settings = await self._prepare_saved_schedule(settings, initial=initial)
+            except ResourceUnavailable as error:
+                if initial:
+                    raise
+                logger.warning("Keeping the verified publication while saved pools remain pending: %s", error)
+        if not settings["crisis"]:
+            settings["crisis"] = await self._crisis_available(allow_network=initial and self.sources.online_bootstrap)
+        return settings
+
+    async def _apply_startup_draft(self, active, settings):
+        try:
+            draft = await run_file_operation(self.publications.draft, active)
+            if not draft.changes:
+                return None
+            desired = await self._startup_settings({**settings, **draft.changes})
+            candidate = await build_resource_candidate(
+                self.publications, self.sources, desired, allow_network=self.sources.online_bootstrap,
+            )
+            return await self.publications.activate(
+                candidate.frozen, candidate.settings, base_revision=active.revision,
+                job_id=f"startup-draft:{active.revision}:{draft.revision}", draft_revision=draft.revision,
+            )
+        except (ResourceJobFailure, ResourceUnavailable, InvalidResource, ResourcePublicationError, ResourcePatchError, StockError, OSError) as error:
+            logger.warning("Keeping the verified publication while saved resource settings remain pending: %s", error)
+            return None
 
     async def _crisis_available(self, *, allow_network):
         if not opening_crisis_assets.active_season():
@@ -156,17 +185,43 @@ class OpeningResourceRuntime:
         self.ready = False
         await self.jobs.close()
 
+    async def resource_settings(self, change=None):
+        if change is None:
+            active = await run_file_operation(self.publications.current)
+            if active is None:
+                raise ResourceJobFailure("已生效资源尚未就绪。")
+            draft = await run_file_operation(self.publications.draft, active)
+        else:
+            active, draft = await self.publications.stage_settings(
+                lambda settings: self.updated_settings(change, settings), scope=change.scope, pool_id=change.input.get("poolId"),
+            )
+        desired = {**active.settings, **draft.changes}
+        return {
+            "revision": active.revision,
+            "draftRevision": draft.revision,
+            "pending": [scope for scope, keys in RESOURCE_SETTING_KEYS.items() if draft.changes.keys() & set(keys)],
+            "schedule": {**desired["gachaSchedule"], **desired.get("gachaPending", {})},
+            "weeklySupply": desired["weeklySupply"],
+            "sideStoryReopen": desired["sideStoryReopen"],
+        }
+
     async def prepare(self, request, active, progress):
         with resource_view(None, None):
             if request.scope == "prepare":
                 return await self.prepare_inputs(request.input["assetIds"], active, progress)
             if active is None:
                 raise ResourceJobFailure("已生效资源尚未就绪。")
-            settings = self.updated_settings(request, active)
+            if request.scope == "rebuild":
+                draft = await run_file_operation(self.publications.draft, active)
+                if draft.revision != request.input["draftRevision"] or not draft.changes:
+                    raise ResourceRevisionConflict("保存的资源设定已更新，请重新确认后重建。")
+                settings = {**active.settings, **draft.changes}
+            else:
+                settings = self.updated_settings(request, active.settings)
             return await build_resource_candidate(self.publications, self.sources, settings, allow_network=True, progress=progress)
 
-    def updated_settings(self, request, active):
-        settings = active.settings.copy()
+    def updated_settings(self, request, settings):
+        settings = settings.copy()
         match request.scope:
             case "weekly-supply":
                 settings["weeklySupply"] = request.input["enabled"]
@@ -295,6 +350,15 @@ def runtime_for_app(app):
     if embedded and (roots[0].release is None or roots[0].generated is None):
         return None
     return OpeningResourceRuntime(roots)
+
+
+def require_resource_runtime(request: Request):
+    runtime = getattr(request.app.state, "opening_resources", None)
+    if runtime is None:
+        raise HTTPException(404, "当前服务未启用资源任务。")
+    if not runtime.ready:
+        raise HTTPException(503, "资源管理器尚未就绪。")
+    return runtime
 
 
 def require_resource_jobs(request: Request):
