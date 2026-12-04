@@ -22,7 +22,10 @@ from ..util import opening_assist, opening_weekly_supply, runtime_assets, stock_
 from ..util.resource_runtime_state import active_resources, resource_runtime, resource_view
 from ..util.const_json_loader import const_json_loader
 from ..util.gacha_schedule import SHOP_CLIENT_TABLE
-from ..util.helper import get_asset_filename, is_valid_asset_filename
+from ..util.helper import get_asset_filename, get_httpx_client, is_valid_asset_filename
+from ..util.opening_drop_refresh import (
+    DropRefreshError, can_refresh_drops, drop_refresh_status, refresh_drop_snapshot,
+)
 from ..util.opening_draw_history import DRAW_HISTORY_LIMIT, group_draw_history, list_draw_history
 from ..util.opening_drops import STAGE_DROPS_PATH, load_stage_drop_multiplier
 from ..util.opening_shop_diagnostics import shop_overlay_items
@@ -31,6 +34,7 @@ from ..util.opening_side_story_frozen import frozen_snapshot_for_activity
 from ..util.opening_side_story_reopen import (
     ACTIVITY_ID, apply_reopen_setting, build_reopen_window, configured_reopen, reopen_settings,
 )
+from ..util.opening_trust import TRUST_SETTINGS_PATH, load_opening_trust_multiplier
 from ..util.player_data import is_opening_mode
 from .bp_assetbundle import DownloadAssetResult, HOT_UPDATE_LIST_JSON, download_asset
 from .bp_config import prepare_android_assets
@@ -99,6 +103,10 @@ class StageDropDraft(BaseModel):
     multiplier: FiniteFloat = Field(ge=0, le=100_000, strict=True)
 
 
+class TrustDraft(BaseModel):
+    multiplier: FiniteFloat = Field(ge=0, le=100_000, strict=True)
+
+
 class WeeklySupplyDraft(BaseModel):
     enabled: StrictBool
 
@@ -160,7 +168,7 @@ async def players():
 
 @router.get("/api/stage-drops")
 async def stage_drop_settings():
-    return {"multiplier": float(load_stage_drop_multiplier())}
+    return {"multiplier": float(load_stage_drop_multiplier()), "calibration": drop_refresh_status()}
 
 
 @router.put("/api/stage-drops")
@@ -173,6 +181,36 @@ async def update_stage_drop_settings(draft: StageDropDraft):
     except OSError as error:
         logger.warning("Could not save stage drop settings: %s", error)
         raise HTTPException(status_code=500, detail="保存关卡掉落倍率失败。") from error
+    return settings
+
+
+@router.post("/api/stage-drops/refresh")
+async def refresh_stage_drops():
+    if not can_refresh_drops():
+        raise HTTPException(status_code=404)
+    try:
+        await refresh_drop_snapshot(get_httpx_client(), Path.cwd())
+    except DropRefreshError as error:
+        logger.warning("Could not refresh Penguin Statistics CN drops: %s", error)
+        raise HTTPException(status_code=502, detail="更新企鹅物流掉落缓存失败。") from error
+    return drop_refresh_status()
+
+
+@router.get("/api/trust")
+async def trust_settings():
+    return {"multiplier": float(load_opening_trust_multiplier())}
+
+
+@router.put("/api/trust")
+async def update_trust_settings(draft: TrustDraft):
+    settings = draft.model_dump()
+    try:
+        await asyncio.to_thread(
+            gacha_schedule.write_atomic, TRUST_SETTINGS_PATH, json.dumps(settings).encode()
+        )
+    except OSError as error:
+        logger.warning("Could not save trust settings: %s", error)
+        raise HTTPException(status_code=500, detail="保存信赖获取倍率失败。") from error
     return settings
 
 
@@ -445,6 +483,7 @@ def pool_schedule_response(schedule):
 
 @router.get("/api/overlays")
 async def overlays():
+    from ..util.opening_drops import drop_calibration_overlay_items
     from ..util.opening_home_cosmetic_assets import home_cosmetic_overlay_items
 
     active = active_resources()
@@ -454,7 +493,9 @@ async def overlays():
     if active is not None:
         items.extend({"id": f"gacha-pool:{pool_id}", "state": "off", "reason": "历史卡池资源待准备。"}
                      for pool_id in sorted(active.settings.get("gachaPending", {})))
-    local_items = await asyncio.to_thread(lambda: side_story_missing_stages() + shop_overlay_items())
+    local_items = await asyncio.to_thread(
+        lambda: side_story_missing_stages() + shop_overlay_items() + drop_calibration_overlay_items()
+    )
     for item in local_items:
         stock_base.log_off(item["id"], item["reason"])
     items.extend(local_items)

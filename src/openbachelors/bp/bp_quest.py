@@ -36,6 +36,7 @@ from ..util.opening_equipment import (
 )
 from ..util.opening_quest import (
     BATTLE_ATTEMPT_KEY,
+    FAILED,
     battle_error,
     edit_opening_stage_runes,
     finish_opening_story_stage,
@@ -106,9 +107,11 @@ def opening_battle_finish(player_data, request_json):
             summary["battleData"] = request_json["battleData"]
         if not attempt["practice"]:
             record_opening_enemy_encounters(player_data, attempt["stageId"], summary)
-        award_opening_battle_trust(player_data, attempt, summary)
+        trust_changed = award_opening_battle_trust(player_data, attempt, summary)
         record_opening_module_battle(player_data, attempt, summary)
         record_opening_battle_missions(player_data, attempt)
+        if trust_changed and attempt["completeState"] == FAILED:
+            refresh_opening_missions(player_data)
         record_opening_activity_battle_medals(player_data, attempt, summary)
     return response
 

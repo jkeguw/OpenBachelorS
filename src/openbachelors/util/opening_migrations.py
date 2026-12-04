@@ -327,6 +327,12 @@ def _backfill_opening_activity_medal_awards(player_data, timestamp):
     backfill_opening_activity_medals(player_data, timestamp)
 
 
+def _merge_opening_alter_trust(player_data, _timestamp):
+    from .opening_trust import merge_opening_alter_trust
+
+    merge_opening_alter_trust(player_data["troop"])
+
+
 # The profile marker is the number of migrations applied. Append new entries.
 OPENING_PROFILE_MIGRATIONS = (
     _backfill_opening_cosmetics,
@@ -344,6 +350,7 @@ OPENING_PROFILE_MIGRATIONS = (
     _backfill_medal_board_list,
     _backfill_opening_archive_unlocks,
     _backfill_opening_activity_medal_awards,
+    _merge_opening_alter_trust,
 )
 
 

@@ -3,16 +3,17 @@ import logging
 from collections import Counter
 from math import isfinite
 
-from ..const.filepath import CHARACTER_TABLE, CHAR_PATCH_TABLE, RES_EXCEL_DIRPATH, STAGE_TABLE, UNIEQUIP_TABLE
+from ..const.filepath import CHARACTER_TABLE, CHAR_PATCH_TABLE, STAGE_TABLE, UNIEQUIP_TABLE
 from .const_json_loader import const_json_loader
 from .helper import encode_stage_id
 from .opening_growth import spend_upgrade_cost
 from .opening_side_story import side_story_local_rewards, side_story_stage_activity, side_story_stage_is_open
+from .opening_trust import FAVOR_TABLE as FAVOR_TABLE
+from .opening_trust import add_opening_trust, load_opening_trust_multiplier
 
 
 MODULE_PROGRESS = "opening_module_missions"
 LEGACY_DOBERMANN_MISSIONS = ("uniequip_002_doberm_1", "uniequip_002_doberm_2")
-FAVOR_TABLE = RES_EXCEL_DIRPATH + "favor_table.json"
 NON_OPERATOR_PROFESSIONS = {"TOKEN", "TRAP"}
 logger = logging.getLogger(__name__)
 
@@ -165,6 +166,12 @@ def opening_squad_equipment_available(player_data, slots):
 
 
 def remember_opening_battle_squad(player_data, attempt, squad, squad_id=None, assist=None):
+    if isinstance(assist, dict):
+        slots = assist.get("assistCharList") or []
+        index = assist.get("assistSlotIndex", 0)
+        if isinstance(slots, list) and type(index) is int and 0 <= index < len(slots):
+            if isinstance(slots[index], dict):
+                attempt["moduleAssist"] = slots[index].get("charId")
     if squad is None and squad_id is not None:
         squads = player_data["troop"]["squads"]
         squad_id = str(squad_id)
@@ -186,12 +193,6 @@ def remember_opening_battle_squad(player_data, attempt, squad, squad_id=None, as
             eligible.append(instance)
     attempt["moduleSquad"] = members
     attempt["moduleEligible"] = eligible
-    if isinstance(assist, dict):
-        slots = assist.get("assistCharList") or []
-        index = assist.get("assistSlotIndex", 0)
-        if isinstance(slots, list) and type(index) is int and 0 <= index < len(slots):
-            if isinstance(slots[index], dict):
-                attempt["moduleAssist"] = slots[index].get("charId")
 
 
 def opening_battle_stats(summary):
@@ -224,44 +225,50 @@ def opening_battle_deployments(summary):
 
 
 def award_opening_battle_trust(player_data, attempt, summary):
-    if attempt["practice"] or attempt["completeState"] < 2:
-        return
+    net_ap = attempt.get("netAp", 0)
+    if not net_ap:
+        return False
     troop = player_data["troop"]
     chars = troop["chars"]
     squad = attempt.get("moduleSquad")
     if squad is None:
+        assist = attempt.get("moduleAssist")
+        if attempt.get("usedAssist") and not assist:
+            return False
         by_char = {char["charId"]: inst_id for inst_id, char in chars}
         squad = {
-            key if key in chars else by_char.get(key)
+            inst_id
             for key in opening_battle_deployments(summary)
-        } - {None}
+            if (inst_id := key if key in chars else by_char.get(key)) is not None
+            and chars[inst_id]["charId"] != assist
+        }
     if not squad:
-        return
-    stage = const_json_loader[STAGE_TABLE]["stages"][attempt["stageId"]]
-    completed = attempt["completeState"] >= 3
-    amount = stage["completeFavor" if completed else "passFavor"]
+        return False
+
+    stage_id = attempt["stageId"]
     boost = ()
-    if (activity_id := side_story_stage_activity(attempt["stageId"])) and side_story_stage_is_open(
-        stage, attempt["stageConfigTs"], battle_end=attempt.get("sideStoryBattleEnd"),
-    ):
-        data = side_story_local_rewards(activity_id)
-        if data is not None:
-            boost = data["favorOperators"].copy()
-    add_opening_squad_trust(troop, squad, amount, battle_times=attempt["settledBattleTimes"], boost=boost)
+    if activity_id := side_story_stage_activity(stage_id):
+        stages = const_json_loader[STAGE_TABLE]["stages"]
+        if stage_id in stages and side_story_stage_is_open(
+            stages[stage_id], attempt["stageConfigTs"], battle_end=attempt.get("sideStoryBattleEnd"),
+        ):
+            data = side_story_local_rewards(activity_id)
+            if data is not None:
+                boost = data["favorOperators"].copy()
+    battle_times = attempt.get("settledBattleTimes", 1)
+    return add_opening_squad_trust(troop, squad, net_ap // battle_times, battle_times=battle_times, boost=boost)
 
 
 def add_opening_squad_trust(troop, squad, amount, *, battle_times=1, boost=()):
     chars = troop["chars"]
-    cap = const_json_loader[FAVOR_TABLE]["maxFavor"]
+    multiplier = load_opening_trust_multiplier()
+    gained = 0
     for inst_id in squad:
         if inst_id not in chars:
             continue
-        char = chars[inst_id]
-        gain = amount * 3 // 2 if char["charId"] in boost else amount
-        favor = min(cap, char["favorPoint"] + gain * battle_times)
-        if favor != char["favorPoint"]:
-            char["favorPoint"] = favor
-            troop["charGroup"][char["charId"]]["favorPoint"] = favor
+        gain = amount * 3 // 2 if chars[inst_id]["charId"] in boost else amount
+        gained += add_opening_trust(troop, inst_id, gain * battle_times, multiplier=multiplier)
+    return gained > 0
 
 
 def module_mission_target(rule):

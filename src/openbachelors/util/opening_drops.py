@@ -2,9 +2,10 @@ import json
 from fractions import Fraction
 from pathlib import Path
 
-from ..const.filepath import ZONE_TABLE
+from ..const.filepath import ITEM_TABLE, OPENING_STAGE_DROP_CALIBRATION, RETRO_TABLE, STAGE_TABLE, ZONE_TABLE
 from .const_json_loader import const_json_loader
 from .faketime import faketime
+from .opening_drop_refresh import refreshed_drop_stages
 from .opening_profile_cosmetics import (
     COSMETIC_TYPES,
     CosmeticGrantResult,
@@ -20,13 +21,6 @@ DROP_CHANNELS = {
     "ADDITIONAL": "additionalRewards",
     "SPECIAL": "unusualRewards",
 }
-# Penguin Stats CN matrix, 2019-05-01 through the 2026-11-25 snapshot.
-# These are marginal item yields, not joint drop or official probabilities.
-OBSERVED_YIELDS = {
-    ("main_01-07", "NORMAL", "30012"): (2769246497, 2224284131),
-    ("main_01-07", "ADDITIONAL", "30031"): (130789185, 2224284131),
-}
-
 STATUS_REWARD_FIELDS = {
     "GOLD": "gold",
     "DIAMOND_SHD": "diamondShard",
@@ -84,12 +78,87 @@ def scaled_drop_count(count, multiplier, rng):
     return whole + int(remainder > 0 and rng.random() < float(remainder))
 
 
-def display_drop_count(stage_id, drop, rng, multiplier=1):
-    drop_type, item_id, band = drop["dropType"], drop["id"], drop["occPercent"]
-    observed = OBSERVED_YIELDS.get((stage_id, drop_type, item_id))
-    if observed:
-        quantity, times = observed
-        return scaled_drop_count(Fraction(quantity, times), multiplier, rng)
+def drop_calibration_key(drop):
+    return f'{drop["dropType"]}/{drop["id"]}'
+
+
+def drop_calibration_stage_key(stage):
+    stage_id = stage["stageId"]
+    return f"{stage_id}_perm" if stage["zoneId"].startswith("permanent_") else stage_id
+
+
+def calibration_matches(stage_key, drop, entry, items):
+    item_id = drop["id"]
+    if "stageWindow" in entry:
+        windows = const_json_loader[STAGE_TABLE]["stageValidInfo"]
+        if stage_key not in windows:
+            return False
+        window = windows[stage_key]
+        if [window["startTs"], window["endTs"]] != entry["stageWindow"].copy():
+            return False
+    return (
+        drop["type"] == entry["type"] and drop["occPercent"] == entry["band"]
+        and item_id in items and items[item_id]["itemType"] == entry["type"]
+    )
+
+
+def stage_calibration(stage_key):
+    stages = const_json_loader[OPENING_STAGE_DROP_CALIBRATION]["stages"]
+    packaged = stages[stage_key].copy() if stage_key in stages else {}
+    refreshed = refreshed_drop_stages()
+    if refreshed is None:
+        return packaged
+    # Curated quantities are independent of the active statistics snapshot.
+    manual = {key: row for key, row in packaged.items() if "range" in row}
+    return {**refreshed.get(stage_key, {}), **manual}
+
+
+def calibrated_drop_count(stage_id, drop, rng, multiplier, calibration):
+    entry = calibration.get(drop_calibration_key(drop))
+    if entry is None or not calibration_matches(stage_id, drop, entry, const_json_loader[ITEM_TABLE]["items"]):
+        return None
+    if "range" in entry:
+        lower, upper = entry["range"]
+        count = lower if lower == upper else rng.randint(lower, upper)
+        return scaled_drop_count(count, multiplier, rng)
+    if "counts" in entry:
+        counts = entry["counts"]
+        draw = rng.randrange(sum(weight for _, weight in counts))
+        for count, weight in counts:
+            if draw < weight:
+                return scaled_drop_count(count, multiplier, rng)
+            draw -= weight
+    quantity, times = entry["sample"]
+    return scaled_drop_count(Fraction(quantity, times), multiplier, rng)
+
+
+def drop_calibration_overlay_items():
+    stages = const_json_loader[STAGE_TABLE]["stages"]
+    retro = const_json_loader[RETRO_TABLE]["stageList"]
+    items = const_json_loader[ITEM_TABLE]["items"]
+    issues = []
+    for stage_key, entries in const_json_loader[OPENING_STAGE_DROP_CALIBRATION]["stages"]:
+        stage_id = stage_key.removesuffix("_perm")
+        source = retro if stage_key != stage_id else stages
+        stage_drops = source[stage_id]["stageDropInfo"] if stage_id in source else None
+        details = stage_drops["displayDetailRewards"] if stage_drops else None
+        display = {drop_calibration_key(drop): drop for _, drop in details or ()}
+        for key, entry in entries:
+            if key not in display or not calibration_matches(stage_key, display[key], entry, items):
+                issues.append({
+                    "id": f"stage-drop:{stage_key}/{key}", "state": "off",
+                    "reason": "关卡掉落校正项与当前官方关卡或物品表不符。",
+                })
+    return issues
+
+
+def display_drop_count(stage_id, drop, rng, multiplier=1, *, calibration=None):
+    if calibration is None:
+        calibration = stage_calibration(stage_id)
+    calibrated = calibrated_drop_count(stage_id, drop, rng, multiplier, calibration)
+    if calibrated is not None:
+        return calibrated
+    drop_type, band = drop["dropType"], drop["occPercent"]
     if band == "ALWAYS":
         return scaled_drop_count(1, multiplier, rng)
     chance = DROP_BANDS.get(band, 0)
@@ -99,20 +168,22 @@ def display_drop_count(stage_id, drop, rng, multiplier=1):
 
 
 def repeatable_battle_drops(stage, completed, rng, multiplier=1, battle_times=1):
+    stage_key = drop_calibration_stage_key(stage)
+    calibration = stage_calibration(stage_key)
     if battle_times == 1:
-        yield from single_battle_drops(stage, completed, rng, multiplier)
+        yield from single_battle_drops(stage, completed, rng, multiplier, stage_key, calibration)
         return
 
     combined = {}
     for _ in range(battle_times):
-        for key, item in single_battle_drops(stage, completed, rng, multiplier):
+        for key, item in single_battle_drops(stage, completed, rng, multiplier, stage_key, calibration):
             entry = (key, item["type"], item["id"])
             combined[entry] = combined.get(entry, 0) + item["count"]
     for (key, kind, item_id), count in combined.items():
         yield key, {"id": item_id, "type": kind, "count": count}
 
 
-def single_battle_drops(stage, completed, rng, multiplier):
+def single_battle_drops(stage, completed, rng, multiplier, stage_key, calibration):
     drops = stage["stageDropInfo"]
     if not drops:
         return
@@ -149,7 +220,7 @@ def single_battle_drops(stage, completed, rng, multiplier):
         drop_multiplier = (
             1 if item_type == "DIAMOND" or item_type in COSMETIC_TYPES else multiplier
         )
-        count = display_drop_count(stage["stageId"], drop, rng, drop_multiplier)
+        count = display_drop_count(stage_key, drop, rng, drop_multiplier, calibration=calibration)
         if count:
             yield DROP_CHANNELS[drop_type], {
                 "id": item_id, "type": item_type, "count": count,
@@ -168,6 +239,6 @@ def single_battle_drops(stage, completed, rng, multiplier):
 
     # Roll cosmetics after selecting chips to preserve the ordinary chip draw.
     for drop in deferred_cosmetics:
-        count = display_drop_count(stage["stageId"], drop, rng)
+        count = display_drop_count(stage_key, drop, rng, calibration=calibration)
         if count:
             yield "rewards", {"id": drop["id"], "type": drop["type"], "count": count}

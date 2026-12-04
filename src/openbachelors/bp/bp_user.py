@@ -141,6 +141,12 @@ async def user_changeAvatar(player_data, request: Request):
     if player_data.is_opening:
         avatar_type = avatar.get("type")
         avatar_id = avatar.get("id")
+        if avatar_type == "ASSISTANT":
+            status = player_data["status"]
+            # The client submits the displayed secretary skin for the follow-assistant option.
+            if avatar_id and "secretarySkinId" in status and avatar_id == status["secretarySkinId"]:
+                avatar_id = "avatar_ass_01"
+                avatar["id"] = avatar_id
         assistant = avatar_type == "ASSISTANT" and avatar_id == "avatar_ass_01"
         selectable = (avatar_type == "ICON" or assistant) and player_owns_opening_cosmetic(
             player_data, "PLAYER_AVATAR", avatar_id, allow_assistant=assistant

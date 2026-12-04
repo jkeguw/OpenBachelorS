@@ -1,8 +1,8 @@
 from ..const.filepath import BUILDING_DATA
 from .const_json_loader import const_json_loader
 from .opening_building import building_error, opening_building_available
-from .opening_equipment import FAVOR_TABLE
 from .opening_mission import record_opening_mission_progress
+from .opening_trust import FAVOR_TABLE, add_opening_trust, load_opening_trust_multiplier
 
 
 TRUST_CLOCK = "building_trust_clock"
@@ -113,29 +113,22 @@ def claim_opening_trust(player_data, timestamp, inst_id=None, kind=None):
     owned = troop["chars"]
     staff = player_data["building"]["chars"]
     inst_ids = [str(inst_id)] if inst_id is not None else [key for key, _ in staff]
-    kinds = (kind,) if kind is not None else TRUST_INTERVALS
-    cap = const_json_loader[FAVOR_TABLE]["maxFavor"]
+    kinds = (kind,) if kind is not None else ("assist", "private", "normal")
+    multiplier = load_opening_trust_multiplier()
     counts = dict.fromkeys(TRUST_RESPONSE.values(), 0)
-    for key in inst_ids:
-        if key not in owned or key not in staff or "bubble" not in staff[key]:
-            continue
-        bubbles = staff[key]["bubble"]
-        if bubbles is None:
-            continue
-        for category in kinds:
-            if category not in bubbles:
+    for category in kinds:
+        for key in inst_ids:
+            if key not in owned or key not in staff or "bubble" not in staff[key]:
+                continue
+            bubbles = staff[key]["bubble"]
+            if bubbles is None or category not in bubbles:
                 continue
             pending = bubbles[category]
             if pending is None or pending["add"] <= 0 or ("ts" in pending and pending["ts"] > timestamp):
                 continue
             amount = pending["add"]
             pending["add"] = -1
-            char = owned[key]
-            before = char["favorPoint"]
-            after = min(cap, before + amount)
-            if after > before:
-                char["favorPoint"] = after
-                troop["charGroup"][char["charId"]]["favorPoint"] = after
+            if add_opening_trust(troop, key, amount, multiplier=multiplier):
                 counts[TRUST_RESPONSE[category]] += 1
     total = sum(counts.values())
     if total:

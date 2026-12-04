@@ -18,6 +18,7 @@
         <button type="button" data-panel="pools">干员寻访</button>
         <button type="button" data-panel="gacha-history">抽卡记录</button>
         <button type="button" data-panel="stage-drops">关卡掉落</button>
+        <button type="button" data-panel="trust">信赖</button>
         <button type="button" data-panel="assist" hidden>战斗辅助</button>
         <button type="button" data-panel="backup">存档备份</button>
       </nav>
@@ -167,6 +168,14 @@
           <span id="stage-drop-status" role="status"></span>
         </div>
       </form>
+      <div class="card identity-card">
+        <h3>企鹅物流掉落数据</h3>
+        <p class="hint" id="stage-drop-cache-info">读取中…</p>
+        <div class="actions">
+          <button type="button" class="secondary" id="refresh-stage-drop-cache" disabled>更新掉落缓存</button>
+          <span id="stage-drop-cache-status" role="status"></span>
+        </div>
+      </div>
       <div class="card identity-card weekly-supply-card">
         <label class="weekly-supply-toggle">
           <input id="weekly-supply-enabled" type="checkbox" aria-describedby="weekly-supply-hint" disabled>
@@ -222,10 +231,26 @@
       <p class="hint" id="assist-message" role="status"></p>
     </section>
 
+    <section id="trust" hidden aria-labelledby="trust-heading">
+      <h2 id="trust-heading">信赖</h2>
+      <form id="trust-form" class="card identity-card">
+        <label for="trust-multiplier">全局信赖获取倍率</label>
+        <input id="trust-multiplier" type="number" min="0" max="100000" step="any"
+               inputmode="decimal" aria-describedby="trust-hint" required disabled>
+        <p class="hint" id="trust-hint">影响所有玩家后续从战斗结算和基建领取获得的信赖点。1 倍为默认，0 倍暂停获取。
+          结算点数向下取整。</p>
+        <div class="actions">
+          <button type="submit" disabled>保存倍率</button>
+          <button type="button" class="secondary" id="reset-trust" disabled>恢复默认</button>
+          <span id="trust-status" role="status"></span>
+        </div>
+      </form>
+    </section>
+
     <section id="backup" hidden aria-labelledby="backup-heading">
       <h2 id="backup-heading">存档备份</h2>
       <div class="card identity-card">
-        <p class="hint">ZIP 包含玩家存档、毕业前备份、自定义卡池和掉落倍率设置。</p>
+        <p class="hint">ZIP 包含玩家存档、毕业前备份、自定义卡池、掉落倍率和信赖倍率设置。</p>
         <a class="download" href="/admin/api/backup" download>下载存档 ZIP</a>
       </div>
     </section>
