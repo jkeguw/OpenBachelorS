@@ -187,14 +187,15 @@ def single_battle_drops(stage, completed, rng, multiplier, stage_key, calibratio
     drops = stage["stageDropInfo"]
     if not drops:
         return
-    if token := side_story_battle_token(stage, "NORMAL"):
-        yield "rewards", token
+    token = side_story_battle_token(stage, "NORMAL")
+    if token and (count := scaled_drop_count(token["count"], multiplier, rng)):
+        yield "rewards", {**token, "count": count}
     reward_key = "completeRewards" if completed else "passRewards"
     if drops[reward_key] is not None:
         for item in drops[reward_key].copy():
             if is_side_story_token(stage, item):
                 continue
-            if multiplier == 1 or item["type"] == "DIAMOND" or item["type"] in COSMETIC_TYPES:
+            if multiplier == 1 or item["type"] in COSMETIC_TYPES:
                 yield "rewards", item
             elif count := scaled_drop_count(item["count"], multiplier, rng):
                 yield "rewards", {**item, "count": count}
@@ -217,9 +218,7 @@ def single_battle_drops(stage, completed, rng, multiplier, stage_key, calibratio
             else:
                 chip_drops.append({"id": item_id, "type": item_type, "count": 1})
             continue
-        drop_multiplier = (
-            1 if item_type == "DIAMOND" or item_type in COSMETIC_TYPES else multiplier
-        )
+        drop_multiplier = 1 if item_type in COSMETIC_TYPES else multiplier
         count = display_drop_count(stage_key, drop, rng, drop_multiplier, calibration=calibration)
         if count:
             yield DROP_CHANNELS[drop_type], {

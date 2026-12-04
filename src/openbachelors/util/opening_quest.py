@@ -333,7 +333,7 @@ def _refundable_auto_deploy_ap(attempt):
     battle_times = attempt.get("battleTimes", 1)
     if battle_times == 1:
         return 0
-    # Multi-deploy stores its full prepaid AP as the failure refund.
+    # The attempt's stored amount is the full multi-deploy reservation.
     prepaid_ap = attempt["apFailReturn"]
     return prepaid_ap - prepaid_ap // battle_times - attempt.get("excessApRecovery", 0)
 
@@ -361,10 +361,13 @@ def battle_error(message):
 
 
 def start_response(attempt):
+    refund = attempt["apFailReturn"]
+    if attempt.get("battleTimes", 1) > 1 and "singleApFailReturn" in attempt:
+        refund += attempt["singleApFailReturn"] - attempt["apCost"]
     return {
         "result": 0,
         "battleId": attempt["battleId"],
-        "apFailReturn": attempt["apFailReturn"],
+        "apFailReturn": refund,
         "isApProtect": 0,
         "inApProtectPeriod": False,
         "notifyPowerScoreNotEnoughIfFailed": False,
@@ -454,6 +457,7 @@ def start_opening_battle(player_data, request_json):
     else:
         stage_record["startTimes"] += 1
 
+    single_ap_fail_return = min(ap_cost, stage["apFailReturn"])
     attempt = {
         "battleId": str(uuid4()),
         "startTs": start_ts,
@@ -461,7 +465,8 @@ def start_opening_battle(player_data, request_json):
         "stageId": stage_id,
         "practice": practice,
         "apCost": ap_cost,
-        "apFailReturn": cost if battle_times > 1 else min(cost, stage["apFailReturn"]),
+        "apFailReturn": cost if battle_times > 1 else single_ap_fail_return,
+        "singleApFailReturn": single_ap_fail_return,
         "battleTimes": battle_times,
         "usedAssist": request_json.get("assistFriend") is not None,
     }
@@ -615,6 +620,20 @@ def award_first_battle_rewards(
             )
 
 
+def _single_battle_failure_refund(player_data, attempt, ap_cost):
+    if "singleApFailReturn" in attempt:
+        return attempt["singleApFailReturn"]
+    # Resolve the original stage for reservations written before its refund was saved.
+    stage_id = attempt["stageId"]
+    stage = get_opening_stage(
+        player_data, stage_id, attempt.get("stageConfigTs"), side_story_end=attempt.get("sideStoryBattleEnd"),
+    )
+    if stage is None:
+        stages = const_json_loader[STAGE_TABLE]["stages"]
+        stage = stages[stage_id] if stage_id in stages else None
+    return min(ap_cost, stage["apFailReturn"]) if stage is not None else ap_cost
+
+
 def settle_opening_battle(player_data, summary):
     attempt = player_data.extra_save.save_obj.get(BATTLE_ATTEMPT_KEY)
     if not isinstance(summary, dict) or summary.get("completeState") not in (
@@ -655,16 +674,22 @@ def settle_opening_battle(player_data, summary):
 
     timestamp = int(faketime())
     if complete_state == FAILED:
-        refund = attempt["apFailReturn"]
-        attempt["netAp"] = max(0, ap_cost * battle_times - refund)
-        status = player_data.json_with_delta["status"]
+        if battle_times > 1:
+            refund = _single_battle_failure_refund(player_data, attempt, ap_cost)
+            # Send the corrected balance in the player delta so the batch refund is applied once.
+            status = player_data["status"]
+            status["ap"] += _refundable_auto_deploy_ap(attempt)
+        else:
+            refund = attempt["apFailReturn"]
+            # A single failure uses the client's existing additive refund.
+            status = player_data.json_with_delta["status"]
+            response["apFailReturn"] = refund
+        attempt["netAp"] = max(0, ap_cost - refund)
         refresh_opening_ap(status, timestamp)
         if refund:
-            # The client applies apFailReturn itself. Store AP without resending it.
             status["ap"] += refund
             if status["ap"] >= status["maxAp"]:
                 status["lastApAddTime"] = timestamp
-        response["apFailReturn"] = refund
         return response
 
     status = player_data["status"]
