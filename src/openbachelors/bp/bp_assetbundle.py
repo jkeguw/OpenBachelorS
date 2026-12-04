@@ -304,6 +304,10 @@ async def download_asset(res_version, asset_filename, platform_name, *, force_lo
             if path is not None:
                 return DownloadAssetResult.SendFile(file_path=path)
         if frozen := frozen_snapshot_for_version(res_version):
+            if runtime is not None:
+                path = await runtime.download_packaged(res_version, asset_filename, local_only=local_only)
+                if path is not None:
+                    return DownloadAssetResult.SendFile(file_path=path)
             return await serve_publication(
                 frozen.publication, asset_filename, force_local=force_local, local_only=local_only, prepare=prepare,
             )

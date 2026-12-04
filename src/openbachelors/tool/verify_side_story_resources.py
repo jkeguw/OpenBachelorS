@@ -10,18 +10,28 @@ from zipfile import ZipFile
 from ..util import gacha_bundle
 from ..util.helper import get_asset_filename
 from ..util.opening_side_story_history import LEVEL_HEADER_SIZE, RECOMPILED_LEVEL_BUNDLES
+from ..util.resource_runtime_sources import packaged_cdn_input
 from ..util.runtime_assets import SIDE_STORY_RESOURCES
 
 
-def verify(root, client_apk=None, stock_assets=None):
+def verify(root, client_apk=None, stock_assets=None, history_assets=None):
     catalog = json.loads((root / "catalog.json").read_bytes())
     records = {row["path"]: row for row in catalog["files"]}
+    if len(records) != len(catalog["files"]):
+        raise ValueError("Duplicate historical resource receipt")
+    remote = {path: packaged_cdn_input(row) for path, row in records.items() if "cdnVersion" in row}
     actual = {path.relative_to(root).as_posix() for path in root.rglob("*") if path.is_file()}
-    expected = {*records, "catalog.json"}
+    expected = (records.keys() - remote.keys()) | {"catalog.json"}
     if actual != expected:
         raise ValueError(f"Packaged file list differs: {actual.symmetric_difference(expected)}")
     for relative, row in records.items():
-        path = root / relative
+        if relative in remote:
+            if history_assets is None:
+                raise ValueError("A historical CDN cache is required to verify offloaded files")
+            source = remote[relative]
+            path = history_assets / source.version / source.filename
+        else:
+            path = root / relative
         with path.open("rb") as source:
             digest = file_digest(source, "sha256").hexdigest()
         if path.stat().st_size != row["bytes"] or digest != row["sha256"]:
@@ -79,7 +89,7 @@ def verify(root, client_apk=None, stock_assets=None):
                 raise ValueError(f"Compiled level differs from its receipt: {row['asset']}")
             level_count += 1
         print(f"{activity_id}: {len(activity['required'])} dependencies, {len(activity['levels'])} compiled levels OK")
-    print(f"OK: {len(records)} packaged files, {sum(row['bytes'] for row in records.values())} bytes, {level_count} compiled levels")
+    print(f"OK: {len(records) - len(remote)} bundled files, {len(remote)} CDN files, {level_count} compiled levels")
 
 
 def main():
@@ -87,8 +97,9 @@ def main():
     parser.add_argument("--root", type=Path, default=SIDE_STORY_RESOURCES)
     parser.add_argument("--client-apk", type=Path)
     parser.add_argument("--stock-assets", type=Path, help="full current-version CDN cache, containing resource-version directories")
+    parser.add_argument("--history-assets", type=Path, help="historical CDN cache, containing resource-version directories")
     args = parser.parse_args()
-    verify(args.root, args.client_apk, args.stock_assets)
+    verify(args.root, args.client_apk, args.stock_assets, args.history_assets)
 
 
 if __name__ == "__main__":

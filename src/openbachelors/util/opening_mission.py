@@ -156,7 +156,8 @@ def regular_mission_value(player_data, rule, counters, stages):
     template = rule["template"]
     param = rule["param"].copy()
     if template == "CompleteMainStage":
-        return int(param[2]), stages.get(param[1], {}).get("completeTimes", 0)
+        target = 1 if len(param) == 2 else int(param[2])
+        return target, stages.get(param[1], {}).get("completeTimes", 0)
     if template == "CompleteAnyStage":
         count = any(
             stages.get(stage_id, {}).get("state", 0) >= int(param[2])

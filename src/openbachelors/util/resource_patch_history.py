@@ -17,6 +17,7 @@ from .resource_patch import (
     ResourcePatchError, _load_manifest, _read_member,
 )
 from .resource_patch_index import ResourceIndexError, read_resource_index
+from .resource_runtime_sources import packaged_cdn_input
 from .runtime_assets import MANIFEST_NAME, SIDE_STORY_RESOURCES
 
 
@@ -31,11 +32,12 @@ def _stock_layout(manifest_bytes, raw_index):
     return manifest, entries, stock_base.StockIndex(raw_index, name, entries[name]["md5"])
 
 
-def _package_file(directory, receipts, filename):
+def _package_file(directory, receipts, filename, remote_files=None):
     key = f"{directory.name}/{filename}"
     try:
         receipt = receipts[key]
-        payload = (directory / filename).read_bytes()
+        path = (remote_files or {}).get(key, directory / filename)
+        payload = path.read_bytes()
         digest = sha256(payload).hexdigest()
         if len(payload) != receipt["bytes"] or digest != receipt["sha256"]:
             raise ResourcePatchError(f"Packaged activity resource checksum mismatch: {key}")
@@ -52,13 +54,14 @@ class _Template:
     manifest: dict
     entries: dict
     filenames: frozenset[str]
+    remote_files: dict
 
     def member(self, name):
         entry = self.entries[name]
         filename = get_asset_filename(name)
         if filename not in self.filenames or entry.get("pid"):
             raise ResourcePatchError(f"Activity template does not contain standalone member {name}")
-        transport = _package_file(self.directory, self.receipts, filename)
+        transport = _package_file(self.directory, self.receipts, filename, self.remote_files)
         try:
             with ZipFile(BytesIO(transport)) as package:
                 if package.namelist() != [name]:
@@ -76,7 +79,7 @@ class _Template:
         }))
 
 
-def _load_template(activity_id, manifest_bytes, base_version, root):
+def _load_template(activity_id, manifest_bytes, base_version, root, remote_files=None):
     if activity_id == ACTIVITY_ID:
         return None
     try:
@@ -115,7 +118,7 @@ def _load_template(activity_id, manifest_bytes, base_version, root):
         raise
     except (OSError, KeyError, TypeError, ValueError) as error:
         raise ResourcePatchError(f"Cannot load the packaged resource template for activity {activity_id}") from error
-    return _Template(directory, receipts, window, template_manifest, entries.entries, filenames)
+    return _Template(directory, receipts, window, template_manifest, entries.entries, filenames, remote_files or {})
 
 
 def _shared_bundles(index, entries, template):
@@ -136,6 +139,18 @@ def history_patch_members(window, manifest_bytes, raw_index, *, template_root=SI
     manifest, entries, index = _stock_layout(manifest_bytes, raw_index)
     template = _load_template(window.activity_id, manifest_bytes, manifest["versionId"], template_root)
     return tuple(_shared_bundles(index, entries, template).values())
+
+
+def history_remote_inputs(window, *, template_root=SIDE_STORY_RESOURCES):
+    if window.activity_id == ACTIVITY_ID:
+        return {}
+    catalog = json.loads((template_root / "catalog.json").read_bytes())
+    version = catalog["activities"][window.activity_id]["version"]
+    return {
+        row["path"]: packaged_cdn_input(row)
+        for row in catalog["files"]
+        if row["path"].startswith(f"{version}/") and "cdnVersion" in row
+    }
 
 
 def _template_changes(manifest, base, template, shared):
@@ -371,13 +386,13 @@ def _historical_edits(activity, raw_index, manifest, entries, template, names, m
     return operations
 
 
-def build_history_patch(window, manifest_bytes, raw_index, read_member, *, template_root=SIDE_STORY_RESOURCES):
+def build_history_patch(window, manifest_bytes, raw_index, read_member, *, template_root=SIDE_STORY_RESOURCES, remote_files=None):
     """Build one current or packaged historical activity declaration from verified stock members."""
     activity = window.activity_id
     if build_reopen_window(window.battle_end, activity) != window:
         raise ResourcePatchError(f"Invalid reward window for activity {activity}")
     manifest, entries, index = _stock_layout(manifest_bytes, raw_index)
-    template = _load_template(activity, manifest_bytes, manifest["versionId"], template_root)
+    template = _load_template(activity, manifest_bytes, manifest["versionId"], template_root, remote_files)
     names = _shared_bundles(index, entries, template)
     members = {name: _read_member(name, entries[name], read_member) for name in names.values()}
     plan = side._windows(activity)

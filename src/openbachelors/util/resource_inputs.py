@@ -344,6 +344,17 @@ class ResourceCache:
         except (FileNotFoundError, KeyError, TypeError, ValueError):
             return None
 
+    def _receipt(self, key):
+        return self.root / "receipts" / key[:2] / f"{key}.json"
+
+    async def _local_sources(self, asset, key, local, retained):
+        for candidate in local:
+            yield candidate
+        for cache in retained:
+            recovered = await run_file_operation(cache._read_receipt, cache._receipt(key), asset.kind)
+            if recovered is not None:
+                yield LocalAsset(recovered.path, "retained-cache", extracted=asset.member is not None)
+
     def _install(self, path, ref):
         try:
             return self.read_object(ref)
@@ -396,11 +407,12 @@ class ResourceCache:
         async with self.storage_lock():
             return await run_file_operation(self._admit, receipt, asset, local, staged=staged)
 
-    async def _download(self, source, asset, path, emit):
+    async def _transfer(self, source, asset, path, emit):
         if self.client is None:
             raise ValueError("A resource HTTP client is required to use remote sources")
         async with self.client.stream(
             "GET", source.url(asset), headers={"Accept-Encoding": "identity"}, follow_redirects=True,
+            timeout=httpx.Timeout(15, connect=8),
         ) as response:
             if response.status_code != 200:
                 raise InvalidResource(f"HTTP {response.status_code}")
@@ -418,21 +430,27 @@ class ResourceCache:
         if total is not None and received != total:
             raise InvalidResource("incomplete resource transfer")
 
-    async def acquire(self, asset, *, local=(), remotes=(), allow_network=False, on_progress=None):
+    async def _download(self, source, asset, path, emit):
+        try:
+            await self._transfer(source, asset, path, emit)
+        except (httpx.TimeoutException, httpx.ReadError, httpx.RemoteProtocolError):
+            await self._transfer(source, asset, path, emit)
+
+    async def acquire(self, asset, *, local=(), retained=(), remotes=(), allow_network=False, on_progress=None):
         """Resolve verified bytes from local inputs or ordered, caller-approved remote sources."""
         def emit(kind, source=None, **details):
             if on_progress is not None:
                 on_progress(ResourceProgress(kind, asset, source, **details))
 
         key = request_key(asset)
-        receipt = self.root / "receipts" / key[:2] / f"{key}.json"
+        receipt = self._receipt(key)
         emit("checking_cache")
         async with acquisition_lock(self.root / "locks" / f"{key}.lock"):
             if result := await run_file_operation(self._read_receipt, receipt, asset.kind):
                 emit("available", result.source, cached=True)
                 return result
             attempts = []
-            for candidate in local:
+            async for candidate in self._local_sources(asset, key, local, retained):
                 try:
                     result = await self._cache_input(receipt, asset, candidate)
                 except InvalidResource as error:

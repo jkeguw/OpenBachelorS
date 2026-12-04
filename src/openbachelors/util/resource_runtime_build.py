@@ -1,3 +1,4 @@
+import asyncio
 from dataclasses import dataclass, replace
 from hashlib import sha256
 import json
@@ -13,7 +14,9 @@ from .resource_patch_cosmetics import cosmetic_compilers, cosmetic_hub_name, cos
 from .resource_patch_crisis import crisis_archive_inputs, crisis_member_names, crisis_patch
 from .resource_patch_fields import field_compilers
 from .resource_patch_gacha import HistoryInput, gacha_inputs, gacha_patch
-from .resource_patch_history import ACTIVITY_ASSET_MAP, ACTIVITY_ASSET_MAP_COMPILER, build_history_patch, history_patch_members
+from .resource_patch_history import (
+    ACTIVITY_ASSET_MAP, ACTIVITY_ASSET_MAP_COMPILER, build_history_patch, history_patch_members, history_remote_inputs,
+)
 from .resource_patch_hub import hub_compilers
 from .resource_patch_index import ResourceIndex, read_resource_index
 from .resource_patch_rogue import rogue_repair_input, rogue_repair_patch
@@ -30,6 +33,7 @@ class _BuildPlan:
     window: ReopenWindow | None
     stock_members: dict[str, AssetInput]
     histories: tuple[HistoryInput, ...]
+    history_remotes: dict[str, AssetInput]
     gacha_catalog: dict
     pool_ids: list[str]
     crisis: dict[str, AssetInput]
@@ -103,16 +107,20 @@ def _plan_build(sources, stock, settings, window):
     graph = read_resource_index(stock.raw_index)
     gift_hub, gift_reason = _gift_input(sources, stock, graph)
     members = {name: sources.input_for_member(stock, name) for name in sorted(names)}
-    return _BuildPlan(window, members, histories, catalog, pool_ids, crisis, rogue, graph, gift_hub, gift_reason)
+    history_remotes = history_remote_inputs(window) if window is not None else {}
+    return _BuildPlan(window, members, histories, history_remotes, catalog, pool_ids, crisis, rogue, graph, gift_hub, gift_reason)
 
 
-async def _try_local(sources, asset, progress):
+async def _try_optional(sources, asset, progress, *, allow_network=False):
     events = [] if progress is not None else None
+    if allow_network and progress is not None:
+        progress.resources((asset,))
     try:
-        acquired = await sources.acquire(asset, allow_network=False, on_progress=events.append if events is not None else None)
+        callback = progress.resource if allow_network and progress is not None else events.append if events is not None else None
+        acquired = await sources.acquire(asset, allow_network=allow_network, on_progress=callback)
     except OPTIONAL_INPUT_ERRORS as error:
         return None, str(error)
-    if progress is not None:
+    if progress is not None and not allow_network:
         progress.resources((asset,))
         for event in events:
             progress.resource(event)
@@ -128,7 +136,7 @@ async def _acquire_inputs(sources, plan, allow_network, progress):
         alternative = history.local_alternative
         if alternative is not None:
             if alternative not in acquired:
-                found, _ = await _try_local(sources, alternative, progress)
+                found, _ = await _try_optional(sources, alternative, progress)
                 if found is not None:
                     acquired[alternative] = found
             if alternative in acquired:
@@ -136,22 +144,34 @@ async def _acquire_inputs(sources, plan, allow_network, progress):
         required.append(history.required)
     required = tuple(dict.fromkeys(required))
     if progress is not None:
-        progress.resources(required)
+        progress.resources((*required, *plan.history_remotes.values()))
     callback = progress.resource if progress is not None else None
     for asset in required:
         if asset not in acquired:
             acquired[asset] = await sources.acquire(asset, allow_network=allow_network, on_progress=callback)
 
+    remote_files = {}
+    remotes = tuple(plan.history_remotes.items())
+    for offset in range(0, len(remotes), 4):
+        batch = remotes[offset:offset + 4]
+        outcomes = await asyncio.gather(*(
+            sources.acquire(asset, allow_network=allow_network, on_progress=callback) for _, asset in batch
+        ), return_exceptions=True)
+        for (name, _), result in zip(batch, outcomes, strict=True):
+            if isinstance(result, BaseException):
+                raise result
+            remote_files[name] = result.path
+
     gift_reason = plan.gift_reason
     if plan.gift_hub is not None:
         _, asset = plan.gift_hub
         if asset not in acquired:
-            gift, _ = await _try_local(sources, asset, progress)
+            gift, _ = await _try_optional(sources, asset, progress, allow_network=allow_network and sources.online_bootstrap)
             if gift is None:
                 gift_reason = "本机没有已验证的装扮礼包封面索引。"
             else:
                 acquired[asset] = gift
-    return acquired, gift_reason
+    return acquired, remote_files, gift_reason
 
 
 def _read_object(acquired):
@@ -189,7 +209,7 @@ def _cosmetic_result(sources, stock, plan, patches, acquired, members, gift_reas
     return None, {}, {HOME_BUNDLE_PREFIX + item["id"]: reason for item in definitions}
 
 
-def _patches(sources, stock, settings, plan, acquired, gift_reason):
+def _patches(sources, stock, settings, plan, acquired, remote_files, gift_reason):
     members = {name: sources.read_member(stock, name, acquired[asset]) for name, asset in plan.stock_members.items()}
 
     def read_history(asset):
@@ -201,7 +221,7 @@ def _patches(sources, stock, settings, plan, acquired, gift_reason):
     )
     weekly = weekly_patch(stock.index, members.__getitem__, enabled=settings["weeklySupply"])
     history = build_history_patch(
-        plan.window, stock.manifest_bytes, stock.raw_index, members.__getitem__,
+        plan.window, stock.manifest_bytes, stock.raw_index, members.__getitem__, remote_files=remote_files,
     ) if plan.window is not None else None
     crisis = crisis_patch(
         stock.index, members.__getitem__, lambda name: _read_object(acquired[plan.crisis[name]]),
@@ -238,11 +258,11 @@ async def build_resource_candidate(publications, sources, settings, *, allow_net
     callback = progress.resource if progress is not None else None
     stock = await sources.load_stock(allow_network=allow_network, on_progress=callback)
     plan = await run_file_operation(_plan_build, sources, stock, requested, window)
-    acquired, gift_reason = await _acquire_inputs(sources, plan, allow_network, progress)
+    acquired, remote_files, gift_reason = await _acquire_inputs(sources, plan, allow_network, progress)
 
     if progress is not None:
         progress.phase("compiling")
-    patches, members, effective = await run_file_operation(_patches, sources, stock, requested, plan, acquired, gift_reason)
+    patches, members, effective = await run_file_operation(_patches, sources, stock, requested, plan, acquired, remote_files, gift_reason)
     compilers = {**field_compilers(), **hub_compilers(), **cosmetic_compilers(), ACTIVITY_ASSET_MAP: ACTIVITY_ASSET_MAP_COMPILER}
     key, digests = await run_file_operation(_build_identity, stock, patches, members, compilers)
     cached = await run_file_operation(publications.cached_build, key)

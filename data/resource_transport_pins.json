@@ -34,7 +34,8 @@
     },
     "anon_131650c5b274aff0c7af4757296283ee.dat": {
       "sha256": "e8ccb7e7c03be44516e6f29b7f8999693a77f2b4940d087e28de6367230020ba",
-      "size": 53024
+      "size": 53024,
+      "cdnSha256": "8b2991f8e7fd9281fc24a87ccfbaa4ea155a9ee5695c014fd3301fa3754fef08"
     },
     "anon_13a134426a09b16067f1669fab81e044.dat": {
       "sha256": "66bac80212864370163ef41114836c50d4f21eb06a905e3dd77f59e30c86e486",
@@ -462,7 +463,8 @@
     },
     "anon_c43f29ece5d302ba5b24e1f1aee81907.dat": {
       "sha256": "5417bbf3c01fcf53f1b72df048324efd361a88d6ca10ec4862009965d45dcb5e",
-      "size": 409603
+      "size": 409603,
+      "cdnSha256": "9f24147f8adff8313e0acf98b63b09ed4a20cb74069f1b5d6ec96e7065bb6f81"
     },
     "anon_c6e4315c6a7136363f5000d3d25b5fa7.dat": {
       "sha256": "04cce1ac09465fd6e56894c19e484a2321460caa03f62cb996974806629c33db",
@@ -582,7 +584,8 @@
     },
     "anon_f5173da23ca89fea7e7e737c0b00f196.dat": {
       "sha256": "1ea91da0b7b5a3dccfab800998b69b6754fb92a0e5be32503e0331c096235760",
-      "size": 1686633
+      "size": 1686633,
+      "cdnSha256": "1111ef88a34d7e87e3e177ddfba5bdcdf56da7878d4a1b46b03611c9a629fc02"
     },
     "anon_f574488f13f4f3fcac96da87870e15dc.dat": {
       "sha256": "590dc9b2e171fd7659cb835773ca0ba9d7e749957c0f7891285b38e7706c3a00",

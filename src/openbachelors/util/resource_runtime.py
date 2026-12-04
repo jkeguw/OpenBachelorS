@@ -17,7 +17,7 @@ from .resource_patch_gacha import gacha_inputs
 from .resource_patch_rogue import BLACKFLOW_REPAIR, rogue_repair_input
 from .resource_publications import ResourcePublications
 from .resource_runtime_build import build_resource_candidate
-from .resource_runtime_sources import ResourceRuntimeSources
+from .resource_runtime_sources import ResourceRuntimeSources, online_bootstrap_enabled, packaged_cdn_input
 from .resource_runtime_state import resource_view
 
 
@@ -93,10 +93,12 @@ class OpeningResourceRuntime:
         else:
             settings = await self._prepare_saved_schedule(_legacy_settings(), initial=True)
         if not settings["crisis"]:
-            settings["crisis"] = await self._local_crisis_available()
+            settings["crisis"] = await self._crisis_available(allow_network=active is None and self.sources.online_bootstrap)
         if active is None or active.settings != settings:
             try:
-                candidate = await build_resource_candidate(self.publications, self.sources, settings)
+                candidate = await build_resource_candidate(
+                    self.publications, self.sources, settings, allow_network=active is None and self.sources.online_bootstrap,
+                )
             except ResourceUnavailable as error:
                 if active is None or settings["rogueRepair"] != active.settings["rogueRepair"]:
                     raise
@@ -107,12 +109,12 @@ class OpeningResourceRuntime:
         await self.jobs.recover()
         self.ready = True
 
-    async def _local_crisis_available(self):
+    async def _crisis_available(self, *, allow_network):
         if not opening_crisis_assets.active_season():
             return False
         try:
             for asset in crisis_archive_inputs().values():
-                await self.sources.acquire(asset, allow_network=False)
+                await self.sources.acquire(asset, allow_network=allow_network)
         except ResourceUnavailable:
             return False
         return True
@@ -122,18 +124,20 @@ class OpeningResourceRuntime:
         effective = {} if initial else settings["gachaSchedule"].copy()
         pending, checked = {}, {}
 
-        async def available(asset):
-            if asset not in checked:
+        async def available(asset, *, allow_network=False):
+            key = asset, allow_network
+            if key not in checked:
                 try:
-                    await self.sources.acquire(asset, allow_network=False)
+                    await self.sources.acquire(asset, allow_network=allow_network)
                 except ResourceUnavailable:
-                    checked[asset] = False
+                    checked[key] = False
                 else:
-                    checked[asset] = True
-            return checked[asset]
+                    checked[key] = True
+            return checked[key]
 
         if desired:
-            stock = await self.sources.load_stock(allow_network=False)
+            online = initial and self.sources.online_bootstrap
+            stock = await self.sources.load_stock(allow_network=online)
             for pool_id, mode in desired.items():
                 names, histories = gacha_inputs({pool_id: mode}, stock.manifest, stock.index)
                 inputs = [self.sources.input_for_member(stock, name) for name in names]
@@ -141,7 +145,7 @@ class OpeningResourceRuntime:
                     if history.local_alternative is None or not await available(history.local_alternative):
                         inputs.append(history.required)
                 for asset in inputs:
-                    if not await available(asset):
+                    if not await available(asset, allow_network=online):
                         pending[pool_id] = mode
                         break
                 else:
@@ -266,6 +270,17 @@ class OpeningResourceRuntime:
             raise HTTPException(404 if local_only else 503, str(error)) from error
         return result.path
 
+    async def download_packaged(self, version, filename, *, local_only):
+        catalog = runtime_assets.packaged_assets(runtime_assets.SIDE_STORY_RESOURCES.absolute())
+        row = catalog.get(f"{version}/{filename}")
+        if row is None or "cdnVersion" not in row:
+            return None
+        try:
+            result = await self.sources.acquire(packaged_cdn_input(row), allow_network=not local_only)
+        except ResourceUnavailable as error:
+            raise HTTPException(404 if local_only else 503, str(error)) from error
+        return result.path
+
 
 def runtime_for_app(app):
     embedded = getattr(app.state, "obc_embedded_runtime", False)
@@ -274,7 +289,7 @@ def runtime_for_app(app):
         return None
     if gacha_schedule.base_client_version() != "2.8.01" or not gacha_schedule.schedule_supported():
         return None
-    if not embedded and os.environ.get("OBS_RESOURCE_MANAGER") != "1":
+    if not embedded and not (os.environ.get("OBS_RESOURCE_MANAGER") == "1" or online_bootstrap_enabled()):
         return None
     roots = runtime_assets.read_roots()
     if embedded and (roots[0].release is None or roots[0].generated is None):

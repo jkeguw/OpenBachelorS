@@ -19,6 +19,7 @@ from .resource_inputs import (
 V080_VERSION = "26-11-27-15-06-12-14016618"
 V080_MANIFEST_SHA256 = "90b057306537d43bfbda48d8616a071e04453ca00412c9e63d6110065bb416bb"
 TRANSPORT_PINS = Path("data/resource_transport_pins.json")
+DELIVERY_CONFIG = Path("data/resource_delivery.json")
 OFFICIAL_ANDROID = RemoteSource("official", "https://ak.hycdn.cn/assetbundle/official/{platform}/assets/{version}/{filename}")
 
 
@@ -28,6 +29,20 @@ class ResourceStock:
     raw_index: bytes
     manifest: stock_base.Manifest
     index: stock_base.StockIndex
+
+
+def online_bootstrap_enabled():
+    try:
+        return json.loads(DELIVERY_CONFIG.read_bytes())["bootstrap"] == "cdn"
+    except FileNotFoundError:
+        return False
+
+
+def packaged_cdn_input(row):
+    return AssetInput(
+        "Android", row["cdnVersion"], Path(row["path"]).name,
+        transport=(Digest("sha256", row["sha256"], row["bytes"]),), transport_size=row["bytes"],
+    )
 
 
 def _mirrors(configured):
@@ -47,14 +62,17 @@ def _transport_pins(path):
     data = json.loads(path.read_bytes())
     if data["version"] != V080_VERSION or data["manifestSha256"] != V080_MANIFEST_SHA256:
         raise InvalidResource("Resource transport pins do not match the verified base manifest")
-    return {name: Digest("sha256", row["sha256"], row["size"]) for name, row in data["files"].items()}
+    return {
+        name: tuple(Digest("sha256", row[key], row["size"]) for key in ("sha256", "cdnSha256") if key in row)
+        for name, row in data["files"].items()
+    }
 
 
 def _pinned_transport(version, filename, size):
     if version != V080_VERSION:
         return None
     pin = _transport_pins(TRANSPORT_PINS.resolve()).get(filename)
-    if pin is not None and pin.size != size:
+    if pin is not None and any(digest.size != size for digest in pin):
         raise InvalidResource(f"Transport size does not match its pin: {filename}")
     return pin
 
@@ -90,6 +108,11 @@ class ResourceRuntimeSources:
         stock_root = os.environ.get("OBS_RESOURCE_STOCK_ROOT") if stock_root is None else stock_root
         self.stock_root = Path(stock_root).resolve() if stock_root else None
         self.roots = runtime_assets.read_roots() if roots is None else tuple(roots)
+        self.online_bootstrap = online_bootstrap_enabled()
+        self.retained_caches = tuple(
+            ResourceCache(root.generated / "resource-manager" / "cache")
+            for root in self.roots[1:] if root.generated is not None
+        )
 
     def _local_candidates(self, asset):
         relative = f"{asset.version}/{asset.filename}"
@@ -124,7 +147,7 @@ class ResourceRuntimeSources:
         if allow_network and cache.client is None:
             cache = ResourceCache(cache.root, get_httpx_client())
         return await cache.acquire(
-            asset, local=local, remotes=(*self.mirrors, OFFICIAL_ANDROID),
+            asset, local=local, retained=self.retained_caches, remotes=(*self.mirrors, OFFICIAL_ANDROID),
             allow_network=allow_network, on_progress=on_progress,
         )
 
@@ -160,7 +183,7 @@ class ResourceRuntimeSources:
         pin = _pinned_transport(self.base_version, filename, entry["totalSize"])
         if pin is None:
             raise InvalidResource(f"No verified transport identity for base member: {name}")
-        return AssetInput("Android", self.base_version, filename, transport=(pin,), transport_size=pin.size)
+        return AssetInput("Android", self.base_version, filename, transport=pin, transport_size=entry["totalSize"])
 
     def input_for_member(self, stock, name):
         return self._input_for_member(name, _manifest_entry(stock, name))
@@ -169,7 +192,8 @@ class ResourceRuntimeSources:
         if len(entry["md5"]) != 32:
             pin = _pinned_transport(self.base_version, get_asset_filename(name), entry["totalSize"])
             contents = acquired.path.read_bytes()
-            if pin is None or acquired.ref.kind != "transport" or (sha256(contents).hexdigest(), len(contents)) != (pin.value, pin.size):
+            digest = Digest("sha256", sha256(contents).hexdigest(), len(contents))
+            if pin is None or acquired.ref.kind != "transport" or digest not in pin:
                 raise InvalidResource(f"Base member needs its verified transport: {name}")
             member = _read_archive_member(BytesIO(contents), name)
         elif acquired.ref.kind == "transport":
@@ -195,7 +219,7 @@ class ResourceRuntimeSources:
                 digest = Digest("md5", member.md5, member.size)
             else:
                 if pin := _pinned_transport(version, filename, download.size):
-                    return AssetInput("Android", version, filename, transport=(pin,), transport_size=download.size)
+                    return AssetInput("Android", version, filename, transport=pin, transport_size=download.size)
                 raise InvalidResource(f"Missing a complete digest for {member.name} in {filename}")
             members.append((member.name, digest))
         if not members:
