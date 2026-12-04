@@ -3,6 +3,8 @@ import random
 
 from ..const.filepath import BUILDING_DATA, TMPL_JSON
 from .const_json_loader import const_json_loader
+from .opening_base_efficiency import base_multiplier
+from .opening_base_visits import INFO_SHARE_BASE_END, info_share_duration, info_share_window
 from .opening_building import building_error, opening_building_available
 from .opening_clue_transfer import publish_opening_clue, reconcile_opening_clue_transfers, take_opening_clues
 from .opening_mission import copy_mission_state, opening_mission_day
@@ -10,7 +12,6 @@ from .opening_social import get_opening_public_uid
 
 
 CLUE_TYPES = ("RHINE", "PENGUIN", "BLACKSTEEL", "URSUS", "GLASGOW", "KJERAG", "RHODES")
-DAY_SECONDS = 24 * 3600
 MEETING_CLOCK = "opening_meeting_clock"
 
 
@@ -100,6 +101,7 @@ def sync_opening_meeting(player_data, timestamp, slot_ids=None):
     data = config["meetingData"]
     speed = data["phases"][slot["level"] - 1]["gatheringSpeed"]
     speed *= 1 + data["basicSpeedBuff"] * focused
+    speed *= base_multiplier(player_data)
     if day > clock["day"]:
         clock["day"] = day
         if operating:
@@ -108,8 +110,14 @@ def sync_opening_meeting(player_data, timestamp, slot_ids=None):
     production_time = max(saved["lastUpdateTime"], timestamp)
     elapsed = production_time - saved["lastUpdateTime"]
     stopped_at = {}
+    # The client stores whole points, so carry fractions between syncs in the save.
+    remainder = clock.get("workRemainder", 0)
     if has_clock and reserved is None and saved["state"] == 1 and saved["speed"] > 0 and saved["processPoint"] > 0:
-        remaining -= round(elapsed * saved["speed"])
+        work = round(elapsed * saved["speed"] + remainder, 6)
+        whole_work = int(work)
+        remaining -= whole_work
+        initial_remainder = remainder
+        remainder = round(work - whole_work, 6)
         completed = 0
         while remaining <= 0:
             clue = new_opening_clue(player_data, clock, timestamp, workers)
@@ -118,7 +126,7 @@ def sync_opening_meeting(player_data, timestamp, slot_ids=None):
             if len(stock) >= cap:
                 clock["reserved"] = clue
                 reserved = clue
-                points = saved["processPoint"] + (completed - 1) * target
+                points = saved["processPoint"] - initial_remainder + (completed - 1) * target
                 stopped_at[slot_id] = min(timestamp, saved["lastUpdateTime"] + ceil(points / saved["speed"]))
                 break
             stock.append(clue)
@@ -126,12 +134,17 @@ def sync_opening_meeting(player_data, timestamp, slot_ids=None):
             player_data["status"]["socialPoint"] += 20 * completed
 
     running = operating and reserved is None
+    if remainder and reserved is None:
+        clock["workRemainder"] = remainder
+    else:
+        remainder = 0
+        clock.pop("workRemainder", None)
     values = {
         "state": int(running),
         "speed": speed if running else 0,
         "processPoint": remaining if reserved is None else 0,
         "lastUpdateTime": production_time,
-        "completeWorkTime": production_time + ceil(remaining / speed) if running else -1,
+        "completeWorkTime": production_time + ceil((remaining - remainder) / speed) if running else -1,
     }
     if stock != room["ownStock"].copy():
         room["ownStock"] = stock
@@ -139,8 +152,14 @@ def sync_opening_meeting(player_data, timestamp, slot_ids=None):
         if key not in saved or saved[key] != value:
             room[key] = value
     info = room["infoShare"]
-    if info["ts"] and info["ts"] <= timestamp and not info["reward"]:
-        info["reward"] = 1
+    if info["ts"] and not info["reward"]:
+        _, end, party_id = info_share_window(player_data, info, timestamp)
+        if end != info["ts"]:
+            # Visitor receipts retain the unaccelerated end as the identity of the exchange.
+            extra[INFO_SHARE_BASE_END] = party_id
+            info["ts"] = end
+        if end <= timestamp:
+            info["reward"] = 1
     return stopped_at
 
 
@@ -279,7 +298,7 @@ def start_opening_info_share(player_data, timestamp):
             room[field] = remaining
     for kind in CLUE_TYPES:
         del board[kind]
-    info["ts"] = timestamp + DAY_SECONDS
+    info["ts"] = timestamp + info_share_duration()
     info["reward"] = 0
     sync_opening_meeting(player_data, timestamp)
     return {}
@@ -294,4 +313,5 @@ def claim_opening_info_share(player_data, timestamp):
         player_data["status"]["socialPoint"] += 210
         info["ts"] = 0
         info["reward"] = 0
+        player_data.extra_save.save_obj.pop(INFO_SHARE_BASE_END, None)
     return {"list": []}

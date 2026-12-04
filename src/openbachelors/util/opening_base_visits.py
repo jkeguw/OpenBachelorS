@@ -1,5 +1,6 @@
 from ..const.filepath import BUILDING_DATA, RES_EXCEL_DIRPATH
 from .const_json_loader import const_json_loader
+from .opening_base_efficiency import load_base_efficiency
 from .opening_building import building_error, opening_building_available
 from .opening_mission import copy_mission_state, opening_mission_day, record_opening_mission_progress
 
@@ -9,6 +10,7 @@ PARTY_REWARDS = "opening_party_visit_credit"
 BOARD_CLAIMS = "opening_board_claims"
 CREDIT_DAY = "opening_credit_day"
 CLUE_DATA = RES_EXCEL_DIRPATH + "clue_data.json"
+INFO_SHARE_BASE_END = "opening_info_share_base_end"
 PARTY_BONUS = 30
 PARTY_DAILY_LIMIT = 10
 
@@ -26,15 +28,33 @@ def built_visit_meeting(profile):
     return None
 
 
-def info_share_end(profile):
+def info_share_duration():
+    return const_json_loader[CLUE_DATA]["communicationDuration"]
+
+
+def info_share_id(profile, info):
+    end = info["ts"]
+    return profile.extra_save.save_obj.get(INFO_SHARE_BASE_END, end) if end else 0
+
+
+def info_share_window(profile, info, timestamp):
+    party_id = info_share_id(profile, info)
+    if not party_id:
+        return 0, 0, 0
+    duration = info_share_duration()
+    start = party_id - duration
+    end = info["ts"]
+    if not info["reward"]:
+        end = load_base_efficiency().effective_through(timestamp).finish_at(start, duration)
+    return start, end, party_id
+
+
+def active_info_share(profile, timestamp):
     room = built_visit_meeting(profile)
-    return room["infoShare"]["ts"] if room is not None else 0
-
-
-def active_info_share_end(profile, timestamp):
-    end = info_share_end(profile)
-    duration = const_json_loader[CLUE_DATA]["communicationDuration"]
-    return end if end - duration <= timestamp < end else 0
+    if room is None:
+        return 0, 0
+    start, end, party_id = info_share_window(profile, room["infoShare"], timestamp)
+    return (end, party_id) if start <= timestamp < end else (0, 0)
 
 
 def week_start_day(day):
@@ -49,7 +69,7 @@ def visitor_receipts(state, uid, timestamp):
     ]
 
 
-def record_opening_visit(state, host, visitor, player_data, meeting, party_end, timestamp):
+def record_opening_visit(state, host, visitor, player_data, meeting, party_id, timestamp):
     day = opening_mission_day(timestamp)
     visits = state.setdefault(VISITS, {})
     oldest_day = week_start_day(day) - 7
@@ -61,7 +81,7 @@ def record_opening_visit(state, host, visitor, player_data, meeting, party_end, 
         change = (
             timestamp > previous["ts"]
             or (meeting and not previous["board"])
-            or (party_end and party_end != previous["partyEnd"])
+            or (party_id and party_id != previous["partyEnd"])
         )
         if not change:
             return False
@@ -69,7 +89,7 @@ def record_opening_visit(state, host, visitor, player_data, meeting, party_end, 
         if meeting and not previous["board"]:
             previous["board"] = True
             previous["boardTs"] = timestamp
-        previous["partyEnd"] = party_end or previous["partyEnd"]
+        previous["partyEnd"] = party_id or previous["partyEnd"]
     else:
         status = player_data["status"]
         skin = player_data["nameCardStyle"]["skin"]
@@ -78,7 +98,7 @@ def record_opening_visit(state, host, visitor, player_data, meeting, party_end, 
         records.append({
             "uid": visitor, "day": day, "firstTs": timestamp, "ts": timestamp,
             "board": meeting, "boardTs": timestamp if meeting else 0,
-            "partyEnd": party_end, "emoji": None, "emojiTs": 0,
+            "partyEnd": party_id, "emoji": None, "emojiTs": 0,
             "card": {
                 **{key: status[key] for key in ("nickName", "nickNumber", "level", "secretary", "secretarySkinId")},
                 "secretarySkinSp": status["secretarySkinSp"] if "secretarySkinSp" in status else False,
@@ -91,9 +111,9 @@ def record_opening_visit(state, host, visitor, player_data, meeting, party_end, 
     return True
 
 
-def visited_opening_party(state, host, visitor, party_end, timestamp):
-    return bool(party_end) and any(
-        record["uid"] == visitor and record["partyEnd"] == party_end
+def visited_opening_party(state, host, visitor, party_id, timestamp):
+    return bool(party_id) and any(
+        record["uid"] == visitor and record["partyEnd"] == party_id
         for record in visitor_receipts(state, host, timestamp)
     )
 
@@ -117,8 +137,8 @@ def record_opening_visit_emoji(state, host, visitor, emoji, timestamp):
     return {"nextTs": timestamp + cooldown}, True
 
 
-def award_opening_party_visit(player_data, host, party_end, timestamp):
-    if not party_end:
+def award_opening_party_visit(player_data, host, party_id, timestamp):
+    if not party_id:
         return []
     sync_opening_credit_day(player_data, timestamp)
     day = opening_mission_day(timestamp)
@@ -127,20 +147,21 @@ def award_opening_party_visit(player_data, host, party_end, timestamp):
     if day > receipt["day"]:
         receipt["day"] = day
         receipt["count"] = 0
-    if day != receipt["day"] or receipt["count"] >= PARTY_DAILY_LIMIT or receipt["received"].get(host) == party_end:
+    if day != receipt["day"] or receipt["count"] >= PARTY_DAILY_LIMIT or receipt["received"].get(host) == party_id:
         return []
     receipt["received"] = {uid: end for uid, end in receipt["received"].items() if end > timestamp}
-    receipt["received"][host] = party_end
+    receipt["received"][host] = party_id
     receipt["count"] += 1
     player_data["status"]["socialPoint"] += PARTY_BONUS
     return credit_rewards(PARTY_BONUS)
 
 
 def opening_party_visitor_count(player_data, state, uid, timestamp):
-    party_end = info_share_end(player_data)
+    room = built_visit_meeting(player_data)
+    party_id = info_share_id(player_data, room["infoShare"]) if room is not None else 0
     visitors = {
         record["uid"] for record in visitor_receipts(state, uid, timestamp)
-        if party_end and record["partyEnd"] == party_end
+        if party_id and record["partyEnd"] == party_id
     }
     return {"num": len(visitors)}
 

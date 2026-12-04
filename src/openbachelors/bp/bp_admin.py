@@ -19,15 +19,19 @@ from ..const.filepath import CHARACTER_TABLE
 from ..util import admin_backup, admin_gacha, admin_graduation, admin_mail, admin_players, admin_shop_bundles
 from ..util import gacha_bundle, gacha_history, gacha_linkage_asset, gacha_schedule, gacha_shop_bundle
 from ..util import opening_assist, opening_weekly_supply, runtime_assets, stock_base
+from ..util.faketime import faketime
 from ..util.resource_runtime_state import active_resources, resource_runtime, resource_view
+from ..util.resource_inputs import acquisition_lock, run_file_operation
 from ..util.const_json_loader import const_json_loader
 from ..util.gacha_schedule import SHOP_CLIENT_TABLE
 from ..util.helper import get_asset_filename, get_httpx_client, is_valid_asset_filename
+from ..util.opening_base_efficiency import BASE_EFFICIENCY_PATH, MAX_BASE_MULTIPLIER, load_base_efficiency
 from ..util.opening_drop_refresh import (
     DropRefreshError, can_refresh_drops, drop_refresh_status, refresh_drop_snapshot,
 )
 from ..util.opening_draw_history import DRAW_HISTORY_LIMIT, group_draw_history, list_draw_history
 from ..util.opening_drops import STAGE_DROPS_PATH, load_stage_drop_multiplier
+from ..util.opening_recruitment import RECRUIT_SETTINGS_PATH, load_guaranteed_senior_tags
 from ..util.opening_shop_diagnostics import shop_overlay_items
 from ..util.opening_side_story import side_story_missing_stages
 from ..util.opening_side_story_frozen import frozen_snapshot_for_activity
@@ -105,6 +109,14 @@ class StageDropDraft(BaseModel):
 
 class TrustDraft(BaseModel):
     multiplier: FiniteFloat = Field(ge=0, le=100_000, strict=True)
+
+
+class BaseEfficiencyDraft(BaseModel):
+    multiplier: FiniteFloat = Field(ge=1, le=MAX_BASE_MULTIPLIER, strict=True)
+
+
+class RecruitSettingsDraft(BaseModel):
+    enabled: StrictBool
 
 
 class WeeklySupplyDraft(BaseModel):
@@ -211,6 +223,46 @@ async def update_trust_settings(draft: TrustDraft):
     except OSError as error:
         logger.warning("Could not save trust settings: %s", error)
         raise HTTPException(status_code=500, detail="保存信赖获取倍率失败。") from error
+    return settings
+
+
+@router.get("/api/base-efficiency")
+async def base_efficiency_settings():
+    return {"multiplier": load_base_efficiency().configured_multiplier}
+
+
+@router.put("/api/base-efficiency")
+async def update_base_efficiency_settings(draft: BaseEfficiencyDraft):
+    try:
+        async with acquisition_lock(BASE_EFFICIENCY_PATH.with_suffix(".lock")):
+            current = load_base_efficiency()
+            updated = current.with_multiplier(int(faketime()), draft.multiplier)
+            if updated != current:
+                await run_file_operation(
+                    gacha_schedule.write_atomic, BASE_EFFICIENCY_PATH,
+                    json.dumps({"changes": updated.changes}).encode(),
+                )
+    except OSError as error:
+        logger.warning("Could not save base efficiency settings: %s", error)
+        raise HTTPException(status_code=500, detail="保存基建时间倍率失败。") from error
+    return {"multiplier": updated.configured_multiplier}
+
+
+@router.get("/api/recruit-settings")
+async def recruit_settings():
+    return {"enabled": load_guaranteed_senior_tags()}
+
+
+@router.put("/api/recruit-settings")
+async def update_recruit_settings(draft: RecruitSettingsDraft):
+    settings = draft.model_dump()
+    try:
+        await asyncio.to_thread(
+            gacha_schedule.write_atomic, RECRUIT_SETTINGS_PATH, json.dumps(settings).encode()
+        )
+    except OSError as error:
+        logger.warning("Could not save recruitment settings: %s", error)
+        raise HTTPException(status_code=500, detail="保存公开招募设置失败。") from error
     return settings
 
 
@@ -485,6 +537,7 @@ def pool_schedule_response(schedule):
 async def overlays():
     from ..util.opening_drops import drop_calibration_overlay_items
     from ..util.opening_home_cosmetic_assets import home_cosmetic_overlay_items
+    from .bp_gacha import opening_recruit_tag_overlay_items
 
     active = active_resources()
     configured = active.settings["gachaSchedule"] if active else await asyncio.to_thread(gacha_schedule.load_configured_schedule)
@@ -495,6 +548,7 @@ async def overlays():
                      for pool_id in sorted(active.settings.get("gachaPending", {})))
     local_items = await asyncio.to_thread(
         lambda: side_story_missing_stages() + shop_overlay_items() + drop_calibration_overlay_items()
+        + opening_recruit_tag_overlay_items()
     )
     for item in local_items:
         stock_base.log_off(item["id"], item["reason"])

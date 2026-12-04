@@ -2,6 +2,7 @@ from math import ceil
 
 from ..const.filepath import BUILDING_DATA
 from .const_json_loader import const_json_loader
+from .opening_base_efficiency import base_multiplier
 
 
 def sync_opening_hire(player_data, timestamp, slot_ids=None):
@@ -14,13 +15,13 @@ def sync_opening_hire(player_data, timestamp, slot_ids=None):
     slots = building["roomSlots"]
     for slot_id, room in rooms["HIRE"]:
         if slot_id in slots and (slot_ids is None or slot_id in slot_ids):
-            stopped_at = update_opening_hire(building, slots[slot_id], room, timestamp)
+            stopped_at = update_opening_hire(building, slots[slot_id], room, timestamp, base_multiplier(player_data))
             if stopped_at is not None:
                 stopped[slot_id] = stopped_at
     return stopped
 
 
-def update_opening_hire(building, slot, room, timestamp):
+def update_opening_hire(building, slot, room, timestamp, multiplier=1):
     data = const_json_loader[BUILDING_DATA]
     hire = data["hireData"]
     phase = hire["phases"][slot["level"] - 1]
@@ -30,7 +31,7 @@ def update_opening_hire(building, slot, room, timestamp):
     chars = building["chars"]
     workers = [chars[str(char_id)] for char_id in staff if str(char_id) in chars]
     focused = sum(worker["ap"] > data["tiredApThreshold"] for worker in workers)
-    speed = phase["resSpeed"] * (1 + hire["basicSpeedBuff"] * focused)
+    speed = phase["resSpeed"] * (1 + hire["basicSpeedBuff"] * focused) * multiplier
     saved = room.copy()
     last_update = saved.get("lastUpdateTime", timestamp)
     timestamp = max(timestamp, last_update)

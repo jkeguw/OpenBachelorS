@@ -4,6 +4,7 @@ from ..const.filepath import BUILDING_DATA, CHARACTER_TABLE, CHAR_PATCH_TABLE
 from .const_json_loader import const_json_loader
 from .faketime import faketime
 from .opening_base_decor import refresh_opening_room_comfort
+from .opening_base_efficiency import load_base_efficiency
 from .opening_base_trust import sync_opening_trust
 from .opening_building import (
     advance_opening_factory,
@@ -27,12 +28,74 @@ from .opening_workshop import roll_opening_workshop_byproducts
 
 
 ROOM_UPGRADES = "opening_room_upgrades"
+ROOM_UPGRADE_TIMERS = "opening_room_upgrade_timers"
 TRAINING = "opening_training"
 FUNCTIONAL_CATEGORIES = {"OUTPUT", "FUNCTION", "CUSTOM"}
 DIRECT_TRAINING_SKILLS = {
     "train_spd", "train_spd&profession", "train_spd&profession2", "train_spd&profession3",
     "train_spd_doubleProf", "train_spd_doubleProf2", "train_spd_doubleProf3",
 }
+
+
+def sync_opening_facility_timers(player_data, timestamp, efficiency):
+    extra = player_data.extra_save.save_obj
+    if efficiency.changes:
+        first_change = efficiency.changes[0][0]
+        slots = player_data["building"]["roomSlots"]
+        timers = extra.get(ROOM_UPGRADE_TIMERS, {})
+        for slot_id in extra.get(ROOM_UPGRADES, {}):
+            if slot_id not in slots or slots[slot_id]["state"] != 1:
+                continue
+            slot = slots[slot_id]
+            deadline = slot["completeConstructTime"]
+            timer = timers.get(slot_id)
+            if timer is None:
+                if deadline <= first_change:
+                    continue
+                # Existing upgrades had already progressed at 1× up to the first change.
+                timer = (first_change, deadline - first_change)
+                extra.setdefault(ROOM_UPGRADE_TIMERS, {})[slot_id] = timer
+            new_deadline = efficiency.finish_at(*timer)
+            if deadline != new_deadline:
+                slot["completeConstructTime"] = new_deadline
+
+    stopped_at = {}
+    for slot_id, training in extra.get(TRAINING, {}).items():
+        if efficiency.changes and training["completeTs"] > efficiency.changes[0][0]:
+            sync_specialization_timer(player_data, slot_id, training, timestamp, efficiency)
+        if training["completeTs"] <= timestamp:
+            stopped_at[slot_id] = training["completeTs"]
+    return stopped_at
+
+
+def sync_specialization_timer(player_data, slot_id, training, timestamp, efficiency):
+    rooms = player_data["building"]["rooms"]
+    if "TRAINING" not in rooms or slot_id not in rooms["TRAINING"]:
+        return
+    room = rooms["TRAINING"][slot_id]
+    trainee = room["trainee"]
+    if timestamp < room["lastUpdateTime"]:
+        return
+    started_at, initial_points, base_speed = training.setdefault("clock", (
+        room["lastUpdateTime"], trainee["processPoint"], trainee["speed"],
+    ))
+    deadline = efficiency.finish_at(started_at, initial_points / base_speed)
+    reference = min(timestamp, deadline)
+    effective_speed = base_speed * efficiency.multiplier_at(reference)
+    if deadline != training["completeTs"]:
+        char = player_data["troop"]["chars"][str(training["trainee"])]
+        node = char["tmpl"][training["form"]] if training["form"] else char
+        skills = node["skills"].copy()
+        skills[training["skillIndex"]]["completeUpgradeTime"] = deadline
+        node["skills"] = skills
+        room["completeWorkTime"] = deadline
+        training["completeTs"] = deadline
+    elif effective_speed == trainee["speed"]:
+        return
+    remaining = initial_points - efficiency.work_between(started_at, reference) * base_speed
+    room["lastUpdateTime"] = reference
+    trainee["processPoint"] = ceil(max(0, round(remaining, 6)))
+    trainee["speed"] = effective_speed
 
 
 def start_opening_room_upgrade(player_data, slot_id, target_level, timestamp):
@@ -93,7 +156,7 @@ def start_opening_room_upgrade(player_data, slot_id, target_level, timestamp):
         update_trading_room(player_data, slot, room, timestamp)
     elif room_id == "RECYCLE":
         room = building["rooms"][room_id][slot_id]
-        update_recycle_room(player_data, slot, room, timestamp)
+        update_recycle_room(player_data, slot, room, timestamp, slot_id=slot_id)
     elif room_id == "HIRE":
         sync_opening_hire(player_data, timestamp, {slot_id})
     elif room_id == "MEETING":
@@ -106,13 +169,18 @@ def start_opening_room_upgrade(player_data, slot_id, target_level, timestamp):
     elif room_id == "TRADING":
         update_trading_room(player_data, slot, room, timestamp)
     elif room_id == "RECYCLE":
-        update_recycle_room(player_data, slot, room, timestamp)
+        update_recycle_room(player_data, slot, room, timestamp, slot_id=slot_id)
     elif room_id == "HIRE":
         sync_opening_hire(player_data, timestamp, {slot_id})
     elif room_id == "MEETING":
         sync_opening_meeting(player_data, timestamp, {slot_id})
-    slot["completeConstructTime"] = timestamp + max(1, cost["time"])
-    player_data.extra_save.save_obj.setdefault(ROOM_UPGRADES, {})[slot_id] = target_level
+    extra = player_data.extra_save.save_obj
+    efficiency = load_base_efficiency().effective_through(timestamp)
+    work = max(1, cost["time"])
+    slot["completeConstructTime"] = efficiency.finish_at(timestamp, work)
+    if efficiency.changes:
+        extra.setdefault(ROOM_UPGRADE_TIMERS, {})[slot_id] = (timestamp, work)
+    extra.setdefault(ROOM_UPGRADES, {})[slot_id] = target_level
     return {"result": 0}
 
 
@@ -145,7 +213,7 @@ def finish_opening_room_upgrade(player_data, slot_id, target_level, timestamp):
         update_trading_room(player_data, slot, room, timestamp)
     elif room_id == "RECYCLE":
         room = building["rooms"][room_id][slot_id]
-        update_recycle_room(player_data, slot, room, timestamp)
+        update_recycle_room(player_data, slot, room, timestamp, slot_id=slot_id)
     elif room_id == "HIRE":
         sync_opening_hire(player_data, timestamp, {slot_id})
     elif room_id == "MEETING":
@@ -153,6 +221,11 @@ def finish_opening_room_upgrade(player_data, slot_id, target_level, timestamp):
     elif room_id in ("DORMITORY", "PRIVATE"):
         refresh_opening_room_comfort(building, slot_id)
     del upgrades[slot_id]
+    extra = player_data.extra_save.save_obj
+    timers = extra.get(ROOM_UPGRADE_TIMERS, {})
+    timers.pop(slot_id, None)
+    if not timers:
+        extra.pop(ROOM_UPGRADE_TIMERS, None)
     return {"result": 0}
 
 
@@ -283,15 +356,21 @@ def start_opening_specialization(player_data, skill_index, timestamp):
         return building_error("Not enough training materials")
     prepare_opening_training(player_data, slot_id, staffing)
     speed, bonus = specialization_speed(player_data, staffing, definition["profession"])
-    end = timestamp + ceil(condition["lvlUpTime"] / speed)
+    efficiency = load_base_efficiency().effective_through(timestamp)
+    points = condition["lvlUpTime"]
+    end = efficiency.finish_at(timestamp, points / speed)
     skill["completeUpgradeTime"] = end
     node["skills"] = skills
-    player_data.extra_save.save_obj.setdefault(TRAINING, {})[slot_id] = {
+    training = {
         "trainee": trainee_id,
         "form": char["currentTmpl"] if "currentTmpl" in char else None,
         "skillIndex": skill_index,
         "completeTs": end,
     }
+    if efficiency.changes:
+        training["clock"] = (timestamp, points, speed)
+    ongoing[slot_id] = training
+    player_data.extra_save.save_obj[TRAINING] = ongoing
     room["state"] = 1
     room["lastUpdateTime"] = timestamp
     room["completeWorkTime"] = end
@@ -301,8 +380,9 @@ def start_opening_specialization(player_data, skill_index, timestamp):
     trainee = room["trainee"]
     trainee["state"] = 1
     trainee["targetSkill"] = skill_index
-    trainee["processPoint"] = condition["lvlUpTime"]
-    trainee["speed"] = speed
+    trainee["processPoint"] = points
+    multiplier = efficiency.multiplier_at(timestamp)
+    trainee["speed"] = speed if multiplier == 1 else speed * multiplier
     return {"result": 0}
 
 

@@ -1,9 +1,11 @@
 from ..const.filepath import BUILDING_DATA
 from .const_json_loader import const_json_loader
+from .opening_base_efficiency import base_multiplier
 from .opening_guide import opening_items
 
 
 ACTIVE_MORALE_CHARS = "opening_workforce_active_chars"
+FRACTIONAL_MORALE = "opening_workforce_fractional_morale"
 MAX_MORALE = 24 * 360000
 PRODUCTIVE_ROOMS = {"MANUFACTURE", "TRADING", "HIRE", "RECYCLE", "MEETING", "TRAINING"}
 TEAM_DISCOUNTS = {
@@ -12,7 +14,7 @@ TEAM_DISCOUNTS = {
 }
 
 
-def workforce_rates(building):
+def workforce_rates(building, timestamp):
     config = const_json_loader[BUILDING_DATA]
     chars = building["chars"]
     rooms = building["rooms"]
@@ -46,6 +48,10 @@ def workforce_rates(building):
                 continue
             if room_type in PRODUCTIVE_ROOMS and rooms[room_type][slot_id]["state"] != 1:
                 continue
+            if room_type == "TRAINING":
+                deadline = rooms[room_type][slot_id]["completeWorkTime"]
+                if 0 <= deadline <= timestamp:
+                    continue
             team_discount = 0
             if room_type in TEAM_DISCOUNTS:
                 awake = sum(chars[char_id]["ap"] > threshold for char_id in staff)
@@ -65,6 +71,7 @@ def sync_workforce(player_data, timestamp, stopped_at=None):
     stopped_at = stopped_at or {}
     extra = player_data.extra_save.save_obj
     chars = building["chars"]
+    fractions = {char_id: progress for char_id, progress in extra.get(FRACTIONAL_MORALE, {}).items() if char_id in chars}
     previous = extra.get(ACTIVE_MORALE_CHARS)
     if previous is None:
         # Existing profiles start at their saved morale on first use.
@@ -73,25 +80,43 @@ def sync_workforce(player_data, timestamp, stopped_at=None):
         affected = {char_id for char_id in previous if char_id in chars}
         for char_id in affected:
             char = chars[char_id]
-            rate = char["changeScale"]
+            rate, remainder = fractions.get(char_id, (char["changeScale"], 0))
             cutoff = stopped_at.get(char["roomSlotId"]) if rate < 0 else None
             end = min(timestamp, cutoff) if cutoff is not None else timestamp
             elapsed = end - char["lastApAddTime"]
             if elapsed > 0 and rate:
                 ap = char["ap"]
-                new_ap = min(MAX_MORALE, max(0, ap + elapsed * rate))
+                change, fraction = divmod(round(remainder + elapsed * rate, 9), 1)
+                exact_ap = ap + int(change)
+                new_ap = min(MAX_MORALE, max(0, exact_ap))
+                fraction = round(fraction, 9) if 0 <= exact_ap < MAX_MORALE else 0
                 if ap != new_ap:
                     char["ap"] = new_ap
+                if fraction != remainder:
+                    fractions[char_id] = (rate, fraction)
+                if ap != new_ap or fraction != remainder:
                     char["lastApAddTime"] = timestamp
             if cutoff is not None and char["lastApAddTime"] < timestamp:
                 char["lastApAddTime"] = timestamp
 
-    rates = workforce_rates(building)
+    rates = workforce_rates(building, timestamp)
+    multiplier = base_multiplier(player_data)
     for char_id in affected | rates.keys():
         char = chars[char_id]
-        rate = rates.get(char_id, 0)
-        old_rate = char["changeScale"]
+        rate = round(rates.get(char_id, 0) * multiplier, 9)
+        old_rate, remainder = fractions.get(char_id, (char["changeScale"], 0))
+        # The client projects integer rates while the server retains exact progress.
+        wire_rate = round(rate)
+        if wire_rate != char["changeScale"]:
+            char["changeScale"] = wire_rate
         if rate != old_rate or (previous is None and rate):
-            char["changeScale"] = rate
             char["lastApAddTime"] = timestamp
+        if remainder or rate != wire_rate:
+            fractions[char_id] = (rate, remainder)
+        else:
+            fractions.pop(char_id, None)
+    if fractions:
+        extra[FRACTIONAL_MORALE] = fractions
+    else:
+        extra.pop(FRACTIONAL_MORALE, None)
     extra[ACTIVE_MORALE_CHARS] = sorted(char_id for char_id, rate in rates.items() if rate)

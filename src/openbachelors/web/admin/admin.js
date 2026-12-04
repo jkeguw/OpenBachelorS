@@ -26,6 +26,9 @@ const stageDropMultiplier = el("stage-drop-multiplier");
 const stageDropCacheRefresh = el("refresh-stage-drop-cache");
 const trustForm = el("trust-form");
 const trustMultiplier = el("trust-multiplier");
+const baseEfficiencyForm = el("base-efficiency-form");
+const baseEfficiencyMultiplier = el("base-efficiency-multiplier");
+const recruitSwitch = el("recruit-settings-enabled");
 const weeklySupplySwitch = el("weekly-supply-enabled");
 const sideStoryReopenForm = el("side-story-reopen-form");
 const sideStoryActivity = el("side-story-activity");
@@ -55,6 +58,10 @@ let stageDropCacheBusy = false;
 let stageDropCacheRequest = 0;
 let trustReady = false;
 let trustBusy = false;
+let baseEfficiencyReady = false;
+let baseEfficiencyBusy = false;
+let recruitSettingsBusy = false;
+let recruitEnabled = null;
 let weeklySupplyBusy = false;
 let weeklySupplySettings = null;
 let sideStoryReopenSettings = null;
@@ -1229,6 +1236,56 @@ trustForm.addEventListener("submit", (event) => {
 });
 el("reset-trust").addEventListener("click", () => updateTrustSettings(1));
 
+async function updateBaseEfficiency(multiplier) {
+  if (baseEfficiencyBusy) return;
+  baseEfficiencyBusy = true;
+  const saving = multiplier !== undefined;
+  for (const control of baseEfficiencyForm.elements) control.disabled = true;
+  note("base-efficiency-status", saving ? "保存中…" : "读取中…");
+  try {
+    const settings = saving
+      ? await api("base-efficiency", "PUT", { multiplier })
+      : await api("base-efficiency");
+    baseEfficiencyMultiplier.value = settings.multiplier;
+    baseEfficiencyReady = true;
+    note("base-efficiency-status", saving ? "已保存，下次同步基建时更新进度和倒计时。" : "");
+  } catch (error) {
+    note("base-efficiency-status", error.message, true);
+  } finally {
+    baseEfficiencyBusy = false;
+    for (const control of baseEfficiencyForm.elements) control.disabled = !baseEfficiencyReady;
+  }
+}
+
+baseEfficiencyForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  updateBaseEfficiency(baseEfficiencyMultiplier.valueAsNumber);
+});
+el("reset-base-efficiency").addEventListener("click", () => updateBaseEfficiency(1));
+
+async function updateRecruitSettings(enabled) {
+  if (recruitSettingsBusy) return;
+  recruitSettingsBusy = true;
+  recruitSwitch.disabled = true;
+  const saving = enabled !== undefined;
+  note("recruit-settings-status", saving ? "保存中…" : "读取中…");
+  try {
+    const settings = saving
+      ? await api("recruit-settings", "PUT", { enabled })
+      : await api("recruit-settings");
+    recruitEnabled = settings.enabled;
+    note("recruit-settings-status", saving ? "已保存。" : "");
+  } catch (error) {
+    note("recruit-settings-status", error.message, true);
+  } finally {
+    recruitSettingsBusy = false;
+    recruitSwitch.checked = recruitEnabled ?? false;
+    recruitSwitch.disabled = recruitEnabled === null;
+  }
+}
+
+recruitSwitch.addEventListener("change", () => updateRecruitSettings(recruitSwitch.checked));
+
 function updateWeeklySupplyControls() {
   weeklySupplySwitch.disabled = weeklySupplyBusy || resourceFormBusy("weekly-supply") || !weeklySupplySettings
     || (Boolean(weeklySupplySettings.unavailableReason) && !weeklySupplySettings.enabled);
@@ -1465,6 +1522,7 @@ for (const button of document.querySelectorAll("nav button")) {
     }
     if (button.dataset.panel === "pools") {
       loadSchedule();
+      updateRecruitSettings();
       if (!poolReady) {
         loadPools();
         operators.search();
@@ -1475,6 +1533,7 @@ for (const button of document.querySelectorAll("nav button")) {
       updateWeeklySupply();
       updateSideStoryReopen();
     }
+    if (button.dataset.panel === "base-efficiency") updateBaseEfficiency();
     if (button.dataset.panel === "trust") updateTrustSettings();
     if (button.dataset.panel === "assist") refreshAssist();
   });

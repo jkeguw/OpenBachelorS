@@ -127,9 +127,9 @@ async def building_sync(player_data, request: Request):
 @player_data_decorator
 async def building_cleanRoomSlot(player_data, request: Request):
     request_json = await request.json()
-    return clean_opening_room(
-        player_data, request_json["roomSlotId"], int(faketime())
-    )
+    timestamp = int(faketime())
+    sync_opening_base_clock(player_data, timestamp)
+    return clean_opening_room(player_data, request_json["roomSlotId"], timestamp)
 
 
 @opening_router.post("/building/buildRoom")
@@ -138,6 +138,7 @@ async def building_buildRoom(player_data, request: Request):
     request_json = await request.json()
     timestamp = int(faketime())
     sync_opening_credit_day(player_data, timestamp)
+    sync_opening_base_clock(player_data, timestamp)
     return build_opening_room(
         player_data,
         request_json["roomSlotId"],
@@ -300,6 +301,7 @@ async def building_degradeRoom(player_data, request: Request):
 @player_data_decorator
 async def building_workshopSynthesis(player_data, request: Request):
     payload = await request.json()
+    sync_opening_base_clock(player_data, int(faketime()))
     slot_id = payload.get("roomSlotId")
     rooms = player_data["building"]["rooms"]
     if slot_id is None and "WORKSHOP" in rooms:
