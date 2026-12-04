@@ -4,6 +4,7 @@ import random
 
 from ..const.filepath import BUILDING_DATA
 from .const_json_loader import const_json_loader
+from .opening_base_efficiency import base_multiplier
 from .opening_building import (
     building_error,
     inventory_count,
@@ -69,6 +70,7 @@ def update_trading_room(player_data, slot, room, timestamp, bonus_points=0):
     staff = [str(char_id) for _, char_id in slot["charInstIds"] if char_id != -1]
     alert_staff = sum(chars[char_id]["ap"] > 0 for char_id in staff if char_id in chars)
     speed = phase["orderSpeed"] * (1 + config["basicSpeedBuff"] * alert_staff)
+    speed *= base_multiplier(player_data)
     available = slot["state"] == 2 and bool(staff)
     last_update = room["lastUpdateTime"]
     timestamp = max(timestamp, last_update)

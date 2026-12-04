@@ -1,15 +1,17 @@
 import json
 from pathlib import Path
 
-from ..const.filepath import MEDAL_TABLE, OPENING_SAV_DIRPATH
+from ..const.filepath import BUILDING_DATA, MEDAL_TABLE, OPENING_SAV_DIRPATH
 from .admin_players import profile_view
 from .const_json_loader import const_json_loader
+from .extra_save import BasicExtraSave
 from .faketime import faketime
 from .opening_base_visits import (
-    active_info_share_end,
+    active_info_share,
     award_opening_party_visit,
     built_visit_meeting,
     get_others_opening_message_board,
+    info_share_window,
     opening_board_snapshot,
     record_opening_visit,
     record_opening_visit_emoji,
@@ -99,7 +101,11 @@ def opening_profile_by_uid(state, uid):
         data = path.read_bytes()
     except FileNotFoundError:
         return None
-    return profile_view(decode_opening_profile(data))
+    profile = decode_opening_profile(data)
+    view = profile_view(profile)
+    view.extra_save = BasicExtraSave()
+    view.extra_save.save_obj = profile["extra"]
+    return view
 
 
 def has_opening_visit_today(player_data, uid):
@@ -194,10 +200,10 @@ def get_opening_friend_card(player_data, uid):
     if profile is None:
         return None
     now = int(faketime())
-    end = active_info_share_end(profile, now)
+    end, party_id = active_info_share(profile, now)
     return opening_friend_card(
         profile, uid, has_opening_visit_today(player_data, uid),
-        info_share=end, info_share_visited=int(visited_opening_party(state, uid, own, end, now)),
+        info_share=end, info_share_visited=int(visited_opening_party(state, uid, own, party_id, now)),
     )
 
 
@@ -223,13 +229,14 @@ def opening_sort_friends(player_data, kind, query=""):
             matches = query == f'{nickname}#{status["nickNumber"]}' if "#" in query else query in nickname
             if not matches:
                 continue
+        end, party_id = active_info_share(profile, now)
         result.append({
             "uid": other_uid,
             "level": status["level"],
             "lastOnlineTime": status["lastOnlineTs"],
             "recentVisited": has_opening_visit_today(player_data, other_uid),
-            "infoShare": (end := active_info_share_end(profile, now)),
-            "infoShareVisited": int(visited_opening_party(state, other_uid, uid, end, now)),
+            "infoShare": end,
+            "infoShareVisited": int(visited_opening_party(state, other_uid, uid, party_id, now)),
             "activity": {},
         })
     response = {"result": result}
@@ -256,10 +263,10 @@ def opening_friend_details(player_data, requested, mode):
         profile = opening_profile_by_uid(state, other)
         if profile is None:
             continue
-        end = active_info_share_end(profile, now)
+        end, party_id = active_info_share(profile, now)
         details.append(opening_friend_card(
             profile, other, has_opening_visit_today(player_data, other),
-            info_share=end, info_share_visited=int(visited_opening_party(state, other, uid, end, now)),
+            info_share=end, info_share_visited=int(visited_opening_party(state, other, uid, party_id, now)),
         ))
         ids.append(other)
         if mode == "players":
@@ -372,14 +379,24 @@ def visit_opening_friend_base(player_data, friend_id):
         "music": copy_mission_state(building["music"]),
     }
     now = int(faketime())
-    party_end = active_info_share_end(profile, now)
+    meeting = built_visit_meeting(profile)
+    party_id = 0
+    if meeting is not None:
+        start, end, party_id = info_share_window(profile, meeting["infoShare"], now)
+        meeting_slot = const_json_loader[BUILDING_DATA]["meetingSlotId"]
+        info = snapshot["rooms"]["MEETING"][meeting_slot]["infoShare"]
+        info["ts"] = end
+        if not start <= now < end:
+            party_id = 0
+            if end and end <= now:
+                info["reward"] = 1
     if record_opening_visit(
-        state, friend_id, uid, player_data, built_visit_meeting(profile) is not None, party_end, now
+        state, friend_id, uid, player_data, meeting is not None, party_id, now
     ):
         write_opening_profile(OPENING_SOCIAL_PATH, state)
     if not has_opening_visit_today(player_data, friend_id):
         visits = player_data.extra_save.save_obj.setdefault(FRIEND_VISITS, {})
         visits[friend_id] = opening_mission_day(now)
         record_opening_mission_progress(player_data, "VisitBuilding")
-    rewards = award_opening_party_visit(player_data, friend_id, party_end, now)
+    rewards = award_opening_party_visit(player_data, friend_id, party_id, now)
     return {"snapshot": snapshot, "visitorList": [], "rewards": rewards, "notice": 0}

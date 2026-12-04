@@ -2,6 +2,7 @@ from math import ceil
 
 from ..const.filepath import BUILDING_DATA, TMPL_JSON
 from .const_json_loader import const_json_loader
+from .opening_base_efficiency import base_multiplier
 from .opening_building_medals import record_opening_manufacture_medals, refresh_opening_building_medals
 from .opening_guide import is_opening_feature_unlocked
 from .opening_mission import refresh_opening_missions
@@ -73,6 +74,9 @@ def sync_opening_power(player_data, timestamp):
                 room["buff"]["laborSpeed"] = speed
             total += speed
     total = round(total, 4)
+    multiplier = base_multiplier(player_data)
+    if multiplier != 1:
+        total = (1 + total) * multiplier - 1
     if labor["buffSpeed"] != total:
         labor["buffSpeed"] = total
     return labor
@@ -139,7 +143,7 @@ def grant_opening_meeting_furniture(building):
         ensure_opening_furniture_stock(furniture, item_id, custom["furnitures"][item_id]["quantity"])
 
 
-def get_room_initial_data(room_id, timestamp):
+def get_room_initial_data(room_id, timestamp, *, multiplier=1):
     if room_id == "RECYCLE":
         config = const_json_loader[BUILDING_DATA]
         constants = config["recycleRoomConsts"]
@@ -148,15 +152,15 @@ def get_room_initial_data(room_id, timestamp):
             "buff": {"speed": 0, "boostSpeed": 0},
             "state": 1,
             "lastUpdateTime": timestamp,
-            "completeWorkTime": timestamp + points,
+            "completeWorkTime": timestamp + ceil(points / multiplier),
             "productList": [],
             "capacity": constants["recycleBaseCapacity"],
             "processedPoint": 0,
             "totalPoint": points,
             "boostRemainTime": 0,
-            "totalSpeed": 1,
+            "totalSpeed": multiplier,
             "poolId": next(iter(config["recycleRoomOutputPoolDatas"]))[0],
-            "display": {"base": 0, "buff": 0},
+            "display": {"base": round((multiplier - 1) * 100), "buff": 0},
             "presetQueue": [],
         }
     templates = const_json_loader[TMPL_JSON]["building"]["rooms"]
@@ -189,7 +193,7 @@ def get_room_initial_data(room_id, timestamp):
     return room
 
 
-def set_built_opening_room(building, slot_id, room_id, phase, timestamp):
+def set_built_opening_room(building, slot_id, room_id, phase, timestamp, *, multiplier=1):
     slots = building["roomSlots"]
     slots[slot_id] = {
         "state": 2,
@@ -201,7 +205,7 @@ def set_built_opening_room(building, slot_id, room_id, phase, timestamp):
     rooms = building["rooms"]
     if room_id not in rooms:
         rooms[room_id] = {}
-    rooms[room_id][slot_id] = get_room_initial_data(room_id, timestamp)
+    rooms[room_id][slot_id] = get_room_initial_data(room_id, timestamp, multiplier=multiplier)
     if room_id == "MEETING":
         grant_opening_meeting_furniture(building)
 
@@ -317,7 +321,7 @@ def build_opening_room(player_data, slot_id, room_id, timestamp):
     error = pay_room_cost(player_data, cost["items"], cost["labor"], timestamp)
     if error:
         return error
-    set_built_opening_room(building, slot_id, room_id, phase, timestamp)
+    set_built_opening_room(building, slot_id, room_id, phase, timestamp, multiplier=base_multiplier(player_data))
     if room_id == "DORMITORY":
         player_data.extra_save.save_obj.setdefault(PAID_DORMITORY_CONSTRUCTION, {})[slot_id] = True
     return {"result": 0, "alert": []}
@@ -555,7 +559,12 @@ def update_opening_factory(player_data, slot, room, timestamp):
     config = const_json_loader[BUILDING_DATA]
     formula = config["manufactFormulas"][room["formulaId"]] if room["formulaId"] else None
     speed, capacity_bonus = factory_staff_bonus(player_data, slot, formula["formulaType"] if formula else None)
-    capacity = config["manufactData"]["phases"][level - 1]["outputCapacity"] + capacity_bonus
+    phase = config["manufactData"]["phases"][level - 1]
+    multiplier = base_multiplier(player_data)
+    if multiplier != 1:
+        base_speed = phase["speed"]
+        speed = (base_speed + (speed if speed > -1 else 0)) * multiplier - base_speed
+    capacity = phase["outputCapacity"] + capacity_bonus
     if room["buff"]["speed"] != speed:
         room["buff"]["speed"] = speed
     if room["buff"]["capacity"] != capacity_bonus:

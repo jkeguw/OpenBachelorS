@@ -24,6 +24,7 @@ from ..util.helper import (
     get_char_num_id,
     get_random_key,
     get_char_str_tag_lst,
+    get_str_tag_dict,
 )
 from ..util.faketime import faketime
 from ..util.gacha_schedule import RETIRED_POOLS, history_catalog, is_schedulable, schedule_supported
@@ -34,6 +35,7 @@ from ..util.opening_draw_history import record_draw
 from ..util.opening_guide import is_opening_feature_unlocked
 from ..util.opening_hire import sync_opening_hire
 from ..util.opening_mission import record_opening_mission_progress
+from ..util.opening_recruitment import load_guaranteed_senior_tags
 from ..util.opening_voucher_shop import refresh_contract_wallet
 from ..util.opening_workforce import sync_workforce
 from ..util.operator_reward import award_opening_operator, get_gacha_bonus_item
@@ -340,16 +342,64 @@ def get_opening_recruit_slot_count(player_data):
     return 2 + max(0, min(office_level, 3) - 1)
 
 
+@lru_cache(maxsize=1)
+def get_senior_recruit_tag_ids() -> tuple[int, ...]:
+    tag_names = get_str_tag_dict()
+    rarity_by_name = {tag_names["TIER_6"]: 5, tag_names["TIER_5"]: 4}
+    table = const_json_loader[GACHA_TABLE]
+    if "specialTagRarityTable" not in table:
+        return ()
+    special_tags = table["specialTagRarityTable"]
+    return tuple(
+        tag["tagId"] for _, tag in table["gachaTags"]
+        if tag["tagName"] in rarity_by_name
+        and tag["tagId"] in tag_id_char_id_set_dict
+        and str(tag["tagId"]) in special_tags
+        and special_tags[str(tag["tagId"])].copy() == [rarity_by_name[tag["tagName"]]]
+    )
+
+
+def opening_recruit_tag_overlay_items():
+    if load_guaranteed_senior_tags() and len(get_senior_recruit_tag_ids()) < 2:
+        return [{"id": "recruit-senior-tags", "state": "off", "reason": "当前招募表缺少可用的高级资深干员或资深干员标签。"}]
+    return []
+
+
+def get_guaranteed_senior_tag_ids():
+    return get_senior_recruit_tag_ids() if load_guaranteed_senior_tags() else ()
+
+
+def opening_recruit_offer(guaranteed_tags, existing_tags=()):
+    if not guaranteed_tags:
+        return existing_tags or random.sample(valid_tag_id_lst, 5)
+    if len(existing_tags) == len(set(existing_tags)) == 5 and set(guaranteed_tags).issubset(existing_tags):
+        return existing_tags
+
+    tags = list(guaranteed_tags)
+    tags.extend(dict.fromkeys(
+        tag for tag in existing_tags if tag in tag_id_char_id_set_dict and tag not in guaranteed_tags
+    ))
+    tags = tags[:5]
+    ordinary_tags = [tag for tag in valid_tag_id_lst if tag not in tags]
+    tags.extend(random.sample(ordinary_tags, 5 - len(tags)))
+    random.shuffle(tags)
+    return tags
+
+
 def sync_opening_recruit_slots(player_data):
     open_slots = get_opening_recruit_slot_count(player_data)
+    guaranteed_tags = get_guaranteed_senior_tag_ids() if open_slots else ()
     for slot_id, slot in player_data["recruit"]["normal"]["slots"]:
         if slot["state"] not in (0, 1):
             continue
         state = int(int(slot_id) < open_slots)
         if slot["state"] != state:
             slot["state"] = state
-        if state and not slot["tags"]:
-            slot["tags"] = random.sample(valid_tag_id_lst, 5)
+        if state:
+            existing_tags = slot["tags"].copy()
+            offer = opening_recruit_offer(guaranteed_tags, existing_tags)
+            if offer != existing_tags:
+                slot["tags"] = offer
 
 
 class OpeningNormalGachaManager(NormalGachaSimpleManager):
@@ -358,6 +408,9 @@ class OpeningNormalGachaManager(NormalGachaSimpleManager):
         slots = player_data["recruit"]["normal"]["slots"]
         slot_id = str(self.slot_id)
         self.slot = slots[slot_id] if slot_id in slots else None
+
+    def get_refreshed_tag_lst(self):
+        return opening_recruit_offer(get_guaranteed_senior_tag_ids())
 
     def slot_is_available(self):
         return (

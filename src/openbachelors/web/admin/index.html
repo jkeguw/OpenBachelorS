@@ -18,6 +18,7 @@
         <button type="button" data-panel="pools">干员寻访</button>
         <button type="button" data-panel="gacha-history">抽卡记录</button>
         <button type="button" data-panel="stage-drops">关卡掉落</button>
+        <button type="button" data-panel="base-efficiency">基建</button>
         <button type="button" data-panel="trust">信赖</button>
         <button type="button" data-panel="assist" hidden>战斗辅助</button>
         <button type="button" data-panel="backup">存档备份</button>
@@ -212,6 +213,21 @@
       </form>
     </section>
 
+    <section id="base-efficiency" hidden aria-labelledby="base-efficiency-heading">
+      <h2 id="base-efficiency-heading">基建</h2>
+      <form id="base-efficiency-form" class="card identity-card">
+        <label for="base-efficiency-multiplier">基建时间倍率</label>
+        <input id="base-efficiency-multiplier" type="number" min="1" max="100" step="any"
+               inputmode="decimal" aria-describedby="base-efficiency-hint" required disabled>
+        <p class="hint" id="base-efficiency-hint">默认 1 倍。设为 2 倍时，无人机恢复、制造、订单、心情消耗和恢复等基建计时以双倍速度推进。已有进度按变更前后的倍率分段计算。</p>
+        <div class="actions">
+          <button type="submit" disabled>保存倍率</button>
+          <button type="button" class="secondary" id="reset-base-efficiency" disabled>恢复 1 倍</button>
+          <span id="base-efficiency-status" role="status"></span>
+        </div>
+      </form>
+    </section>
+
     <section id="assist" hidden aria-labelledby="assist-heading">
       <h2 id="assist-heading">战斗辅助</h2>
       <p class="hint" id="assist-status">读取中…</p>
@@ -257,6 +273,15 @@
 
     <section id="pools" hidden aria-labelledby="pools-heading">
       <h2 id="pools-heading">干员寻访</h2>
+      <div class="card pool-card">
+        <h3>公开招募</h3>
+        <label class="recruit-settings-toggle">
+          <input id="recruit-settings-enabled" type="checkbox" aria-describedby="recruit-settings-hint" disabled>
+          必出高级资深干员和资深干员标签
+        </label>
+        <p class="hint" id="recruit-settings-hint">开启后，空闲招募位下次同步时会补齐这两个可选标签。关闭后，新生成的标签恢复随机。</p>
+        <p class="hint" id="recruit-settings-status" role="status"></p>
+      </div>
       <div class="card pool-card">
         <h3>卡池开放</h3>
         <p class="hint">调整后请重启游戏，让客户端同步寻访列表。这里列出当前安卓资源支持调整的卡池。</p>
