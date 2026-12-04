@@ -1,20 +1,57 @@
-from pathlib import Path
+import logging
+import re
 
-from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse
+import httpx
+from fastapi import APIRouter, Request
+from fastapi.responses import HTMLResponse, Response, StreamingResponse
 
-from ..util import runtime_assets
+from ..util.helper import get_httpx_client
 
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 CHANNEL = "/sub-server/communication-channel"
 API = CHANNEL + "/api"
-CACHE_DIR = "communication-channel"
-CACHE_PAGE_POLICY = (
+ASSETS = CHANNEL + "/assets/"
+ENTRY = "/page/communication-channel"
+OFFICIAL_WEBVIEW = "https://ak-webview.hypergryph.com"
+OFFICIAL_CDN = "https://web.hycdn.cn/"
+CDN_ASSET = re.compile(
+    r"(?:arknights/webview/[\w-]+/communication_channel/|static/js/umd/react(?:-dom)?/"
+    r"|webview/static/fonts/|hg_(?:account_)?web_sdk/lib/)[\w@./-]+",
+    re.ASCII,
+)
+NO_STORE = {"Cache-Control": "no-store"}
+PAGE_POLICY = (
     "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
     "img-src 'self' data:; font-src 'self'; connect-src 'self'; "
     "media-src 'self' blob:; base-uri 'none'; form-action 'none'"
 )
+
+
+async def fetch_official_static(method, url, *, range_headers=None, stream=False):
+    # The native page URL carries a local token. Build a fresh request to the public URL.
+    headers = {"Accept-Encoding": "identity", **(range_headers or {})}
+    request = httpx.Request(method, url, headers=headers)
+    return await get_httpx_client().send(request, stream=stream, follow_redirects=False)
+
+
+def rewrite_official_urls(content):
+    return content.replace((OFFICIAL_WEBVIEW + CHANNEL).encode(), CHANNEL.encode()).replace(
+        OFFICIAL_CDN.encode(), ASSETS.encode(),
+    )
+
+
+class OfficialAssetResponse(StreamingResponse):
+    def __init__(self, upstream, headers):
+        self.upstream = upstream
+        super().__init__(upstream.aiter_raw(), status_code=upstream.status_code, headers=headers)
+
+    async def __call__(self, scope, receive, send):
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            await self.upstream.aclose()
 
 
 @router.get(API + "/user-notice")
@@ -22,17 +59,22 @@ async def communication_channel_user_notice():
     return {"data": {"redDot": False}}
 
 
-@router.get("/page/communication-channel", response_class=HTMLResponse)
+@router.get(ENTRY, response_class=HTMLResponse)
 async def communication_channel_page():
-    entry = runtime_assets.generated_path(CACHE_DIR, "index.html")
-    if entry.is_file():
-        return FileResponse(
-            entry,
-            media_type="text/html; charset=utf-8",
-            headers={"Cache-Control": "no-store", "Content-Security-Policy": CACHE_PAGE_POLICY},
-        )
+    try:
+        upstream = await fetch_official_static("GET", OFFICIAL_WEBVIEW + ENTRY)
+    except httpx.RequestError as exc:
+        logger.warning("Communication channel page unavailable: %s", exc)
+    else:
+        media_type = upstream.headers.get("content-type", "").partition(";")[0].strip().lower()
+        if upstream.status_code == 200 and media_type == "text/html":
+            return HTMLResponse(
+                rewrite_official_urls(upstream.content),
+                headers={**NO_STORE, "Content-Security-Policy": PAGE_POLICY},
+            )
+        logger.warning("Unexpected communication channel page: HTTP %d (%s)", upstream.status_code, media_type)
 
-    return """<!DOCTYPE html>
+    return HTMLResponse("""<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="utf-8">
@@ -55,20 +97,51 @@ async def communication_channel_page():
         }
     </script>
 </body>
-</html>"""
+</html>""", headers=NO_STORE)
 
 
-@router.get(CHANNEL + "/assets/{name:path}", include_in_schema=False)
-@router.head(CHANNEL + "/assets/{name:path}", include_in_schema=False)
-async def communication_channel_asset(name: str):
-    root = runtime_assets.generated_path(CACHE_DIR, "assets").resolve()
-    relative = Path(name)
-    if relative.drive or relative.root or ".." in relative.parts or "\0" in name:
-        raise HTTPException(status_code=404)
-    path = (root / relative).resolve()
-    if not path.is_relative_to(root) or not path.is_file():
-        raise HTTPException(status_code=404)
-    return FileResponse(path)
+@router.get(ASSETS + "{name:path}", include_in_schema=False)
+@router.head(ASSETS + "{name:path}", include_in_schema=False)
+async def communication_channel_asset(name: str, request: Request):
+    if not CDN_ASSET.fullmatch(name) or {"", ".", ".."}.intersection(name.split("/")):
+        return Response(status_code=404, headers=NO_STORE)
+
+    rewrite = name.endswith((".js", ".mjs", ".css"))
+    range_headers = {} if rewrite else {
+        key: request.headers[key] for key in ("range", "if-range") if key in request.headers
+    }
+    stream = request.method == "GET" and not rewrite
+    try:
+        upstream = await fetch_official_static(
+            request.method, OFFICIAL_CDN + name, range_headers=range_headers, stream=stream,
+        )
+    except httpx.RequestError as exc:
+        logger.warning("Communication channel asset unavailable (%s): %s", name, exc)
+        return Response(status_code=502, headers=NO_STORE)
+
+    headers = NO_STORE.copy()
+    if upstream.status_code not in (200, 206):
+        await upstream.aclose()
+        if upstream.status_code == 416 and "content-range" in upstream.headers:
+            headers["Content-Range"] = upstream.headers["content-range"]
+        status = upstream.status_code if 400 <= upstream.status_code < 500 else 502
+        return Response(status_code=status, headers=headers)
+
+    if "content-type" in upstream.headers:
+        headers["Content-Type"] = upstream.headers["content-type"]
+    if rewrite:
+        if request.method == "HEAD":
+            response = Response(headers=headers)
+            del response.headers["content-length"]
+            return response
+        return Response(rewrite_official_urls(upstream.content), headers=headers)
+
+    for key in ("content-length", "content-encoding", "content-range", "accept-ranges", "etag", "last-modified"):
+        if key in upstream.headers:
+            headers[key] = upstream.headers[key]
+    if stream:
+        return OfficialAssetResponse(upstream, headers)
+    return Response(status_code=upstream.status_code, headers=headers)
 
 
 def channel_response(data):
