@@ -78,6 +78,22 @@ button:disabled { opacity: 0.52; cursor: default; }
 .hint { font-size: 13px; color: var(--muted); margin: 10px 0; line-height: 1.45; }
 .hint:empty, .rows:empty { display: none; }
 .resource-job-progress { width: 100%; accent-color: var(--accent); }
+.resource-rebuild-button {
+  position: fixed; z-index: 1;
+  right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom));
+  min-height: 44px; border-radius: 22px; padding-inline: 18px;
+  box-shadow: 0 2px 8px #14253a40;
+}
+body:has(.resource-rebuild-button:not([hidden])) main { padding-bottom: 80px; }
+.resource-rebuild-dialog {
+  width: min(440px, calc(100% - 32px)); max-height: calc(100% - 32px);
+  color: inherit; overflow: auto; overflow-wrap: anywhere;
+}
+.resource-rebuild-dialog::backdrop { background: #14253a80; }
+.resource-rebuild-dialog h2 { font-size: 21px; margin-bottom: 8px; }
+.resource-rebuild-dialog .actions { justify-content: flex-end; }
+.resource-rebuild-scopes { margin-block: 12px; padding-inline-start: 22px; font-size: 14px; }
+.resource-rebuild-scopes:empty { display: none; }
 .total { font-variant-numeric: tabular-nums; font-weight: 700; margin: 0; }
 .total[data-state="ok"] { color: #126047; }
 .total[data-state="error"] { color: #9b261f; }

@@ -22,6 +22,9 @@ from ..util import opening_assist, opening_weekly_supply, runtime_assets, stock_
 from ..util.faketime import faketime
 from ..util.resource_runtime_state import active_resources, resource_runtime, resource_view
 from ..util.resource_inputs import acquisition_lock, run_file_operation
+from ..util.resource_jobs import ResourceJobFailure, ResourceSettingRequest
+from ..util.resource_publications import ResourcePublicationError, ResourceRevisionConflict
+from ..util.resource_runtime import require_resource_runtime
 from ..util.const_json_loader import const_json_loader
 from ..util.gacha_schedule import SHOP_CLIENT_TABLE
 from ..util.helper import get_asset_filename, get_httpx_client, is_valid_asset_filename
@@ -286,6 +289,30 @@ async def _save_resource_setting(scope, input, read):
     active = await runtime.legacy_save(scope, input, active_resources().revision)
     with resource_view(runtime, active):
         return await read()
+
+
+async def _resource_settings_response(runtime, change=None):
+    try:
+        return await runtime.resource_settings(change)
+    except ResourceRevisionConflict as error:
+        raise HTTPException(409, str(error)) from error
+    except ResourceJobFailure as error:
+        raise HTTPException(error.status_code, str(error)) from error
+    except (ResourcePublicationError, OSError) as error:
+        logger.warning("Could not access saved resource settings: %s", error)
+        raise HTTPException(503, "无法读取或保存待重建的资源设定。") from error
+
+
+@router.get("/api/resource-settings")
+async def read_saved_resource_settings(response: Response, runtime=Depends(require_resource_runtime)):
+    response.headers["Cache-Control"] = "no-store"
+    return await _resource_settings_response(runtime)
+
+
+@router.put("/api/resource-settings")
+async def save_resource_settings(change: ResourceSettingRequest, response: Response, runtime=Depends(require_resource_runtime)):
+    response.headers["Cache-Control"] = "no-store"
+    return await _resource_settings_response(runtime, change)
 
 
 def require_default_frozen_overlays(custom):

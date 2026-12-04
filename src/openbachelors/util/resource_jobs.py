@@ -67,8 +67,28 @@ class _PrepareInput(_Input):
         return self
 
 
+class _RebuildInput(_Input):
+    draftRevision: StrictInt = Field(ge=1)
+
+
+ResourceSettingScope = Literal["pool-schedules", "weekly-supply", "side-story-reopen"]
+_SETTING_INPUTS = {
+    "pool-schedules": _PoolInput, "weekly-supply": _WeeklyInput, "side-story-reopen": _ActivityInput,
+}
+
+
+class ResourceSettingRequest(_Input):
+    scope: ResourceSettingScope
+    input: dict
+
+    @model_validator(mode="after")
+    def check_input(self):
+        self.input = _SETTING_INPUTS[self.scope].model_validate(self.input).model_dump(exclude_unset=True)
+        return self
+
+
 class ResourceJobRequest(_Input):
-    scope: Literal["pool-schedules", "weekly-supply", "side-story-reopen", "prepare"]
+    scope: ResourceSettingScope | Literal["prepare", "rebuild"]
     input: dict
     baseRevision: StrictInt = Field(ge=0)
     requestId: StrictStr = Field(min_length=1, max_length=128)
@@ -76,8 +96,7 @@ class ResourceJobRequest(_Input):
     @model_validator(mode="after")
     def check_input(self):
         model = {
-            "pool-schedules": _PoolInput, "weekly-supply": _WeeklyInput,
-            "side-story-reopen": _ActivityInput, "prepare": _PrepareInput,
+            **_SETTING_INPUTS, "prepare": _PrepareInput, "rebuild": _RebuildInput,
         }[self.scope]
         self.input = model.model_validate(self.input).model_dump(exclude_unset=True)
         return self
@@ -316,6 +335,17 @@ class ResourceJobs:
                 return existing
             if self._closing:
                 raise ResourceJobFailure("资源任务服务正在停止。")
+            if request.scope == "rebuild":
+                for job in (await self.list())["jobs"]:
+                    if job["scope"] == "rebuild" and job["status"] in PENDING:
+                        if job["baseRevision"] == request.baseRevision and job["input"] == request.input:
+                            return job
+                        raise ResourceJobConflict("已有资源重建正在处理，请等待任务结束。")
+                active = await run_file_operation(self.publications.current)
+                draft = await run_file_operation(self.publications.draft, active) if active is not None else None
+                if (active is None or active.revision != request.baseRevision
+                        or draft.revision != request.input["draftRevision"] or not draft.changes):
+                    raise ResourceJobConflict("保存的资源设定已更新，请重新确认后重建。")
             lease = self._lease(job_id)
             if lease is None:
                 raise ResourceJobConflict("此资源任务正在启动。")
@@ -427,8 +457,9 @@ class ResourceJobs:
                 raise ResourceJobFailure("应用任务未返回资源快照和设置。")
             job.update(phase="applying", download=None, issue=None)
             await self._save(job)
+            draft = {"draft_revision": request.input["draftRevision"]} if request.scope == "rebuild" else {}
             await self.publications.activate(
-                prepared.frozen, prepared.settings, base_revision=request.baseRevision, job_id=job["jobId"],
+                prepared.frozen, prepared.settings, base_revision=request.baseRevision, job_id=job["jobId"], **draft,
             )
             if not await run_file_operation(self._current_result, job):
                 raise ResourceJobFailure("资源设置尚未完成提交。")

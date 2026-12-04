@@ -182,11 +182,9 @@
           <input id="weekly-supply-enabled" type="checkbox" aria-describedby="weekly-supply-hint" disabled>
           资源关全周开放
         </label>
-        <p class="hint" id="weekly-supply-hint">切换后请重新启动游戏以更新资源关日程。已解锁的物资筹备和芯片搜索关卡可在任意星期挑战。</p>
+        <p class="hint" id="weekly-supply-hint">全周开放后，已解锁的物资筹备和芯片搜索关卡可在任意星期挑战。</p>
         <p class="hint" id="weekly-supply-status" role="status"></p>
-        <p class="hint" id="weekly-supply-job-draft"></p>
-        <progress class="resource-job-progress" id="weekly-supply-job-progress" aria-label="资源关资源任务进度" hidden></progress>
-        <p class="hint" id="weekly-supply-job-details"></p>
+        <p class="hint" id="weekly-supply-draft"></p>
       </div>
       <form id="side-story-reopen-form" class="card identity-card side-story-reopen-card">
         <h3>当前活动</h3>
@@ -203,13 +201,11 @@
           <p class="hint" id="side-story-reward-end"></p>
         </div>
         <div class="actions">
-          <button type="submit" disabled>应用活动</button>
+          <button type="submit" disabled>保存活动</button>
           <button type="button" class="secondary" id="side-story-reopen-reset" disabled>切回官方默认</button>
           <span id="side-story-reopen-status" role="status"></span>
         </div>
-        <p class="hint" id="side-story-reopen-job-draft"></p>
-        <progress class="resource-job-progress" id="side-story-reopen-job-progress" aria-label="活动资源任务进度" hidden></progress>
-        <p class="hint" id="side-story-reopen-job-details"></p>
+        <p class="hint" id="side-story-reopen-draft"></p>
       </form>
     </section>
 
@@ -284,15 +280,13 @@
       </div>
       <div class="card pool-card">
         <h3>卡池开放</h3>
-        <p class="hint">调整后请重启游戏，让客户端同步寻访列表。这里列出当前安卓资源支持调整的卡池。</p>
+        <p class="hint">档期生效后，请重启游戏同步寻访列表。</p>
         <div class="actions" id="pool-schedule-actions" hidden>
           <button type="button" id="open-all-pools">一键全开</button>
           <button type="button" class="secondary" id="restore-all-pools">一键恢复原档期</button>
         </div>
         <p class="hint" id="schedule-status" role="status"></p>
-        <p class="hint" id="schedule-job-draft"></p>
-        <progress class="resource-job-progress" id="schedule-job-progress" aria-label="卡池资源任务进度" hidden></progress>
-        <p class="hint" id="schedule-job-details"></p>
+        <p class="hint" id="schedule-draft"></p>
         <div class="pool-grid" id="pool-schedule-groups" hidden>
           <fieldset>
             <legend>含限定干员</legend>
@@ -337,5 +331,19 @@
       </div>
     </section>
   </main>
+  <button id="open-resource-rebuild" class="resource-rebuild-button" type="button"
+          aria-haspopup="dialog" aria-controls="resource-rebuild-dialog" hidden>重建资源包</button>
+  <dialog id="resource-rebuild-dialog" class="card resource-rebuild-dialog" aria-labelledby="resource-rebuild-title">
+    <h2 id="resource-rebuild-title">重建资源包</h2>
+    <p class="hint" id="resource-rebuild-description">现在一次重建已保存的设定，也可留到下次启动 OBS 服务，在所需资源可用时应用。</p>
+    <ul id="resource-rebuild-scopes" class="resource-rebuild-scopes"></ul>
+    <p class="hint" id="resource-rebuild-status" role="status"></p>
+    <progress id="resource-rebuild-progress" class="resource-job-progress" aria-label="资源包重建进度" hidden></progress>
+    <p class="hint" id="resource-rebuild-details"></p>
+    <form method="dialog" class="actions">
+      <button id="defer-resource-rebuild" type="submit" class="secondary" autofocus>留到下次启动</button>
+      <button id="start-resource-rebuild" type="button">立即重建</button>
+    </form>
+  </dialog>
 </body>
 </html>

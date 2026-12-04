@@ -62,10 +62,10 @@ let baseEfficiencyReady = false;
 let baseEfficiencyBusy = false;
 let recruitSettingsBusy = false;
 let recruitEnabled = null;
-let weeklySupplyBusy = false;
+let weeklySupplyRequest;
 let weeklySupplySettings = null;
 let sideStoryReopenSettings = null;
-let sideStoryReopenBusy = false;
+let sideStoryReopenRequest;
 let assistView = null;
 let assistRequest = 0;
 let assistRevealTimer;
@@ -131,219 +131,191 @@ async function api(path, method = "GET", data) {
   return payload;
 }
 
-const resourcePanels = {
-  "pool-schedules": "schedule",
-  "weekly-supply": "weekly-supply",
-  "side-story-reopen": "side-story-reopen",
+const resourceRebuildButton = el("open-resource-rebuild");
+const resourceRebuildDialog = el("resource-rebuild-dialog");
+const rebuildNow = el("start-resource-rebuild");
+const resourceScopeLabels = {
+  "pool-schedules": "卡池档期",
+  "weekly-supply": "资源关日程",
+  "side-story-reopen": "当前活动",
 };
-const resourceWatches = new Map();
-const resourcePosts = new Set();
-const resourceRevisions = new Map();
-let resourceJobsSupported = null;
-let currentResourceRevision = 0;
+const scheduleModeLabels = { default: "跟随原档期", open: "手动开启", closed: "手动关闭" };
+const rebuildRequestKey = "obs-resource-request-rebuild";
+let resourceDraft;
+let readingResourceDraft;
+let savingResourceDrafts = 0;
+let restoringRebuild = true;
+let postingRebuild = false;
+let rebuildJob;
+
 const resourceDelay = () => new Promise((resolve) => setTimeout(resolve, 800));
+const resourceJobActive = (job) => job?.status === "queued" || job?.status === "running";
+const resourceRebuilding = () => postingRebuild || resourceJobActive(rebuildJob);
+const pendingResourceScope = (scope) => resourceDraft?.pending.includes(scope);
+const resourceEndpointMissing = (error) => error.status === 404 || error.status === 405;
 
-function resourceJobActive(job) {
-  return job?.status === "queued" || job?.status === "running";
+function drawResourceDraftNotes() {
+  note("schedule-draft", pendingResourceScope("pool-schedules") ? "所选档期已保存，待重建。" : "");
+  const weeklyCurrent = weeklySupplySettings ? "当前生效：" + (weeklySupplySettings.active ? "全周开放" : "原日程") + " · " : "";
+  const weeklyLabel = pendingResourceScope("weekly-supply")
+    ? weeklyCurrent + "待生效：" + (resourceDraft.weeklySupply ? "全周开放" : "原日程") : "";
+  note("weekly-supply-draft", weeklyLabel);
+  const activity = resourceDraft?.sideStoryReopen;
+  const activityName = sideStoryActivityInfo(activity?.activityId)?.name ?? activity?.activityId ?? "默认当前官方活动";
+  const end = chinaTimeInput(activity?.battleEndTime).replace("T", " ");
+  note("side-story-reopen-draft", pendingResourceScope("side-story-reopen")
+    ? "待生效：" + activityName + (end ? " · " + end + "（UTC+8）" : "") : "");
 }
 
-function resourceFormBusy(scope) {
-  return resourcePosts.has(scope) || resourceJobActive(resourceWatches.get(scope)?.job);
+function renderResourceRebuild() {
+  const pending = resourceDraft?.pending ?? [];
+  const rebuilding = resourceRebuilding();
+  resourceRebuildButton.hidden = !pending.length && !rebuilding;
+  resourceRebuildButton.textContent = rebuilding ? "资源重建中" : "重建资源包";
+  el("resource-rebuild-description").hidden = !pending.length || rebuilding;
+  el("resource-rebuild-scopes").replaceChildren(
+    ...pending.map((scope) => node("li", resourceScopeLabels[scope])),
+  );
+  el("defer-resource-rebuild").textContent = pending.length && !rebuilding ? "留到下次启动" : "关闭";
+  rebuildNow.disabled = !pending.length || rebuilding || savingResourceDrafts > 0 || restoringRebuild;
+  drawResourceDraftNotes();
 }
 
-function refreshResourceControls(scope) {
-  if (scope === "pool-schedules") updateScheduleControls();
-  if (scope === "weekly-supply") updateWeeklySupplyControls();
-  if (scope === "side-story-reopen") renderSideStoryReopenControls();
+function acceptResourceDraft(draft) {
+  if (draft && resourceDraft
+      && (draft.draftRevision < resourceDraft.draftRevision || draft.revision < resourceDraft.revision)) return;
+  resourceDraft = draft;
+  renderResourceRebuild();
 }
 
-function showCurrentResourceSettings(scope) {
-  if (scope === "pool-schedules") drawSchedule();
-  if (scope === "weekly-supply") weeklySupplySwitch.checked = weeklySupplySettings?.enabled ?? false;
-  if (scope === "side-story-reopen" && sideStoryReopenSettings) drawSideStorySettings();
+function readResourceDraft(refresh = false) {
+  if (readingResourceDraft && !refresh) return readingResourceDraft;
+  const before = resourceDraft;
+  const request = api("resource-settings").then((draft) => {
+    if (readingResourceDraft === request) acceptResourceDraft(draft);
+  }).catch((error) => {
+    if (!resourceEndpointMissing(error)) throw error;
+    if (readingResourceDraft === request && resourceDraft === before) acceptResourceDraft(null);
+  }).then(() => resourceDraft).finally(() => {
+    if (readingResourceDraft === request) readingResourceDraft = null;
+  });
+  readingResourceDraft = request;
+  return request;
 }
 
-function resourceSettingNote(scope, message, error) {
-  if (!resourceFormBusy(scope) && !resourceWatches.has(scope)) note(resourcePanels[scope] + "-status", message, error);
-}
-
-function observeResourceRevision(scope, revision) {
-  if (!Number.isSafeInteger(revision)) return;
-  resourceRevisions.set(scope, revision);
-  observeCurrentResourceRevision(revision);
-}
-
-function isCurrentResourceJob(job) {
-  return job.current && job.result?.revision === currentResourceRevision;
-}
-
-function observeCurrentResourceRevision(revision) {
-  if (!Number.isSafeInteger(revision) || revision <= currentResourceRevision) return;
-  currentResourceRevision = revision;
-  for (const { job } of resourceWatches.values()) {
-    if (job.current && job.result?.revision < revision) paintResourceJob(job);
+async function saveResourceDraft(scope, input) {
+  savingResourceDrafts++;
+  renderResourceRebuild();
+  try {
+    if (!resourceDraft && !await readResourceDraft()) return false;
+    acceptResourceDraft(await api("resource-settings", "PUT", { scope, input }));
+    return true;
+  } finally {
+    savingResourceDrafts--;
+    renderResourceRebuild();
   }
 }
 
-function resourceStatus(scope, message, error = false) {
-  const id = resourcePanels[scope] + "-status";
-  if (el(id).textContent !== message || el(id).dataset.error !== String(error)) note(id, message, error);
+function refreshResourceFormControls() {
+  updateScheduleControls();
+  updateWeeklySupplyControls();
+  renderSideStoryReopenControls();
 }
 
-function resourceDraftLabel(scope, input) {
-  if (scope === "weekly-supply") return input.enabled ? "开启全周开放" : "恢复原日程";
-  if (scope === "pool-schedules") {
-    const selection = input.poolId ? (schedulePools.find((row) => row.id === input.poolId)?.name || input.poolId) : "全部卡池";
-    return `${selection} · ${{ open: "开启", closed: "关闭", default: "跟随原档期" }[input.mode]}`;
-  }
-  if (!input.activityId && input.battleEndTime == null) return "默认当前官方活动";
-  const activity = sideStoryActivityInfo(input.activityId)?.name || input.activityId || "当前活动";
-  const end = chinaTimeInput(input.battleEndTime).replace("T", " ");
-  return end ? `${activity} · 关卡结束 ${end}（UTC+8）` : activity;
+function reloadResourceForms() {
+  const draft = readResourceDraft(true).catch(() => {});
+  return Promise.all([draft, loadSchedule(), updateWeeklySupply(undefined, true), updateSideStoryReopen(undefined, true)]);
 }
 
 function resourceSize(bytes) {
   return (bytes / (1024 * 1024)).toFixed(1) + " MiB";
 }
 
-function paintResourceJob(job) {
-  const { scope, status, phase, input, resources, download, compile, result, error } = job;
-  const panel = resourcePanels[scope];
-  const bar = el(panel + "-job-progress");
+function drawRebuildJob(job) {
+  const { phase, status, resources, download, compile, result, error } = job;
   const active = resourceJobActive(job);
+  const bar = el("resource-rebuild-progress");
   bar.hidden = !active;
-  const draftLabel = status === "done" ? "" : (active ? "待应用 " : "未应用 ") + resourceDraftLabel(scope, input);
-  el(panel + "-job-draft").textContent = draftLabel;
-
   let message = {
     queued: "等待处理", checking: "正在检查本机资源", downloading: "正在下载资源", compiling: "正在编译资源",
     verifying: "正在验证资源", applying: "正在应用设置",
   }[phase];
-  if (status === "done") {
-    message = isCurrentResourceJob(job) ? "已应用，请完全退出并重新启动游戏。" : "应用成功，已由后续设置更新。";
-  } else if (status === "interrupted") {
-    message = "资源任务已中断，可以重试。";
-  } else if (status === "failed") {
-    message = (message?.replace(/^正在/, "") || "资源任务") + "失败，设置未提交。";
-  }
-  resourceStatus(scope, message || "正在处理资源", status === "failed" || status === "interrupted");
+  if (status === "done") message = job.current ? "已重建，请完全退出并重新启动游戏。" : "重建结果已由后续设置更新。";
+  if (status === "failed" || status === "interrupted") message = "重建未完成，已保存的设定可以重试。";
+  note("resource-rebuild-status", message || "正在处理资源。", status === "failed" || status === "interrupted");
 
   const details = [];
   if (resources.required) {
-    details.push(`命中缓存 ${resources.cached}/${resources.required} · 已下载 ${resources.downloaded} 项 · 待处理 ${resources.pending} 项`);
+    details.push("命中缓存 " + resources.cached + "/" + resources.required + " · 已下载 " + resources.downloaded
+      + " 项 · 待处理 " + resources.pending + " 项");
   }
   const downloading = active && download && (phase === "downloading" || phase === "verifying");
   if (downloading) {
     const transfer = download.total == null
-      ? `已接收 ${resourceSize(download.received)}` : `${resourceSize(download.received)} / ${resourceSize(download.total)}`;
+      ? "已接收 " + resourceSize(download.received) : resourceSize(download.received) + " / " + resourceSize(download.total);
     details.push([download.filename, download.source, transfer].filter(Boolean).join(" · "));
   }
   if (active && phase === "compiling" && compile) {
-    details.push([compile.name, compile.total == null ? null : `${compile.finished}/${compile.total}`].filter(Boolean).join(" · "));
+    details.push([compile.name, compile.total == null ? null : compile.finished + "/" + compile.total].filter(Boolean).join(" · "));
   }
   if (active && job.issue) details.push([job.issue.filename, job.issue.source, job.issue.reason].filter(Boolean).join(" · "));
-  if (error) {
-    details.push(error.message);
-    if (error.retryable && status === "failed") details.push("读取当前设置后可重新提交。");
-  }
-  if (result?.resVersion) details.push(`任务资源版本 ${result.resVersion}`);
-  el(panel + "-job-details").textContent = details.join(" · ");
+  if (error) details.push(error.message);
+  if (result?.resVersion) details.push("资源版本 " + result.resVersion);
+  note("resource-rebuild-details", details.join(" · "));
 
   const total = downloading ? download.total : phase === "compiling" ? compile?.total : null;
   if (active && total > 0) {
     bar.max = total;
     bar.value = downloading ? download.received : compile.finished;
   } else bar.removeAttribute("value");
-  refreshResourceControls(scope);
+  renderResourceRebuild();
+  refreshResourceFormControls();
 }
 
-async function resourceJobList(forSave = false) {
-  if (!forSave && resourceJobsSupported === false) return null;
+function pendingRebuildRequest(request) {
   try {
-    const view = await api("resource-jobs");
-    resourceJobsSupported = true;
-    observeCurrentResourceRevision(view.revision);
-    return view;
+    if (request === null) sessionStorage.removeItem(rebuildRequestKey);
+    else if (request !== undefined) sessionStorage.setItem(rebuildRequestKey, JSON.stringify(request));
+    else return JSON.parse(sessionStorage.getItem(rebuildRequestKey) || "null");
   } catch (error) {
-    if ((forSave || resourceJobsSupported === null) && (error.status === 404 || error.status === 405)) {
-      resourceJobsSupported = false;
-      return null;
-    }
-    throw error;
-  }
-}
-
-function pendingResourceRequest(scope, data) {
-  try {
-    const key = "obs-resource-request-" + scope;
-    if (data === null) sessionStorage.removeItem(key);
-    else if (data !== undefined) sessionStorage.setItem(key, JSON.stringify(data));
-    else return JSON.parse(sessionStorage.getItem(key) || "null");
-  } catch (error) {
-    console.warn("资源任务草稿无法保存在本页会话。", error);
+    console.warn("无法恢复本页的资源重建请求。", error);
   }
   return null;
 }
 
-function watchResourceJob(initial) {
-  const scope = initial.scope;
-  const current = resourceWatches.get(scope);
-  if (current?.job.jobId === initial.jobId) {
-    acceptResourceJob(current, initial);
-    return current.promise;
-  }
-  const watch = { job: initial };
-  observeCurrentResourceRevision(initial.currentRevision);
-  resourceWatches.set(scope, watch);
-  paintResourceJob(initial);
-  watch.promise = pollResourceJob(watch);
-  return watch.promise;
-}
-
-function acceptResourceJob(watch, job) {
-  const previous = watch.job;
-  if (resourceWatches.get(previous.scope) !== watch || job.jobId !== previous.jobId) return;
-  observeCurrentResourceRevision(job.currentRevision);
-  if (job.sequence > previous.sequence || (job.sequence === previous.sequence && job.currentRevision >= previous.currentRevision)) watch.job = job;
-  paintResourceJob(watch.job);
-}
-
-async function pollResourceJob(watch) {
-  const scope = watch.job.scope;
-  while (resourceWatches.get(scope) === watch && resourceJobActive(watch.job)) {
+async function watchRebuild(initial) {
+  rebuildJob = initial;
+  drawRebuildJob(initial);
+  while (rebuildJob.jobId === initial.jobId && resourceJobActive(rebuildJob)) {
     await resourceDelay();
-    let job;
     try {
-      job = await api("resource-jobs/" + encodeURIComponent(watch.job.jobId));
+      const job = await api("resource-jobs/" + encodeURIComponent(initial.jobId));
+      if (job.sequence >= rebuildJob.sequence) {
+        rebuildJob = job;
+        drawRebuildJob(job);
+      }
     } catch (error) {
-      if (resourceWatches.get(scope) !== watch) break;
-      if (error.status === 404 || error.status === 405) {
-        resourceWatches.delete(scope);
-        el(resourcePanels[scope] + "-job-progress").hidden = true;
-        refreshResourceControls(scope);
+      if (resourceEndpointMissing(error)) {
+        rebuildJob = null;
+        el("resource-rebuild-progress").hidden = true;
+        renderResourceRebuild();
+        refreshResourceFormControls();
         throw error;
       }
-      resourceStatus(scope, "连接中断，正在重新查询资源任务。");
-      continue;
+      note("resource-rebuild-status", "连接中断，正在重新查询资源任务。");
     }
-    acceptResourceJob(watch, job);
   }
-  if (watch.job.status === "done" && isCurrentResourceJob(watch.job)) await refreshOtherResourceForms(scope);
-  return watch.job;
+  if (rebuildJob.status === "done" || rebuildJob.error?.statusCode === 409) await reloadResourceForms();
+  else await readResourceDraft();
 }
 
-function refreshOtherResourceForms(scope) {
-  const forms = { "pool-schedules": loadSchedule, "weekly-supply": updateWeeklySupply, "side-story-reopen": updateSideStoryReopen };
-  return Promise.all(Object.entries(forms).filter(([name]) => name !== scope).map(([, read]) => read()));
-}
-
-async function postResourceJob(request) {
-  const scope = request.scope;
-  resourcePosts.add(scope);
-  showCurrentResourceSettings(scope);
-  refreshResourceControls(scope);
-  el(resourcePanels[scope] + "-job-draft").textContent = "待应用 " + resourceDraftLabel(scope, request.input);
-  pendingResourceRequest(scope, request);
+async function postRebuild(request) {
+  postingRebuild = true;
+  pendingRebuildRequest(request);
+  renderResourceRebuild();
+  refreshResourceFormControls();
+  note("resource-rebuild-status", "正在提交重建…");
+  note("resource-rebuild-details");
   try {
     for (;;) {
       let job;
@@ -351,55 +323,86 @@ async function postResourceJob(request) {
         job = await api("resource-jobs", "POST", request);
       } catch (error) {
         if (error.status && error.status < 500) {
-          pendingResourceRequest(scope, null);
+          pendingRebuildRequest(null);
           throw error;
         }
-        resourceStatus(scope, "连接中断，正在重新确认资源任务。");
+        note("resource-rebuild-status", "连接中断，正在重新确认重建请求。");
         await resourceDelay();
         continue;
       }
-      pendingResourceRequest(scope, null);
-      return watchResourceJob(job);
+      pendingRebuildRequest(null);
+      await watchRebuild(job);
+      return;
     }
+  } catch (error) {
+    note("resource-rebuild-status", error.message, true);
+    if (error.status === 409) await reloadResourceForms();
+    else await readResourceDraft().catch(() => {});
   } finally {
-    resourcePosts.delete(scope);
-    refreshResourceControls(scope);
+    postingRebuild = false;
+    renderResourceRebuild();
+    refreshResourceFormControls();
   }
 }
 
-async function submitResourceJob(scope, input) {
-  const view = await resourceJobList(true);
-  if (!view) return null;
-  const requestId = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
-  return postResourceJob({ scope, input, requestId, baseRevision: resourceRevisions.get(scope) ?? view.revision });
-}
-
-async function restoreResourceJobs() {
-  let view;
-  for (;;) {
-    try {
-      view = await resourceJobList();
-      break;
-    } catch (error) {
-      await resourceDelay();
+async function restoreResourceRebuild() {
+  try {
+    let view;
+    while (!view) {
+      try {
+        if (!await readResourceDraft()) return;
+        view = await api("resource-jobs");
+      } catch (error) {
+        if (resourceEndpointMissing(error)) return;
+        note("resource-rebuild-status", "连接中断，正在重新查询资源任务。");
+        await resourceDelay();
+      }
     }
-  }
-  if (!view) return;
-  const forms = { "pool-schedules": loadSchedule, "weekly-supply": updateWeeklySupply, "side-story-reopen": updateSideStoryReopen };
-  for (const [scope, read] of Object.entries(forms)) {
-    if (resourcePosts.has(scope) || resourceWatches.has(scope)) continue;
-    const pending = pendingResourceRequest(scope);
-    const jobs = view.jobs.filter((job) => job.scope === scope);
-    const saved = pending && jobs.find((job) => job.requestId === pending.requestId);
-    if (saved) pendingResourceRequest(scope, null);
-    const job = saved || jobs.find(resourceJobActive) || jobs[0];
-    let watching;
-    if (pending && !saved) watching = postResourceJob(pending);
-    else if (job) watching = watchResourceJob(job);
-    if ((pending && !saved) || resourceJobActive(job)) read();
-    watching?.then(() => read()).catch((error) => resourceStatus(scope, error.message, true));
+    const submitted = pendingRebuildRequest();
+    const rebuilds = view.jobs.filter((job) => job.scope === "rebuild");
+    const saved = rebuilds.find((job) => job.requestId === submitted?.requestId);
+    const active = rebuilds.find(resourceJobActive);
+    if (saved || active) {
+      pendingRebuildRequest(null);
+      await watchRebuild(active || saved);
+    } else if (submitted?.input?.draftRevision === resourceDraft.draftRevision
+               && submitted.baseRevision === resourceDraft.revision && resourceDraft.pending.length) {
+      await postRebuild(submitted);
+    } else {
+      pendingRebuildRequest(null);
+      const failed = rebuilds.find((job) => (job.status === "failed" || job.status === "interrupted")
+        && job.input.draftRevision === resourceDraft.draftRevision);
+      if (failed) {
+        rebuildJob = failed;
+        drawRebuildJob(failed);
+      }
+    }
+  } catch (error) {
+    note("resource-rebuild-status", error.message, true);
+  } finally {
+    restoringRebuild = false;
+    renderResourceRebuild();
   }
 }
+
+resourceRebuildButton.addEventListener("click", () => {
+  if (rebuildJob && !resourceRebuilding() && rebuildJob.input.draftRevision !== resourceDraft?.draftRevision) {
+    rebuildJob = null;
+    note("resource-rebuild-status");
+    note("resource-rebuild-details");
+  }
+  resourceRebuildDialog.showModal();
+});
+rebuildNow.addEventListener("click", () => {
+  if (rebuildNow.disabled) return;
+  const requestId = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  postRebuild({
+    scope: "rebuild",
+    input: { draftRevision: resourceDraft.draftRevision },
+    baseRevision: resourceDraft.revision,
+    requestId,
+  });
+});
 
 function itemLabel(entry) {
   return entry.name ? entry.name + " · " + entry.id : entry.id;
@@ -831,7 +834,9 @@ function drawSchedule() {
     const row = node("li");
     const label = node("div", "", "row-label");
     label.append(node("strong", pool.name), node("small", pool.id));
+    const desiredMode = pendingResourceScope("pool-schedules") ? resourceDraft.schedule[pool.id] ?? "default" : pool.mode;
     const details = [pool.active ? "开放中" : "未开放", ...pool.limited];
+    if (desiredMode !== pool.mode) details.push("当前设定：" + scheduleModeLabels[pool.mode]);
     label.append(node("div", details.join(" · "), "hint"));
     const original = [pool.originalStart, pool.originalEnd].map((time) => scheduleDate.format(time * 1000));
     label.append(node("div", "原档期 " + original.join(" – "), "hint"));
@@ -842,7 +847,7 @@ function drawSchedule() {
       new Option("手动开启", "open"),
       new Option("手动关闭", "closed")
     );
-    mode.value = pool.mode;
+    mode.value = desiredMode;
     mode.addEventListener("change", () => saveSchedule(mode.value, pool.id));
     row.append(label, mode);
     (pool.limited.length ? limited : regular).append(row);
@@ -851,7 +856,7 @@ function drawSchedule() {
 }
 
 function updateScheduleControls() {
-  const disabled = savingSchedule || resourceFormBusy("pool-schedules");
+  const disabled = savingSchedule || resourceRebuilding();
   el("open-all-pools").disabled = disabled;
   el("restore-all-pools").disabled = disabled;
   for (const control of el("pool-schedule-groups").querySelectorAll("select")) {
@@ -881,32 +886,32 @@ async function loadSchedule() {
   if (savingSchedule) return;
   const attempt = ++scheduleRequest;
   try {
-    const { pools, revision } = await api("pool-schedules");
+    const [{ pools }] = await Promise.all([api("pool-schedules"), readResourceDraft()]);
     if (attempt !== scheduleRequest) return;
-    observeResourceRevision("pool-schedules", revision);
     schedulePools = pools;
     updateScheduledOptions();
     drawSchedule();
-    resourceSettingNote("pool-schedules", pools.length ? "" : "当前服务端资源配置不支持调整寻访档期。");
+    note("schedule-status", pools.length ? "" : "当前服务端资源配置不支持调整寻访档期。");
   } catch (error) {
-    if (attempt === scheduleRequest) resourceSettingNote("pool-schedules", error.message, true);
+    if (attempt === scheduleRequest) note("schedule-status", error.message, true);
   }
 }
 
 async function saveSchedule(mode, poolId) {
-  if (savingSchedule || resourceFormBusy("pool-schedules")) return;
+  if (savingSchedule || resourceRebuilding()) return;
   ++scheduleRequest;
   savingSchedule = true;
   updateScheduleControls();
-  note("schedule-status", "正在发布卡池档期…");
+  note("schedule-status", "正在保存卡池档期…");
   try {
-    const path = poolId ? "pool-schedules/" + encodeURIComponent(poolId) : "pool-schedules";
-    const job = await submitResourceJob("pool-schedules", poolId ? { mode, poolId } : { mode });
-    const { pools, revision } = job ? await api("pool-schedules") : await api(path, "PUT", { mode });
-    observeResourceRevision("pool-schedules", revision);
-    schedulePools = pools;
-    updateScheduledOptions();
-    if (!job) note("schedule-status", "档期已发布，请重启游戏同步。");
+    const staged = await saveResourceDraft("pool-schedules", poolId ? { mode, poolId } : { mode });
+    if (!staged) {
+      const path = poolId ? "pool-schedules/" + encodeURIComponent(poolId) : "pool-schedules";
+      const { pools } = await api(path, "PUT", { mode });
+      schedulePools = pools;
+      updateScheduledOptions();
+    }
+    note("schedule-status", staged ? "已保存。" : "档期已发布，请重启游戏同步。");
   } catch (error) {
     note("schedule-status", error.message, true);
   } finally {
@@ -1287,37 +1292,43 @@ async function updateRecruitSettings(enabled) {
 recruitSwitch.addEventListener("change", () => updateRecruitSettings(recruitSwitch.checked));
 
 function updateWeeklySupplyControls() {
-  weeklySupplySwitch.disabled = weeklySupplyBusy || resourceFormBusy("weekly-supply") || !weeklySupplySettings
-    || (Boolean(weeklySupplySettings.unavailableReason) && !weeklySupplySettings.enabled);
+  weeklySupplySwitch.disabled = Boolean(weeklySupplyRequest) || resourceRebuilding() || !weeklySupplySettings
+    || (!resourceDraft && Boolean(weeklySupplySettings.unavailableReason) && !weeklySupplySettings.enabled);
 }
 
-async function updateWeeklySupply(enabled) {
-  if (weeklySupplyBusy) return;
-  if (enabled !== undefined && resourceFormBusy("weekly-supply")) return;
-  weeklySupplyBusy = true;
-  updateWeeklySupplyControls();
+async function updateWeeklySupply(enabled, refresh = false) {
   const saving = enabled !== undefined;
-  if (saving) note("weekly-supply-status", "保存中…");
-  else resourceSettingNote("weekly-supply", "读取中…");
+  if (weeklySupplyRequest && (!refresh || saving || weeklySupplyRequest.saving)) return;
+  if (saving && resourceRebuilding()) return;
+  const request = { saving };
+  weeklySupplyRequest = request;
+  updateWeeklySupplyControls();
+  note("weekly-supply-status", saving ? "保存中…" : "读取中…");
   try {
-    const job = saving && await submitResourceJob("weekly-supply", { enabled });
-    weeklySupplySettings = saving && !job
-      ? await api("weekly-supply", "PUT", { enabled })
-      : await api("weekly-supply");
-    observeResourceRevision("weekly-supply", weeklySupplySettings.revision);
+    if (saving) {
+      const staged = await saveResourceDraft("weekly-supply", { enabled });
+      if (!staged) weeklySupplySettings = await api("weekly-supply", "PUT", { enabled });
+      note("weekly-supply-status", staged ? "已保存。" : "已保存，请重新启动游戏。");
+      return;
+    }
+    const [settings] = await Promise.all([api("weekly-supply"), readResourceDraft()]);
+    if (weeklySupplyRequest !== request) return;
+    weeklySupplySettings = settings;
     const reason = weeklySupplySettings.unavailableReason;
-    if (saving && !job) note("weekly-supply-status", "已保存，请重新启动游戏。");
-    else if (reason) resourceSettingNote("weekly-supply", reason, true);
+    if (reason) note("weekly-supply-status", reason, true);
     else if (weeklySupplySettings.enabled && !weeklySupplySettings.active) {
-      resourceSettingNote("weekly-supply", "资源未就绪，请重新开启全周开放。", true);
-    } else resourceSettingNote("weekly-supply");
+      note("weekly-supply-status", "资源未就绪，请重新开启全周开放。", true);
+    } else note("weekly-supply-status");
   } catch (error) {
-    if (saving) note("weekly-supply-status", error.message, true);
-    else resourceSettingNote("weekly-supply", error.message, true);
+    if (weeklySupplyRequest === request) note("weekly-supply-status", error.message, true);
   } finally {
-    weeklySupplyBusy = false;
-    weeklySupplySwitch.checked = weeklySupplySettings?.enabled ?? false;
-    updateWeeklySupplyControls();
+    if (weeklySupplyRequest === request) {
+      weeklySupplyRequest = null;
+      weeklySupplySwitch.checked = pendingResourceScope("weekly-supply")
+        ? resourceDraft.weeklySupply : weeklySupplySettings?.enabled ?? false;
+      updateWeeklySupplyControls();
+      drawResourceDraftNotes();
+    }
   }
 }
 
@@ -1339,13 +1350,15 @@ function sideStoryBattleEndTime() {
 
 function renderSideStoryReopenControls() {
   const activity = sideStoryActivityInfo(sideStoryActivity.value);
-  const disabled = sideStoryReopenBusy || resourceFormBusy("side-story-reopen") || !sideStoryReopenSettings;
+  const disabled = Boolean(sideStoryReopenRequest) || resourceRebuilding() || !sideStoryReopenSettings;
   const bundledEnd = activity?.bundledBattleEndTime;
   sideStoryActivity.disabled = disabled;
   sideStoryBattleEnd.disabled = disabled || !activity;
   if (bundledEnd != null && !sideStoryBattleEnd.value) sideStoryBattleEnd.value = chinaTimeInput(bundledEnd);
   sideStoryReopenForm.querySelector('button[type="submit"]').disabled = disabled;
-  sideStoryReopenReset.disabled = disabled || !sideStoryReopenSettings.configuredActivityId;
+  const selectedActivity = pendingResourceScope("side-story-reopen")
+    ? resourceDraft.sideStoryReopen?.activityId : sideStoryReopenSettings?.configuredActivityId;
+  sideStoryReopenReset.disabled = disabled || !selectedActivity;
   el("side-story-reopen-window").hidden = !activity;
   el("side-story-history-hint").hidden = !activity || activity.id === "act56side";
   const minEnd = activity ? activity.originalBattleEndTime + 1 : null;
@@ -1362,37 +1375,48 @@ function drawSideStorySettings() {
     new Option("默认当前官方活动", ""),
     ...activities.map((activity) => new Option(activity.name, activity.id)),
   );
-  sideStoryActivity.value = configuredActivityId ?? "";
-  sideStoryBattleEnd.value = chinaTimeInput(configuredBattleEndTime);
+  const staged = pendingResourceScope("side-story-reopen");
+  sideStoryActivity.value = (staged ? resourceDraft.sideStoryReopen?.activityId : configuredActivityId) ?? "";
+  sideStoryBattleEnd.value = chinaTimeInput(staged ? resourceDraft.sideStoryReopen?.battleEndTime : configuredBattleEndTime);
   const activeName = sideStoryActivityInfo(activeActivityId)?.name ?? "默认当前官方活动";
-  note("side-story-active", `当前生效：${activeName}${resVersion ? ` · 资源版本 ${resVersion}` : ""}`);
+  const end = activeActivityId && chinaTimeInput(configuredBattleEndTime).replace("T", " ");
+  note("side-story-active", "当前生效：" + activeName + (end ? " · " + end + "（UTC+8）" : "")
+    + (resVersion ? " · 资源版本 " + resVersion : ""));
+  drawResourceDraftNotes();
 }
 
-async function updateSideStoryReopen(draft) {
-  if (sideStoryReopenBusy) return;
-  if (draft !== undefined && resourceFormBusy("side-story-reopen")) return;
-  sideStoryReopenBusy = true;
+async function updateSideStoryReopen(draft, refresh = false) {
   const saving = draft !== undefined;
-  const name = saving ? sideStoryActivityInfo(draft.activityId)?.name : null;
+  if (sideStoryReopenRequest && (!refresh || saving || sideStoryReopenRequest.saving)) return;
+  if (saving && resourceRebuilding()) return;
+  const request = { saving };
+  sideStoryReopenRequest = request;
   renderSideStoryReopenControls();
-  if (saving) note("side-story-reopen-status", name ? `正在发布「${name}」…` : "正在切回官方默认…");
-  else resourceSettingNote("side-story-reopen", "读取中…");
+  note("side-story-reopen-status", saving ? "保存中…" : "读取中…");
   try {
-    const job = saving && await submitResourceJob("side-story-reopen", draft);
-    sideStoryReopenSettings = saving && !job
-      ? await api("side-story-reopen", "PUT", draft)
-      : await api("side-story-reopen");
-    observeResourceRevision("side-story-reopen", sideStoryReopenSettings.revision);
+    if (saving) {
+      const staged = await saveResourceDraft("side-story-reopen", draft);
+      if (!staged) sideStoryReopenSettings = await api("side-story-reopen", "PUT", draft);
+      const reason = staged ? "" : sideStoryReopenSettings.unavailableReason;
+      note("side-story-reopen-status", reason || (staged ? "已保存。" : "已应用，请完全退出并重新打开游戏。"), Boolean(reason));
+    } else {
+      const [settings] = await Promise.all([api("side-story-reopen"), readResourceDraft()]);
+      if (sideStoryReopenRequest !== request) return;
+      sideStoryReopenSettings = settings;
+      const reason = sideStoryReopenSettings.unavailableReason;
+      note("side-story-reopen-status", reason, Boolean(reason));
+    }
     drawSideStorySettings();
-    const reason = sideStoryReopenSettings.unavailableReason;
-    if (saving && !job) note("side-story-reopen-status", reason || "已应用，请完全退出并重新打开游戏。", Boolean(reason));
-    else resourceSettingNote("side-story-reopen", reason, Boolean(reason));
   } catch (error) {
-    if (saving) note("side-story-reopen-status", error.message, true);
-    else resourceSettingNote("side-story-reopen", error.message, true);
+    if (sideStoryReopenRequest === request) {
+      if (saving && sideStoryReopenSettings) drawSideStorySettings();
+      note("side-story-reopen-status", error.message, true);
+    }
   } finally {
-    sideStoryReopenBusy = false;
-    renderSideStoryReopenControls();
+    if (sideStoryReopenRequest === request) {
+      sideStoryReopenRequest = null;
+      renderSideStoryReopenControls();
+    }
   }
 }
 
@@ -1545,4 +1569,4 @@ loadPlayers();
 giftSearch.search();
 revealAssistTab();
 assistRevealTimer = setInterval(revealAssistTab, 10000);
-restoreResourceJobs();
+restoreResourceRebuild();

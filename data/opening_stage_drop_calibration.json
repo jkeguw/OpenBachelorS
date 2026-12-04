@@ -14,16 +14,16 @@
     "license": "https://creativecommons.org/licenses/by-nc/4.0/",
     "server": "CN",
     "snapshotDate": "2026-12-04",
-    "updatedAt": 1796382125,
+    "updatedAt": 1796387205,
     "minimumRuns": 100,
     "sources": {
       "penguin-cn-matrix-all.json": {
         "url": "https://penguin-stats.io/PenguinStats/api/v2/result/matrix?server=CN&show_closed_zones=true",
-        "sha256": "dfc53b25e517e652bfefe59058c13d4fe4eb746fd8723d1cd341c60b1e0381c0"
+        "sha256": "92bc86251cf9aa727ff61672bee61555dec76b5fb025e7e2dd2b9ce0b6ad7c7e"
       },
       "penguin-cn-pattern.json": {
         "url": "https://penguin-stats.io/PenguinStats/api/v2/result/pattern?server=CN&showAllPatterns=true",
-        "sha256": "0a6b173dcc62b3507bfe6b07b4109cfbc66662935faf734ee6c4fcfd332e2150"
+        "sha256": "8ebc58e98be58d41ab070fee771ca9d43b1117b086d852088d228ba753059951"
       },
       "penguin-cn-stages.json": {
         "url": "https://penguin-stats.io/PenguinStats/api/v2/stages?server=CN",
@@ -1117,15 +1117,15 @@
       "NORMAL/30033": {"type": "MATERIAL", "band": "ALMOST", "sample": [86863, 104598], "window": [1669881600000, 1670702400000], "sourceStage": "act14side_07_rep", "stageWindow": [1669881600, 1670702399]}
     },
     "act14side_07_perm": {
-      "ADDITIONAL/30031": {"type": "MATERIAL", "band": "OFTEN", "sample": [15370, 37071], "window": [1671048000000, null]},
-      "ADDITIONAL/30032": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [3935, 37071], "window": [1671048000000, null]},
-      "ADDITIONAL/30051": {"type": "MATERIAL", "band": "OFTEN", "sample": [12477, 37071], "window": [1671048000000, null]},
-      "ADDITIONAL/30052": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [3236, 37071], "window": [1671048000000, null]},
-      "ADDITIONAL/30053": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [458, 37071], "window": [1671048000000, null]},
-      "ADDITIONAL/30093": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [379, 37071], "window": [1671048000000, null]},
-      "ADDITIONAL/30103": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [324, 37071], "window": [1671048000000, null]},
-      "ADDITIONAL/31033": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [313, 37071], "window": [1671048000000, null]},
-      "SPECIAL/30034": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1005, 37071], "window": [1671048000000, null]}
+      "ADDITIONAL/30031": {"type": "MATERIAL", "band": "OFTEN", "sample": [15374, 37080], "window": [1671048000000, null]},
+      "ADDITIONAL/30032": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [3935, 37080], "window": [1671048000000, null]},
+      "ADDITIONAL/30051": {"type": "MATERIAL", "band": "OFTEN", "sample": [12482, 37080], "window": [1671048000000, null]},
+      "ADDITIONAL/30052": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [3236, 37080], "window": [1671048000000, null]},
+      "ADDITIONAL/30053": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [458, 37080], "window": [1671048000000, null]},
+      "ADDITIONAL/30093": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [379, 37080], "window": [1671048000000, null]},
+      "ADDITIONAL/30103": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [324, 37080], "window": [1671048000000, null]},
+      "ADDITIONAL/31033": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [313, 37080], "window": [1671048000000, null]},
+      "SPECIAL/30034": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1005, 37080], "window": [1671048000000, null]}
     },
     "act14side_08": {
       "NORMAL/30093": {"type": "MATERIAL", "band": "USUAL", "sample": [176917, 306620], "window": [1669881600000, 1670702400000], "sourceStage": "act14side_08_rep", "stageWindow": [1669881600, 1670702399]}
@@ -1968,16 +1968,16 @@
       "NORMAL/30103": {"type": "MATERIAL", "band": "USUAL", "sample": [23995, 48105], "window": [1648540800000, 1649361600000], "sourceStage": "act18d0_08_rep", "stageWindow": [1648540800, 1649361599]}
     },
     "act18d0_08_perm": {
-      "ADDITIONAL/30011": {"type": "MATERIAL", "band": "OFTEN", "sample": [11868, 41002], "window": [1620244800000, null]},
-      "ADDITIONAL/30012": {"type": "MATERIAL", "band": "OFTEN", "sample": [12955, 41002], "window": [1620244800000, null]},
-      "ADDITIONAL/30013": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [789, 41002], "window": [1620244800000, null]},
-      "ADDITIONAL/3003": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [4167, 41002], "window": [1620244800000, null]},
-      "ADDITIONAL/30061": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [4562, 41002], "window": [1620244800000, null]},
-      "ADDITIONAL/30062": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [5160, 41002], "window": [1620244800000, null]},
-      "ADDITIONAL/30063": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [387, 41002], "window": [1620244800000, null]},
-      "ADDITIONAL/30073": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [622, 41002], "window": [1620244800000, null]},
-      "ADDITIONAL/31013": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [492, 41002], "window": [1620244800000, null]},
-      "NORMAL/30103": {"type": "MATERIAL", "band": "OFTEN", "sample": [13589, 41002], "window": [1620244800000, null]}
+      "ADDITIONAL/30011": {"type": "MATERIAL", "band": "OFTEN", "sample": [11871, 41013], "window": [1620244800000, null]},
+      "ADDITIONAL/30012": {"type": "MATERIAL", "band": "OFTEN", "sample": [12958, 41013], "window": [1620244800000, null]},
+      "ADDITIONAL/30013": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [789, 41013], "window": [1620244800000, null]},
+      "ADDITIONAL/3003": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [4168, 41013], "window": [1620244800000, null]},
+      "ADDITIONAL/30061": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [4563, 41013], "window": [1620244800000, null]},
+      "ADDITIONAL/30062": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [5162, 41013], "window": [1620244800000, null]},
+      "ADDITIONAL/30063": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [388, 41013], "window": [1620244800000, null]},
+      "ADDITIONAL/30073": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [622, 41013], "window": [1620244800000, null]},
+      "ADDITIONAL/31013": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [492, 41013], "window": [1620244800000, null]},
+      "NORMAL/30103": {"type": "MATERIAL", "band": "OFTEN", "sample": [13592, 41013], "window": [1620244800000, null]}
     },
     "act18d3_01": {
       "NORMAL/30011": {"type": "MATERIAL", "band": "ALMOST", "sample": [926, 1108], "window": [1653897600000, 1654718400000], "sourceStage": "act18d3_01_rep", "stageWindow": [1653897600, 1654718399]},
@@ -2634,12 +2634,12 @@
       "NORMAL/30022": {"type": "MATERIAL", "band": "ALWAYS", "sample": [1726658, 1243434], "window": [1716537600000, 1717358400000], "sourceStage": "act25side_06_rep", "stageWindow": [1716537600, 1717358399]}
     },
     "act25side_06_perm": {
-      "ADDITIONAL/30011": {"type": "MATERIAL", "band": "OFTEN", "sample": [592669, 2741188], "window": [1685304000000, null]},
-      "ADDITIONAL/30012": {"type": "MATERIAL", "band": "OFTEN", "sample": [579953, 2741188], "window": [1685304000000, null]},
-      "ADDITIONAL/3003": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [329399, 2741188], "window": [1685304000000, null]},
-      "ADDITIONAL/30031": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [386595, 2741188], "window": [1685304000000, null]},
-      "ADDITIONAL/30032": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [385049, 2741188], "window": [1685304000000, null]},
-      "ADDITIONAL/30061": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [234180, 2741188], "window": [1685304000000, null]}
+      "ADDITIONAL/30011": {"type": "MATERIAL", "band": "OFTEN", "sample": [592670, 2741204], "window": [1685304000000, null]},
+      "ADDITIONAL/30012": {"type": "MATERIAL", "band": "OFTEN", "sample": [579958, 2741204], "window": [1685304000000, null]},
+      "ADDITIONAL/3003": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [329403, 2741204], "window": [1685304000000, null]},
+      "ADDITIONAL/30031": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [386598, 2741204], "window": [1685304000000, null]},
+      "ADDITIONAL/30032": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [385050, 2741204], "window": [1685304000000, null]},
+      "ADDITIONAL/30061": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [234182, 2741204], "window": [1685304000000, null]}
     },
     "act25side_07": {
       "NORMAL/30042": {"type": "MATERIAL", "band": "ALWAYS", "sample": [84064, 75678], "window": [1716537600000, 1717358400000], "sourceStage": "act25side_07_rep", "stageWindow": [1716537600, 1717358399]},
@@ -3816,14 +3816,14 @@
       "ADDITIONAL/30061": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [309, 27502], "window": [1556676000000, null]}
     },
     "main_01-01": {
-      "ADDITIONAL/2001": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [59314, 47628], "window": [1556676000000, null]},
-      "ADDITIONAL/30011": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1352, 47628], "window": [1556676000000, null]},
-      "ADDITIONAL/30021": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [829, 47628], "window": [1556676000000, null]},
-      "ADDITIONAL/3003": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [4727, 47628], "window": [1556676000000, null]},
-      "ADDITIONAL/30031": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [830, 47628], "window": [1556676000000, null]},
-      "ADDITIONAL/30041": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [677, 47628], "window": [1556676000000, null]},
-      "ADDITIONAL/30051": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [672, 47628], "window": [1556676000000, null]},
-      "ADDITIONAL/30061": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [494, 47628], "window": [1556676000000, null]}
+      "ADDITIONAL/2001": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [59327, 47638], "window": [1556676000000, null]},
+      "ADDITIONAL/30011": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1352, 47638], "window": [1556676000000, null]},
+      "ADDITIONAL/30021": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [829, 47638], "window": [1556676000000, null]},
+      "ADDITIONAL/3003": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [4727, 47638], "window": [1556676000000, null]},
+      "ADDITIONAL/30031": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [830, 47638], "window": [1556676000000, null]},
+      "ADDITIONAL/30041": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [677, 47638], "window": [1556676000000, null]},
+      "ADDITIONAL/30051": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [672, 47638], "window": [1556676000000, null]},
+      "ADDITIONAL/30061": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [494, 47638], "window": [1556676000000, null]}
     },
     "main_01-03": {
       "ADDITIONAL/2001": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [49147, 39297], "window": [1556676000000, null]},
@@ -3863,15 +3863,15 @@
       "ADDITIONAL/30061": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [558, 57617], "window": [1556676000000, null]}
     },
     "main_01-07": {
-      "ADDITIONAL/2001": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [2771178670, 2234805255], "window": [1556676000000, null]},
-      "ADDITIONAL/30011": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [265400284, 2234805255], "window": [1556676000000, null]},
-      "ADDITIONAL/30021": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [131420838, 2234805255], "window": [1556676000000, null]},
-      "ADDITIONAL/3003": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [200600072, 2234805255], "window": [1556676000000, null]},
-      "ADDITIONAL/30031": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [131409759, 2234805255], "window": [1556676000000, null]},
-      "ADDITIONAL/30041": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [104662378, 2234805255], "window": [1556676000000, null]},
-      "ADDITIONAL/30051": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [104664843, 2234805255], "window": [1556676000000, null]},
-      "ADDITIONAL/30061": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [77887330, 2234805255], "window": [1556676000000, null]},
-      "NORMAL/30012": {"type": "MATERIAL", "band": "ALWAYS", "sample": [2782344303, 2234805255], "window": [1556676000000, null]}
+      "ADDITIONAL/2001": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [2771268329, 2234877676], "window": [1556676000000, null]},
+      "ADDITIONAL/30011": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [265408904, 2234877676], "window": [1556676000000, null]},
+      "ADDITIONAL/30021": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [131425039, 2234877676], "window": [1556676000000, null]},
+      "ADDITIONAL/3003": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [200606621, 2234877676], "window": [1556676000000, null]},
+      "ADDITIONAL/30031": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [131413969, 2234877676], "window": [1556676000000, null]},
+      "ADDITIONAL/30041": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [104665868, 2234877676], "window": [1556676000000, null]},
+      "ADDITIONAL/30051": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [104668278, 2234877676], "window": [1556676000000, null]},
+      "ADDITIONAL/30061": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [77889869, 2234877676], "window": [1556676000000, null]},
+      "NORMAL/30012": {"type": "MATERIAL", "band": "ALWAYS", "sample": [2782434551, 2234877676], "window": [1556676000000, null]}
     },
     "main_01-08": {
       "ADDITIONAL/2001": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [147130, 118730], "window": [1556676000000, null]},
@@ -3885,26 +3885,26 @@
       "NORMAL/30032": {"type": "MATERIAL", "band": "ALMOST", "sample": [99074, 118730], "window": [1556676000000, null]}
     },
     "main_01-09": {
-      "ADDITIONAL/2001": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [142889, 115234], "window": [1556676000000, null]},
-      "ADDITIONAL/30011": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [15390, 115234], "window": [1556676000000, null]},
-      "ADDITIONAL/30021": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [7559, 115234], "window": [1556676000000, null]},
-      "ADDITIONAL/3003": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [11511, 115234], "window": [1556676000000, null]},
-      "ADDITIONAL/30031": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [7568, 115234], "window": [1556676000000, null]},
-      "ADDITIONAL/30041": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [6156, 115234], "window": [1556676000000, null]},
-      "ADDITIONAL/30051": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [6052, 115234], "window": [1556676000000, null]},
-      "ADDITIONAL/30061": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [4598, 115234], "window": [1556676000000, null]},
-      "NORMAL/3112": {"type": "MATERIAL", "band": "ALWAYS", "sample": [230468, 115234], "window": [1556676000000, null]}
+      "ADDITIONAL/2001": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [142909, 115254], "window": [1556676000000, null]},
+      "ADDITIONAL/30011": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [15392, 115254], "window": [1556676000000, null]},
+      "ADDITIONAL/30021": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [7561, 115254], "window": [1556676000000, null]},
+      "ADDITIONAL/3003": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [11513, 115254], "window": [1556676000000, null]},
+      "ADDITIONAL/30031": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [7569, 115254], "window": [1556676000000, null]},
+      "ADDITIONAL/30041": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [6156, 115254], "window": [1556676000000, null]},
+      "ADDITIONAL/30051": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [6053, 115254], "window": [1556676000000, null]},
+      "ADDITIONAL/30061": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [4599, 115254], "window": [1556676000000, null]},
+      "NORMAL/3112": {"type": "MATERIAL", "band": "ALWAYS", "sample": [230508, 115254], "window": [1556676000000, null]}
     },
     "main_01-10": {
-      "ADDITIONAL/2001": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [20820, 16767], "window": [1556676000000, null]},
-      "ADDITIONAL/30011": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [2258, 16767], "window": [1556676000000, null]},
-      "ADDITIONAL/30021": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1020, 16767], "window": [1556676000000, null]},
-      "ADDITIONAL/3003": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1673, 16767], "window": [1556676000000, null]},
-      "ADDITIONAL/30031": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1063, 16767], "window": [1556676000000, null]},
-      "ADDITIONAL/30041": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [929, 16767], "window": [1556676000000, null]},
-      "ADDITIONAL/30051": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [886, 16767], "window": [1556676000000, null]},
-      "ADDITIONAL/30061": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [695, 16767], "window": [1556676000000, null]},
-      "NORMAL/3301": {"type": "MATERIAL", "band": "ALWAYS", "sample": [33534, 16767], "window": [1556676000000, null]}
+      "ADDITIONAL/2001": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [20846, 16789], "window": [1556676000000, null]},
+      "ADDITIONAL/30011": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [2261, 16789], "window": [1556676000000, null]},
+      "ADDITIONAL/30021": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1022, 16789], "window": [1556676000000, null]},
+      "ADDITIONAL/3003": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1675, 16789], "window": [1556676000000, null]},
+      "ADDITIONAL/30031": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1064, 16789], "window": [1556676000000, null]},
+      "ADDITIONAL/30041": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [929, 16789], "window": [1556676000000, null]},
+      "ADDITIONAL/30051": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [887, 16789], "window": [1556676000000, null]},
+      "ADDITIONAL/30061": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [696, 16789], "window": [1556676000000, null]},
+      "NORMAL/3301": {"type": "MATERIAL", "band": "ALWAYS", "sample": [33578, 16789], "window": [1556676000000, null]}
     },
     "main_01-12": {
       "ADDITIONAL/2001": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [467466, 376898], "window": [1556676000000, null]},
@@ -4056,14 +4056,14 @@
       "NORMAL/30093": {"type": "MATERIAL", "band": "OFTEN", "sample": [134557, 419521], "window": [1556676000000, null]}
     },
     "main_03-04": {
-      "ADDITIONAL/30011": {"type": "MATERIAL", "band": "OFTEN", "sample": [51269, 237369], "window": [1556676000000, null]},
-      "ADDITIONAL/30012": {"type": "MATERIAL", "band": "OFTEN", "sample": [50395, 237369], "window": [1556676000000, null]},
-      "ADDITIONAL/3003": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [28453, 237369], "window": [1556676000000, null]},
-      "ADDITIONAL/30031": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [33480, 237369], "window": [1556676000000, null]},
-      "ADDITIONAL/30032": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [33343, 237369], "window": [1556676000000, null]},
-      "ADDITIONAL/30061": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [20318, 237369], "window": [1556676000000, null]},
-      "ADDITIONAL/30062": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [20146, 237369], "window": [1556676000000, null]},
-      "NORMAL/30063": {"type": "MATERIAL", "band": "OFTEN", "sample": [65860, 237369], "window": [1556676000000, null]}
+      "ADDITIONAL/30011": {"type": "MATERIAL", "band": "OFTEN", "sample": [51269, 237371], "window": [1556676000000, null]},
+      "ADDITIONAL/30012": {"type": "MATERIAL", "band": "OFTEN", "sample": [50395, 237371], "window": [1556676000000, null]},
+      "ADDITIONAL/3003": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [28453, 237371], "window": [1556676000000, null]},
+      "ADDITIONAL/30031": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [33481, 237371], "window": [1556676000000, null]},
+      "ADDITIONAL/30032": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [33343, 237371], "window": [1556676000000, null]},
+      "ADDITIONAL/30061": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [20318, 237371], "window": [1556676000000, null]},
+      "ADDITIONAL/30062": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [20147, 237371], "window": [1556676000000, null]},
+      "NORMAL/30063": {"type": "MATERIAL", "band": "OFTEN", "sample": [65860, 237371], "window": [1556676000000, null]}
     },
     "main_03-05": {
       "ADDITIONAL/30011": {"type": "MATERIAL", "band": "OFTEN", "sample": [1518, 6890], "window": [1556676000000, null]},
@@ -4086,13 +4086,13 @@
       "ADDITIONAL/30052": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [3235, 31721], "window": [1556676000000, null]}
     },
     "main_03-07": {
-      "ADDITIONAL/2001": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [16105, 153825], "window": [1556676000000, null]},
-      "ADDITIONAL/2002": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [25652, 153825], "window": [1556676000000, null]},
-      "ADDITIONAL/30021": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [25040, 153825], "window": [1556676000000, null]},
-      "ADDITIONAL/30022": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [20845, 153825], "window": [1556676000000, null]},
-      "ADDITIONAL/30041": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [19739, 153825], "window": [1556676000000, null]},
-      "ADDITIONAL/30042": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [16756, 153825], "window": [1556676000000, null]},
-      "ADDITIONAL/30051": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [20976, 153825], "window": [1556676000000, null]}
+      "ADDITIONAL/2001": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [16105, 153835], "window": [1556676000000, null]},
+      "ADDITIONAL/2002": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [25653, 153835], "window": [1556676000000, null]},
+      "ADDITIONAL/30021": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [25044, 153835], "window": [1556676000000, null]},
+      "ADDITIONAL/30022": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [20847, 153835], "window": [1556676000000, null]},
+      "ADDITIONAL/30041": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [19741, 153835], "window": [1556676000000, null]},
+      "ADDITIONAL/30042": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [16757, 153835], "window": [1556676000000, null]},
+      "ADDITIONAL/30051": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [20976, 153835], "window": [1556676000000, null]}
     },
     "main_03-08": {
       "ADDITIONAL/30031": {"type": "MATERIAL", "band": "OFTEN", "sample": [52465, 126345], "window": [1556676000000, null]},
@@ -4137,19 +4137,19 @@
       "SPECIAL/30024": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [2693, 73738], "window": [1577174400000, null]}
     },
     "main_04-03": {
-      "ADDITIONAL/30011": {"type": "MATERIAL", "band": "OFTEN", "sample": [31300, 109180], "window": [1577174400000, null]},
-      "ADDITIONAL/30012": {"type": "MATERIAL", "band": "OFTEN", "sample": [42286, 109180], "window": [1577174400000, null]},
-      "ADDITIONAL/30013": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1121, 109180], "window": [1577174400000, null]},
-      "ADDITIONAL/3003": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1944, 109180], "window": [1577174400000, null]},
-      "ADDITIONAL/30061": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [12274, 109180], "window": [1577174400000, null]},
-      "ADDITIONAL/30062": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [16803, 109180], "window": [1577174400000, null]},
-      "ADDITIONAL/30063": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [604, 109180], "window": [1577174400000, null]},
-      "ADDITIONAL/30073": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [698, 109180], "window": [1577174400000, null]},
-      "ADDITIONAL/31013": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [645, 109180], "window": [1577174400000, null]},
-      "ADDITIONAL/31043": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [605, 109120], "window": [1631865600000, null]},
-      "ADDITIONAL/31073": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [524, 99429], "window": [1696752000000, null]},
-      "ADDITIONAL/31103": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [376, 73528], "window": [1777608000000, null]},
-      "NORMAL/2003": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [300425, 109180], "window": [1577174400000, null], "counts": [[2, 19617641], [3, 16018711], [4, 8625220]], "pattern": [4054, 3886, 1777608000000, null]}
+      "ADDITIONAL/30011": {"type": "MATERIAL", "band": "OFTEN", "sample": [31315, 109229], "window": [1577174400000, null]},
+      "ADDITIONAL/30012": {"type": "MATERIAL", "band": "OFTEN", "sample": [42307, 109229], "window": [1577174400000, null]},
+      "ADDITIONAL/30013": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1121, 109229], "window": [1577174400000, null]},
+      "ADDITIONAL/3003": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1945, 109229], "window": [1577174400000, null]},
+      "ADDITIONAL/30061": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [12277, 109229], "window": [1577174400000, null]},
+      "ADDITIONAL/30062": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [16811, 109229], "window": [1577174400000, null]},
+      "ADDITIONAL/30063": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [604, 109229], "window": [1577174400000, null]},
+      "ADDITIONAL/30073": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [698, 109229], "window": [1577174400000, null]},
+      "ADDITIONAL/31013": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [646, 109229], "window": [1577174400000, null]},
+      "ADDITIONAL/31043": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [605, 109169], "window": [1631865600000, null]},
+      "ADDITIONAL/31073": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [524, 99478], "window": [1696752000000, null]},
+      "ADDITIONAL/31103": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [376, 73577], "window": [1777608000000, null]},
+      "NORMAL/2003": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [300564, 109229], "window": [1577174400000, null], "counts": [[2, 196546642], [3, 160632188], [4, 86400139]], "pattern": [4061, 3893, 1777608000000, null]}
     },
     "main_04-04": {
       "ADDITIONAL/30011": {"type": "MATERIAL", "band": "OFTEN", "sample": [77676, 274811], "window": [1577174400000, null]},
@@ -4210,19 +4210,19 @@
       "SPECIAL/30084": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [8088, 223032], "window": [1577174400000, null]}
     },
     "main_04-08": {
-      "ADDITIONAL/30031": {"type": "MATERIAL", "band": "OFTEN", "sample": [157697, 380162], "window": [1556676000000, null]},
-      "ADDITIONAL/30032": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [31210, 380162], "window": [1556676000000, null]},
-      "ADDITIONAL/30033": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [9191, 380162], "window": [1556676000000, null]},
-      "ADDITIONAL/30051": {"type": "MATERIAL", "band": "OFTEN", "sample": [125689, 380162], "window": [1556676000000, null]},
-      "ADDITIONAL/30052": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [25043, 380162], "window": [1556676000000, null]},
-      "ADDITIONAL/30053": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [7297, 380162], "window": [1556676000000, null]},
-      "ADDITIONAL/30103": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [4997, 380162], "window": [1556676000000, null]},
-      "ADDITIONAL/31033": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [4790, 340299], "window": [1604217600000, null]},
-      "ADDITIONAL/31043": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [3253, 328755], "window": [1631865600000, null]},
-      "ADDITIONAL/31053": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [3277, 328755], "window": [1631865600000, null]},
-      "ADDITIONAL/31083": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1380, 148618], "window": [1696752000000, null]},
-      "ADDITIONAL/31113": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [27, 3246], "window": [1777608000000, null]},
-      "SPECIAL/30094": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [17246, 380162], "window": [1556676000000, null]}
+      "ADDITIONAL/30031": {"type": "MATERIAL", "band": "OFTEN", "sample": [157702, 380172], "window": [1556676000000, null]},
+      "ADDITIONAL/30032": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [31211, 380172], "window": [1556676000000, null]},
+      "ADDITIONAL/30033": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [9191, 380172], "window": [1556676000000, null]},
+      "ADDITIONAL/30051": {"type": "MATERIAL", "band": "OFTEN", "sample": [125693, 380172], "window": [1556676000000, null]},
+      "ADDITIONAL/30052": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [25043, 380172], "window": [1556676000000, null]},
+      "ADDITIONAL/30053": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [7297, 380172], "window": [1556676000000, null]},
+      "ADDITIONAL/30103": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [4997, 380172], "window": [1556676000000, null]},
+      "ADDITIONAL/31033": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [4790, 340309], "window": [1604217600000, null]},
+      "ADDITIONAL/31043": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [3253, 328765], "window": [1631865600000, null]},
+      "ADDITIONAL/31053": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [3277, 328765], "window": [1631865600000, null]},
+      "ADDITIONAL/31083": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1380, 148628], "window": [1696752000000, null]},
+      "ADDITIONAL/31113": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [27, 3256], "window": [1777608000000, null]},
+      "SPECIAL/30094": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [17247, 380172], "window": [1556676000000, null]}
     },
     "main_04-09": {
       "ADDITIONAL/30031": {"type": "MATERIAL", "band": "OFTEN", "sample": [182286, 438347], "window": [1556676000000, null]},
@@ -4286,19 +4286,19 @@
       "NORMAL/30033": {"type": "MATERIAL", "band": "USUAL", "sample": [28679, 57533], "window": [1562659200000, null]}
     },
     "main_05-04": {
-      "ADDITIONAL/30031": {"type": "MATERIAL", "band": "OFTEN", "sample": [12001, 28758], "window": [1562659200000, null]},
-      "ADDITIONAL/30032": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [3099, 28758], "window": [1562659200000, null]},
-      "ADDITIONAL/30033": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [383, 28758], "window": [1562659200000, null]},
-      "ADDITIONAL/30051": {"type": "MATERIAL", "band": "OFTEN", "sample": [9506, 28758], "window": [1562659200000, null]},
-      "ADDITIONAL/30052": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [2411, 28758], "window": [1562659200000, null]},
-      "ADDITIONAL/30053": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [369, 28758], "window": [1562659200000, null]},
-      "ADDITIONAL/30093": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [295, 28758], "window": [1562659200000, null]},
-      "ADDITIONAL/30103": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [202, 28758], "window": [1562659200000, null]},
-      "ADDITIONAL/31033": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [216, 28022], "window": [1604217600000, null]},
-      "ADDITIONAL/31053": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [183, 27952], "window": [1631865600000, null]},
-      "ADDITIONAL/31083": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [92, 14856], "window": [1696752000000, null]},
-      "ADDITIONAL/31113": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1, 536], "window": [1777608000000, null]},
-      "NORMAL/30073": {"type": "MATERIAL", "band": "OFTEN", "sample": [9977, 28758], "window": [1562659200000, null]}
+      "ADDITIONAL/30031": {"type": "MATERIAL", "band": "OFTEN", "sample": [12002, 28768], "window": [1562659200000, null]},
+      "ADDITIONAL/30032": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [3099, 28768], "window": [1562659200000, null]},
+      "ADDITIONAL/30033": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [384, 28768], "window": [1562659200000, null]},
+      "ADDITIONAL/30051": {"type": "MATERIAL", "band": "OFTEN", "sample": [9513, 28768], "window": [1562659200000, null]},
+      "ADDITIONAL/30052": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [2412, 28768], "window": [1562659200000, null]},
+      "ADDITIONAL/30053": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [369, 28768], "window": [1562659200000, null]},
+      "ADDITIONAL/30093": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [295, 28768], "window": [1562659200000, null]},
+      "ADDITIONAL/30103": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [202, 28768], "window": [1562659200000, null]},
+      "ADDITIONAL/31033": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [216, 28032], "window": [1604217600000, null]},
+      "ADDITIONAL/31053": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [183, 27962], "window": [1631865600000, null]},
+      "ADDITIONAL/31083": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [92, 14866], "window": [1696752000000, null]},
+      "ADDITIONAL/31113": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1, 546], "window": [1777608000000, null]},
+      "NORMAL/30073": {"type": "MATERIAL", "band": "OFTEN", "sample": [9982, 28768], "window": [1562659200000, null]}
     },
     "main_05-05": {
       "ADDITIONAL/30011": {"type": "MATERIAL", "band": "OFTEN", "sample": [35874, 126138], "window": [1577174400000, null]},
@@ -4579,21 +4579,21 @@
       "SPECIAL/31014": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [14287, 322452], "window": [1588320000000, null]}
     },
     "main_07-07": {
-      "ADDITIONAL/30031": {"type": "MATERIAL", "band": "OFTEN", "sample": [52408, 125616], "window": [1588320000000, null]},
-      "ADDITIONAL/30032": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [9945, 125616], "window": [1588320000000, null]},
-      "ADDITIONAL/30033": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [3020, 125616], "window": [1588320000000, null]},
-      "ADDITIONAL/30051": {"type": "MATERIAL", "band": "OFTEN", "sample": [41839, 125616], "window": [1588320000000, null]},
-      "ADDITIONAL/30052": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [8003, 125616], "window": [1588320000000, null]},
-      "ADDITIONAL/30053": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [2357, 125616], "window": [1588320000000, null]},
-      "ADDITIONAL/30093": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [2037, 125616], "window": [1588320000000, null]},
-      "ADDITIONAL/30103": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1511, 125616], "window": [1588320000000, null]},
-      "ADDITIONAL/31033": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1758, 123833], "window": [1604217600000, null]},
-      "ADDITIONAL/31043": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1231, 123458], "window": [1631865600000, null]},
-      "ADDITIONAL/31053": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1197, 123458], "window": [1631865600000, null]},
-      "ADDITIONAL/31083": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [306, 30930], "window": [1696752000000, null]},
-      "ADDITIONAL/31113": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [3, 508], "window": [1777608000000, null]},
-      "NORMAL/30063": {"type": "MATERIAL", "band": "OFTEN", "sample": [34747, 125616], "window": [1588320000000, null]},
-      "SPECIAL/30064": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [3645, 125616], "window": [1588320000000, null]}
+      "ADDITIONAL/30031": {"type": "MATERIAL", "band": "OFTEN", "sample": [52410, 125626], "window": [1588320000000, null]},
+      "ADDITIONAL/30032": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [9945, 125626], "window": [1588320000000, null]},
+      "ADDITIONAL/30033": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [3021, 125626], "window": [1588320000000, null]},
+      "ADDITIONAL/30051": {"type": "MATERIAL", "band": "OFTEN", "sample": [41844, 125626], "window": [1588320000000, null]},
+      "ADDITIONAL/30052": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [8004, 125626], "window": [1588320000000, null]},
+      "ADDITIONAL/30053": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [2357, 125626], "window": [1588320000000, null]},
+      "ADDITIONAL/30093": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [2037, 125626], "window": [1588320000000, null]},
+      "ADDITIONAL/30103": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1511, 125626], "window": [1588320000000, null]},
+      "ADDITIONAL/31033": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1758, 123843], "window": [1604217600000, null]},
+      "ADDITIONAL/31043": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1231, 123468], "window": [1631865600000, null]},
+      "ADDITIONAL/31053": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1197, 123468], "window": [1631865600000, null]},
+      "ADDITIONAL/31083": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [306, 30940], "window": [1696752000000, null]},
+      "ADDITIONAL/31113": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [4, 518], "window": [1777608000000, null]},
+      "NORMAL/30063": {"type": "MATERIAL", "band": "OFTEN", "sample": [34750, 125626], "window": [1588320000000, null]},
+      "SPECIAL/30064": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [3645, 125626], "window": [1588320000000, null]}
     },
     "main_07-08": {
       "ADDITIONAL/30031": {"type": "MATERIAL", "band": "OFTEN", "sample": [74934, 180357], "window": [1588320000000, null]},
@@ -4644,20 +4644,20 @@
       "ADDITIONAL/31113": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [44, 10978], "window": [1777608000000, null]}
     },
     "main_07-13": {
-      "ADDITIONAL/2001": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [41572, 413791], "window": [1588320000000, null]},
-      "ADDITIONAL/2002": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [41453, 413791], "window": [1588320000000, null]},
-      "ADDITIONAL/2003": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [35885, 413791], "window": [1588320000000, null]},
-      "ADDITIONAL/30021": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [69317, 413791], "window": [1588320000000, null]},
-      "ADDITIONAL/30022": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [80097, 413791], "window": [1588320000000, null]},
-      "ADDITIONAL/30023": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [6166, 413791], "window": [1588320000000, null]},
-      "ADDITIONAL/30041": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [55304, 413791], "window": [1588320000000, null]},
-      "ADDITIONAL/30042": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [64664, 413791], "window": [1588320000000, null]},
-      "ADDITIONAL/30043": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [4990, 413791], "window": [1588320000000, null]},
-      "ADDITIONAL/30083": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [5027, 413791], "window": [1588320000000, null]},
-      "ADDITIONAL/31023": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [4993, 413791], "window": [1588320000000, null]},
-      "ADDITIONAL/31063": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [3840, 327468], "window": [1665475200000, null]},
-      "ADDITIONAL/31093": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [486, 50974], "window": [1744012800000, null]},
-      "NORMAL/30063": {"type": "MATERIAL", "band": "OFTEN", "sample": [137926, 413791], "window": [1588320000000, null]}
+      "ADDITIONAL/2001": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [41572, 413802], "window": [1588320000000, null]},
+      "ADDITIONAL/2002": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [41454, 413802], "window": [1588320000000, null]},
+      "ADDITIONAL/2003": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [35887, 413802], "window": [1588320000000, null]},
+      "ADDITIONAL/30021": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [69318, 413802], "window": [1588320000000, null]},
+      "ADDITIONAL/30022": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [80101, 413802], "window": [1588320000000, null]},
+      "ADDITIONAL/30023": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [6166, 413802], "window": [1588320000000, null]},
+      "ADDITIONAL/30041": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [55306, 413802], "window": [1588320000000, null]},
+      "ADDITIONAL/30042": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [64664, 413802], "window": [1588320000000, null]},
+      "ADDITIONAL/30043": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [4990, 413802], "window": [1588320000000, null]},
+      "ADDITIONAL/30083": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [5027, 413802], "window": [1588320000000, null]},
+      "ADDITIONAL/31023": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [4993, 413802], "window": [1588320000000, null]},
+      "ADDITIONAL/31063": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [3841, 327479], "window": [1665475200000, null]},
+      "ADDITIONAL/31093": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [486, 50985], "window": [1744012800000, null]},
+      "NORMAL/30063": {"type": "MATERIAL", "band": "OFTEN", "sample": [137930, 413802], "window": [1588320000000, null]}
     },
     "main_07-14": {
       "NORMAL/30012": {"type": "MATERIAL", "band": "USUAL", "sample": [76372, 74437], "window": [1588320000000, null], "counts": [[0, 173283831], [1, 37040420], [2, 183521916]], "pattern": [15457, 15457, 1681934400000, null]},
@@ -4807,19 +4807,19 @@
       "NORMAL/30042": {"type": "MATERIAL", "band": "USUAL", "sample": [56352, 52647], "window": [1604217600000, null], "counts": [[0, 540080987], [2, 471880905], [3, 72250426]], "pattern": [32010, 32010, 1681934400000, null]}
     },
     "main_08-13": {
-      "ADDITIONAL/30011": {"type": "MATERIAL", "band": "OFTEN", "sample": [886639, 4103923], "window": [1604217600000, null]},
-      "ADDITIONAL/30012": {"type": "MATERIAL", "band": "OFTEN", "sample": [1495531, 4103923], "window": [1604217600000, null]},
-      "ADDITIONAL/30013": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [108581, 4103923], "window": [1604217600000, null]},
-      "ADDITIONAL/3003": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [409227, 4103923], "window": [1604217600000, null]},
-      "ADDITIONAL/30061": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [349187, 4103923], "window": [1604217600000, null]},
-      "ADDITIONAL/30062": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [594988, 4103923], "window": [1604217600000, null]},
-      "ADDITIONAL/30063": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [50757, 4103923], "window": [1604217600000, null]},
-      "ADDITIONAL/30073": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [85600, 4103923], "window": [1604217600000, null]},
-      "ADDITIONAL/31013": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [66995, 4103923], "window": [1604217600000, null]},
-      "ADDITIONAL/31073": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [52503, 3369633], "window": [1696752000000, null]},
-      "ADDITIONAL/31103": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [3896, 425103], "window": [1777608000000, null]},
-      "NORMAL/31033": {"type": "MATERIAL", "band": "USUAL", "sample": [2389386, 4103923], "window": [1604217600000, null]},
-      "SPECIAL/31034": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [155920, 4103923], "window": [1604217600000, null]}
+      "ADDITIONAL/30011": {"type": "MATERIAL", "band": "OFTEN", "sample": [886643, 4103944], "window": [1604217600000, null]},
+      "ADDITIONAL/30012": {"type": "MATERIAL", "band": "OFTEN", "sample": [1495540, 4103944], "window": [1604217600000, null]},
+      "ADDITIONAL/30013": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [108582, 4103944], "window": [1604217600000, null]},
+      "ADDITIONAL/3003": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [409231, 4103944], "window": [1604217600000, null]},
+      "ADDITIONAL/30061": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [349187, 4103944], "window": [1604217600000, null]},
+      "ADDITIONAL/30062": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [594990, 4103944], "window": [1604217600000, null]},
+      "ADDITIONAL/30063": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [50757, 4103944], "window": [1604217600000, null]},
+      "ADDITIONAL/30073": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [85600, 4103944], "window": [1604217600000, null]},
+      "ADDITIONAL/31013": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [66996, 4103944], "window": [1604217600000, null]},
+      "ADDITIONAL/31073": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [52503, 3369654], "window": [1696752000000, null]},
+      "ADDITIONAL/31103": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [3896, 425124], "window": [1777608000000, null]},
+      "NORMAL/31033": {"type": "MATERIAL", "band": "USUAL", "sample": [2389398, 4103944], "window": [1604217600000, null]},
+      "SPECIAL/31034": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [155921, 4103944], "window": [1604217600000, null]}
     },
     "main_08-14": {
       "ADDITIONAL/30011": {"type": "MATERIAL", "band": "OFTEN", "sample": [9540, 33762], "window": [1604217600000, null]},
@@ -4899,19 +4899,19 @@
       "SPECIAL/31044": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [2394, 54382], "window": [1631865600000, null]}
     },
     "main_09-04": {
-      "ADDITIONAL/2001": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [4311, 44300], "window": [1631865600000, null]},
-      "ADDITIONAL/2002": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [4404, 44300], "window": [1631865600000, null]},
-      "ADDITIONAL/2003": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [3814, 44300], "window": [1631865600000, null]},
-      "ADDITIONAL/30021": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [7419, 44300], "window": [1631865600000, null]},
-      "ADDITIONAL/30022": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [8561, 44300], "window": [1631865600000, null]},
-      "ADDITIONAL/30041": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [5946, 44300], "window": [1631865600000, null]},
-      "ADDITIONAL/30042": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [6993, 44300], "window": [1631865600000, null]},
-      "ADDITIONAL/30043": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [522, 44300], "window": [1631865600000, null]},
-      "ADDITIONAL/30083": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [541, 44300], "window": [1631865600000, null]},
-      "ADDITIONAL/31023": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [492, 44300], "window": [1631865600000, null]},
-      "ADDITIONAL/31063": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [502, 41569], "window": [1665475200000, null]},
-      "ADDITIONAL/31093": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [121, 11021], "window": [1744012800000, null]},
-      "SPECIAL/30024": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1411, 44300], "window": [1631865600000, null]}
+      "ADDITIONAL/2001": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [4312, 44310], "window": [1631865600000, null]},
+      "ADDITIONAL/2002": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [4404, 44310], "window": [1631865600000, null]},
+      "ADDITIONAL/2003": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [3815, 44310], "window": [1631865600000, null]},
+      "ADDITIONAL/30021": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [7423, 44310], "window": [1631865600000, null]},
+      "ADDITIONAL/30022": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [8561, 44310], "window": [1631865600000, null]},
+      "ADDITIONAL/30041": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [5948, 44310], "window": [1631865600000, null]},
+      "ADDITIONAL/30042": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [6995, 44310], "window": [1631865600000, null]},
+      "ADDITIONAL/30043": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [522, 44310], "window": [1631865600000, null]},
+      "ADDITIONAL/30083": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [541, 44310], "window": [1631865600000, null]},
+      "ADDITIONAL/31023": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [492, 44310], "window": [1631865600000, null]},
+      "ADDITIONAL/31063": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [502, 41579], "window": [1665475200000, null]},
+      "ADDITIONAL/31093": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [121, 11031], "window": [1744012800000, null]},
+      "SPECIAL/30024": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1412, 44310], "window": [1631865600000, null]}
     },
     "main_09-05": {
       "ADDITIONAL/30031": {"type": "MATERIAL", "band": "OFTEN", "sample": [59060, 141982], "window": [1631865600000, null]},
@@ -4956,20 +4956,20 @@
       "SPECIAL/30074": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1638, 39817], "window": [1631865600000, null]}
     },
     "main_09-08": {
-      "ADDITIONAL/2001": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [153165, 1528295], "window": [1631865600000, null]},
-      "ADDITIONAL/2002": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [153071, 1528295], "window": [1631865600000, null]},
-      "ADDITIONAL/2003": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [134791, 1528295], "window": [1631865600000, null]},
-      "ADDITIONAL/30021": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [256633, 1528295], "window": [1631865600000, null]},
-      "ADDITIONAL/30022": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [294704, 1528295], "window": [1631865600000, null]},
-      "ADDITIONAL/30023": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [22902, 1528295], "window": [1631865600000, null]},
-      "ADDITIONAL/30041": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [202685, 1528295], "window": [1631865600000, null]},
-      "ADDITIONAL/30042": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [236902, 1528295], "window": [1631865600000, null]},
-      "ADDITIONAL/30043": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [18500, 1528295], "window": [1631865600000, null]},
-      "ADDITIONAL/30083": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [18445, 1528295], "window": [1631865600000, null]},
-      "ADDITIONAL/31023": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [18396, 1528295], "window": [1631865600000, null]},
-      "ADDITIONAL/31063": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [17738, 1482349], "window": [1665475200000, null]},
-      "ADDITIONAL/31093": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [360, 35991], "window": [1744012800000, null]},
-      "NORMAL/30063": {"type": "MATERIAL", "band": "OFTEN", "sample": [509432, 1528295], "window": [1631865600000, null]}
+      "ADDITIONAL/2001": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [153167, 1528306], "window": [1631865600000, null]},
+      "ADDITIONAL/2002": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [153071, 1528306], "window": [1631865600000, null]},
+      "ADDITIONAL/2003": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [134791, 1528306], "window": [1631865600000, null]},
+      "ADDITIONAL/30021": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [256635, 1528306], "window": [1631865600000, null]},
+      "ADDITIONAL/30022": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [294708, 1528306], "window": [1631865600000, null]},
+      "ADDITIONAL/30023": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [22902, 1528306], "window": [1631865600000, null]},
+      "ADDITIONAL/30041": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [202686, 1528306], "window": [1631865600000, null]},
+      "ADDITIONAL/30042": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [236904, 1528306], "window": [1631865600000, null]},
+      "ADDITIONAL/30043": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [18500, 1528306], "window": [1631865600000, null]},
+      "ADDITIONAL/30083": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [18445, 1528306], "window": [1631865600000, null]},
+      "ADDITIONAL/31023": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [18396, 1528306], "window": [1631865600000, null]},
+      "ADDITIONAL/31063": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [17738, 1482360], "window": [1665475200000, null]},
+      "ADDITIONAL/31093": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [360, 36002], "window": [1744012800000, null]},
+      "NORMAL/30063": {"type": "MATERIAL", "band": "OFTEN", "sample": [509435, 1528306], "window": [1631865600000, null]}
     },
     "main_09-09": {
       "ADDITIONAL/30031": {"type": "MATERIAL", "band": "OFTEN", "sample": [1741, 4268], "window": [1631865600000, null]},
@@ -5284,8 +5284,8 @@
       "SPECIAL/30074": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [13064, 218951], "window": [1649923200000, null]}
     },
     "main_10-14": {
-      "NORMAL/30032": {"type": "MATERIAL", "band": "OFTEN", "sample": [329232, 426288], "window": [1649923200000, null], "counts": [[0, 286273581], [1, 67190764], [2, 167544793], [3, 48013]], "pattern": [151227, 151227, 1681934400000, null]},
-      "NORMAL/30083": {"type": "MATERIAL", "band": "USUAL", "sample": [233986, 426288], "window": [1649923200000, null]}
+      "NORMAL/30032": {"type": "MATERIAL", "band": "OFTEN", "sample": [329241, 426297], "window": [1649923200000, null], "counts": [[0, 4580450619], [1, 1075081612], [2, 2680789969], [3, 768229]], "pattern": [151227, 151227, 1681934400000, null]},
+      "NORMAL/30083": {"type": "MATERIAL", "band": "USUAL", "sample": [233990, 426297], "window": [1649923200000, null]}
     },
     "main_10-15": {
       "ADDITIONAL/30011": {"type": "MATERIAL", "band": "OFTEN", "sample": [10610, 49205], "window": [1649923200000, null]},
@@ -5320,19 +5320,19 @@
       "NORMAL/31023": {"type": "MATERIAL", "band": "OFTEN", "sample": [30406, 66638], "window": [1665475200000, null]}
     },
     "main_11-03": {
-      "ADDITIONAL/2001": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [18573, 187391], "window": [1665475200000, null]},
-      "ADDITIONAL/2002": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [29448, 187391], "window": [1665475200000, null]},
-      "ADDITIONAL/2003": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [13081, 187391], "window": [1665475200000, null]},
-      "ADDITIONAL/30021": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [20963, 187391], "window": [1665475200000, null]},
-      "ADDITIONAL/30022": {"type": "MATERIAL", "band": "OFTEN", "sample": [37886, 187391], "window": [1665475200000, null]},
-      "ADDITIONAL/30023": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [4606, 187391], "window": [1665475200000, null]},
-      "ADDITIONAL/30041": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [17864, 187391], "window": [1665475200000, null]},
-      "ADDITIONAL/30042": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [29824, 187391], "window": [1665475200000, null]},
-      "ADDITIONAL/30043": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [3776, 187391], "window": [1665475200000, null]},
-      "ADDITIONAL/30083": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [3709, 187391], "window": [1665475200000, null]},
-      "ADDITIONAL/31023": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [3676, 187391], "window": [1665475200000, null]},
-      "ADDITIONAL/31093": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [81, 5689], "window": [1744012800000, null]},
-      "SPECIAL/31064": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [9987, 187391], "window": [1665475200000, null]}
+      "ADDITIONAL/2001": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [18576, 187405], "window": [1665475200000, null]},
+      "ADDITIONAL/2002": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [29451, 187405], "window": [1665475200000, null]},
+      "ADDITIONAL/2003": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [13081, 187405], "window": [1665475200000, null]},
+      "ADDITIONAL/30021": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [20966, 187405], "window": [1665475200000, null]},
+      "ADDITIONAL/30022": {"type": "MATERIAL", "band": "OFTEN", "sample": [37888, 187405], "window": [1665475200000, null]},
+      "ADDITIONAL/30023": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [4606, 187405], "window": [1665475200000, null]},
+      "ADDITIONAL/30041": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [17865, 187405], "window": [1665475200000, null]},
+      "ADDITIONAL/30042": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [29825, 187405], "window": [1665475200000, null]},
+      "ADDITIONAL/30043": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [3777, 187405], "window": [1665475200000, null]},
+      "ADDITIONAL/30083": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [3709, 187405], "window": [1665475200000, null]},
+      "ADDITIONAL/31023": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [3676, 187405], "window": [1665475200000, null]},
+      "ADDITIONAL/31093": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [81, 5703], "window": [1744012800000, null]},
+      "SPECIAL/31064": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [9988, 187405], "window": [1665475200000, null]}
     },
     "main_11-04": {
       "ADDITIONAL/30031": {"type": "MATERIAL", "band": "OFTEN", "sample": [25876, 62366], "window": [1665475200000, null]},
@@ -5398,21 +5398,21 @@
       "ADDITIONAL/31093": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [24, 1309], "window": [1744012800000, null]}
     },
     "main_11-09": {
-      "ADDITIONAL/30031": {"type": "MATERIAL", "band": "OFTEN", "sample": [63662, 153812], "window": [1665475200000, null]},
-      "ADDITIONAL/30032": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [12860, 153812], "window": [1665475200000, null]},
-      "ADDITIONAL/30033": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [3327, 153812], "window": [1665475200000, null]},
-      "ADDITIONAL/30051": {"type": "MATERIAL", "band": "OFTEN", "sample": [50634, 153812], "window": [1665475200000, null]},
-      "ADDITIONAL/30052": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [10364, 153812], "window": [1665475200000, null]},
-      "ADDITIONAL/30053": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [2662, 153812], "window": [1665475200000, null]},
-      "ADDITIONAL/30093": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [2137, 153812], "window": [1665475200000, null]},
-      "ADDITIONAL/30103": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1801, 153812], "window": [1665475200000, null]},
-      "ADDITIONAL/31033": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [2118, 153812], "window": [1665475200000, null]},
-      "ADDITIONAL/31043": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1585, 153812], "window": [1665475200000, null]},
-      "ADDITIONAL/31053": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1554, 153812], "window": [1665475200000, null]},
-      "ADDITIONAL/31083": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [960, 93963], "window": [1696752000000, null]},
-      "ADDITIONAL/31113": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [31, 3072], "window": [1777608000000, null]},
-      "NORMAL/30043": {"type": "MATERIAL", "band": "OFTEN", "sample": [57401, 153812], "window": [1665475200000, null]},
-      "SPECIAL/30044": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [5023, 153812], "window": [1665475200000, null]}
+      "ADDITIONAL/30031": {"type": "MATERIAL", "band": "OFTEN", "sample": [63666, 153822], "window": [1665475200000, null]},
+      "ADDITIONAL/30032": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [12861, 153822], "window": [1665475200000, null]},
+      "ADDITIONAL/30033": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [3327, 153822], "window": [1665475200000, null]},
+      "ADDITIONAL/30051": {"type": "MATERIAL", "band": "OFTEN", "sample": [50638, 153822], "window": [1665475200000, null]},
+      "ADDITIONAL/30052": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [10364, 153822], "window": [1665475200000, null]},
+      "ADDITIONAL/30053": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [2662, 153822], "window": [1665475200000, null]},
+      "ADDITIONAL/30093": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [2137, 153822], "window": [1665475200000, null]},
+      "ADDITIONAL/30103": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1801, 153822], "window": [1665475200000, null]},
+      "ADDITIONAL/31033": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [2118, 153822], "window": [1665475200000, null]},
+      "ADDITIONAL/31043": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1586, 153822], "window": [1665475200000, null]},
+      "ADDITIONAL/31053": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1554, 153822], "window": [1665475200000, null]},
+      "ADDITIONAL/31083": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [960, 93973], "window": [1696752000000, null]},
+      "ADDITIONAL/31113": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [31, 3082], "window": [1777608000000, null]},
+      "NORMAL/30043": {"type": "MATERIAL", "band": "OFTEN", "sample": [57405, 153822], "window": [1665475200000, null]},
+      "SPECIAL/30044": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [5023, 153822], "window": [1665475200000, null]}
     },
     "main_11-10": {
       "ADDITIONAL/30031": {"type": "MATERIAL", "band": "OFTEN", "sample": [155515, 375902], "window": [1665475200000, null]},
@@ -5475,32 +5475,32 @@
       "SPECIAL/31064": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [7481, 132057], "window": [1665475200000, null]}
     },
     "main_11-14": {
-      "ADDITIONAL/30031": {"type": "MATERIAL", "band": "OFTEN", "sample": [5496, 13155], "window": [1665475200000, null]},
-      "ADDITIONAL/30032": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1055, 13155], "window": [1665475200000, null]},
-      "ADDITIONAL/30033": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [319, 13155], "window": [1665475200000, null]},
-      "ADDITIONAL/30051": {"type": "MATERIAL", "band": "OFTEN", "sample": [4258, 13155], "window": [1665475200000, null]},
-      "ADDITIONAL/30052": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [899, 13155], "window": [1665475200000, null]},
-      "ADDITIONAL/30053": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [248, 13155], "window": [1665475200000, null]},
-      "ADDITIONAL/30093": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [183, 13155], "window": [1665475200000, null]},
-      "ADDITIONAL/30103": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [148, 13155], "window": [1665475200000, null]},
-      "ADDITIONAL/31033": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [179, 13155], "window": [1665475200000, null]},
-      "ADDITIONAL/31043": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [131, 13155], "window": [1665475200000, null]},
-      "ADDITIONAL/31083": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [58, 6133], "window": [1696752000000, null]},
-      "ADDITIONAL/31113": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [7, 639], "window": [1777608000000, null]},
-      "SPECIAL/31054": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [658, 13155], "window": [1665475200000, null]}
+      "ADDITIONAL/30031": {"type": "MATERIAL", "band": "OFTEN", "sample": [5498, 13161], "window": [1665475200000, null]},
+      "ADDITIONAL/30032": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1056, 13161], "window": [1665475200000, null]},
+      "ADDITIONAL/30033": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [319, 13161], "window": [1665475200000, null]},
+      "ADDITIONAL/30051": {"type": "MATERIAL", "band": "OFTEN", "sample": [4259, 13161], "window": [1665475200000, null]},
+      "ADDITIONAL/30052": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [900, 13161], "window": [1665475200000, null]},
+      "ADDITIONAL/30053": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [248, 13161], "window": [1665475200000, null]},
+      "ADDITIONAL/30093": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [183, 13161], "window": [1665475200000, null]},
+      "ADDITIONAL/30103": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [148, 13161], "window": [1665475200000, null]},
+      "ADDITIONAL/31033": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [180, 13161], "window": [1665475200000, null]},
+      "ADDITIONAL/31043": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [131, 13161], "window": [1665475200000, null]},
+      "ADDITIONAL/31083": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [58, 6139], "window": [1696752000000, null]},
+      "ADDITIONAL/31113": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [7, 645], "window": [1777608000000, null]},
+      "SPECIAL/31054": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [658, 13161], "window": [1665475200000, null]}
     },
     "main_11-16": {
-      "ADDITIONAL/30011": {"type": "MATERIAL", "band": "OFTEN", "sample": [37690, 174197], "window": [1665475200000, null]},
-      "ADDITIONAL/30012": {"type": "MATERIAL", "band": "OFTEN", "sample": [62960, 174197], "window": [1665475200000, null]},
-      "ADDITIONAL/3003": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [17246, 174197], "window": [1665475200000, null]},
-      "ADDITIONAL/30061": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [14807, 174197], "window": [1665475200000, null]},
-      "ADDITIONAL/30062": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [25176, 174197], "window": [1665475200000, null]},
-      "ADDITIONAL/30063": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [2469, 174197], "window": [1665475200000, null]},
-      "ADDITIONAL/30073": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [4148, 174197], "window": [1665475200000, null]},
-      "ADDITIONAL/31013": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [3164, 174197], "window": [1665475200000, null]},
-      "ADDITIONAL/31073": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [819, 53739], "window": [1696752000000, null]},
-      "ADDITIONAL/31103": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [116, 10311], "window": [1777608000000, null]},
-      "SPECIAL/30014": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [9797, 174197], "window": [1665475200000, null]}
+      "ADDITIONAL/30011": {"type": "MATERIAL", "band": "OFTEN", "sample": [37723, 174320], "window": [1665475200000, null]},
+      "ADDITIONAL/30012": {"type": "MATERIAL", "band": "OFTEN", "sample": [63002, 174320], "window": [1665475200000, null]},
+      "ADDITIONAL/3003": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [17256, 174320], "window": [1665475200000, null]},
+      "ADDITIONAL/30061": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [14814, 174320], "window": [1665475200000, null]},
+      "ADDITIONAL/30062": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [25195, 174320], "window": [1665475200000, null]},
+      "ADDITIONAL/30063": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [2470, 174320], "window": [1665475200000, null]},
+      "ADDITIONAL/30073": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [4151, 174320], "window": [1665475200000, null]},
+      "ADDITIONAL/31013": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [3164, 174320], "window": [1665475200000, null]},
+      "ADDITIONAL/31073": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [822, 53862], "window": [1696752000000, null]},
+      "ADDITIONAL/31103": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [117, 10434], "window": [1777608000000, null]},
+      "SPECIAL/30014": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [9799, 174320], "window": [1665475200000, null]}
     },
     "main_11-18": {
       "ADDITIONAL/2001": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [12672, 63681], "window": [1665475200000, null], "counts": [[0, 6600532], [1, 64746], [2, 700491]], "pattern": [694, 616, 1744012800000, null]},
@@ -6197,20 +6197,20 @@
       "SPECIAL/30034": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [356, 7493], "window": [1715716800000, null]}
     },
     "main_14-10": {
-      "ADDITIONAL/2001": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [6741, 66569], "window": [1715716800000, null]},
-      "ADDITIONAL/2002": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [10579, 66569], "window": [1715716800000, null]},
-      "ADDITIONAL/2003": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [4677, 66569], "window": [1715716800000, null]},
-      "ADDITIONAL/30021": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [7508, 66569], "window": [1715716800000, null]},
-      "ADDITIONAL/30022": {"type": "MATERIAL", "band": "OFTEN", "sample": [13430, 66569], "window": [1715716800000, null]},
-      "ADDITIONAL/30023": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1732, 66569], "window": [1715716800000, null]},
-      "ADDITIONAL/30041": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [5940, 66569], "window": [1715716800000, null]},
-      "ADDITIONAL/30042": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [10830, 66569], "window": [1715716800000, null]},
-      "ADDITIONAL/30043": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1090, 66569], "window": [1715716800000, null]},
-      "ADDITIONAL/30083": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1183, 66569], "window": [1715716800000, null]},
-      "ADDITIONAL/31023": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1123, 66569], "window": [1715716800000, null]},
-      "ADDITIONAL/31063": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1133, 66569], "window": [1715716800000, null]},
-      "ADDITIONAL/31093": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [560, 37876], "window": [1744012800000, null]},
-      "NORMAL/30062": {"type": "MATERIAL", "band": "ALWAYS", "sample": [77795, 66569], "window": [1715716800000, null]}
+      "ADDITIONAL/2001": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [6741, 66574], "window": [1715716800000, null]},
+      "ADDITIONAL/2002": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [10581, 66574], "window": [1715716800000, null]},
+      "ADDITIONAL/2003": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [4677, 66574], "window": [1715716800000, null]},
+      "ADDITIONAL/30021": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [7509, 66574], "window": [1715716800000, null]},
+      "ADDITIONAL/30022": {"type": "MATERIAL", "band": "OFTEN", "sample": [13431, 66574], "window": [1715716800000, null]},
+      "ADDITIONAL/30023": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1732, 66574], "window": [1715716800000, null]},
+      "ADDITIONAL/30041": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [5940, 66574], "window": [1715716800000, null]},
+      "ADDITIONAL/30042": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [10831, 66574], "window": [1715716800000, null]},
+      "ADDITIONAL/30043": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1090, 66574], "window": [1715716800000, null]},
+      "ADDITIONAL/30083": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1183, 66574], "window": [1715716800000, null]},
+      "ADDITIONAL/31023": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1123, 66574], "window": [1715716800000, null]},
+      "ADDITIONAL/31063": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1133, 66574], "window": [1715716800000, null]},
+      "ADDITIONAL/31093": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [560, 37881], "window": [1744012800000, null]},
+      "NORMAL/30062": {"type": "MATERIAL", "band": "ALWAYS", "sample": [77802, 66574], "window": [1715716800000, null]}
     },
     "main_14-11": {
       "ADDITIONAL/30031": {"type": "MATERIAL", "band": "OFTEN", "sample": [150198, 364594], "window": [1715716800000, null]},
@@ -6414,18 +6414,18 @@
       "SPECIAL/31054": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [573, 12332], "window": [1745179200000, null]}
     },
     "main_15-08": {
-      "ADDITIONAL/30011": {"type": "MATERIAL", "band": "OFTEN", "sample": [359176, 1662779], "window": [1745179200000, null]},
-      "ADDITIONAL/30012": {"type": "MATERIAL", "band": "OFTEN", "sample": [604858, 1662779], "window": [1745179200000, null]},
-      "ADDITIONAL/30013": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [42676, 1662779], "window": [1745179200000, null]},
-      "ADDITIONAL/3003": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [165852, 1662779], "window": [1745179200000, null]},
-      "ADDITIONAL/30061": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [141751, 1662779], "window": [1745179200000, null]},
-      "ADDITIONAL/30062": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [241226, 1662779], "window": [1745179200000, null]},
-      "ADDITIONAL/30063": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [19762, 1662779], "window": [1745179200000, null]},
-      "ADDITIONAL/30073": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [33056, 1662779], "window": [1745179200000, null]},
-      "ADDITIONAL/31013": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [26436, 1662779], "window": [1745179200000, null]},
-      "ADDITIONAL/31073": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [26515, 1662779], "window": [1745179200000, null]},
-      "NORMAL/31093": {"type": "MATERIAL", "band": "OFTEN", "sample": [553641, 1662779], "window": [1745179200000, null]},
-      "SPECIAL/31094": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [86446, 1662779], "window": [1745179200000, null]}
+      "ADDITIONAL/30011": {"type": "MATERIAL", "band": "OFTEN", "sample": [359176, 1662783], "window": [1745179200000, null]},
+      "ADDITIONAL/30012": {"type": "MATERIAL", "band": "OFTEN", "sample": [604860, 1662783], "window": [1745179200000, null]},
+      "ADDITIONAL/30013": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [42676, 1662783], "window": [1745179200000, null]},
+      "ADDITIONAL/3003": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [165853, 1662783], "window": [1745179200000, null]},
+      "ADDITIONAL/30061": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [141751, 1662783], "window": [1745179200000, null]},
+      "ADDITIONAL/30062": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [241227, 1662783], "window": [1745179200000, null]},
+      "ADDITIONAL/30063": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [19762, 1662783], "window": [1745179200000, null]},
+      "ADDITIONAL/30073": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [33056, 1662783], "window": [1745179200000, null]},
+      "ADDITIONAL/31013": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [26436, 1662783], "window": [1745179200000, null]},
+      "ADDITIONAL/31073": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [26515, 1662783], "window": [1745179200000, null]},
+      "NORMAL/31093": {"type": "MATERIAL", "band": "OFTEN", "sample": [553642, 1662783], "window": [1745179200000, null]},
+      "SPECIAL/31094": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [86447, 1662783], "window": [1745179200000, null]}
     },
     "main_15-09": {
       "ADDITIONAL/30011": {"type": "MATERIAL", "band": "OFTEN", "sample": [4994, 23280], "window": [1745179200000, null]},
@@ -6484,19 +6484,19 @@
       "SPECIAL/30104": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1682, 39014], "window": [1745179200000, null]}
     },
     "main_15-13": {
-      "ADDITIONAL/2001": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [3174, 15268], "window": [1745179200000, null], "counts": [[0, 13681], [2, 1587]], "pattern": [3549, 3130, 1745179200000, null]},
-      "ADDITIONAL/2002": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [3527, 15268], "window": [1745179200000, null]},
-      "ADDITIONAL/2003": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [1172, 15268], "window": [1745179200000, null]},
-      "ADDITIONAL/30021": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1842, 15268], "window": [1745179200000, null]},
-      "ADDITIONAL/30022": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [3020, 15268], "window": [1745179200000, null]},
-      "ADDITIONAL/30041": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1412, 15268], "window": [1745179200000, null]},
-      "ADDITIONAL/30042": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [2376, 15268], "window": [1745179200000, null]},
-      "ADDITIONAL/30043": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [370, 15268], "window": [1745179200000, null]},
-      "ADDITIONAL/30083": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [359, 15268], "window": [1745179200000, null]},
-      "ADDITIONAL/31023": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [358, 15268], "window": [1745179200000, null]},
-      "ADDITIONAL/31063": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [278, 15268], "window": [1745179200000, null]},
-      "ADDITIONAL/31093": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [289, 15268], "window": [1745179200000, null]},
-      "SPECIAL/30024": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [773, 15268], "window": [1745179200000, null]}
+      "ADDITIONAL/2001": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [3176, 15271], "window": [1745179200000, null], "counts": [[0, 13683], [2, 1588]], "pattern": [3549, 3130, 1745179200000, null]},
+      "ADDITIONAL/2002": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [3527, 15271], "window": [1745179200000, null]},
+      "ADDITIONAL/2003": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [1172, 15271], "window": [1745179200000, null]},
+      "ADDITIONAL/30021": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1842, 15271], "window": [1745179200000, null]},
+      "ADDITIONAL/30022": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [3022, 15271], "window": [1745179200000, null]},
+      "ADDITIONAL/30041": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1412, 15271], "window": [1745179200000, null]},
+      "ADDITIONAL/30042": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [2376, 15271], "window": [1745179200000, null]},
+      "ADDITIONAL/30043": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [370, 15271], "window": [1745179200000, null]},
+      "ADDITIONAL/30083": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [359, 15271], "window": [1745179200000, null]},
+      "ADDITIONAL/31023": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [358, 15271], "window": [1745179200000, null]},
+      "ADDITIONAL/31063": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [278, 15271], "window": [1745179200000, null]},
+      "ADDITIONAL/31093": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [289, 15271], "window": [1745179200000, null]},
+      "SPECIAL/30024": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [773, 15271], "window": [1745179200000, null]}
     },
     "main_15-14": {
       "ADDITIONAL/30011": {"type": "MATERIAL", "band": "OFTEN", "sample": [2394, 11133], "window": [1745179200000, null]},
@@ -6617,20 +6617,20 @@
       "SPECIAL/30044": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [3159, 88290], "window": [1759982400000, null]}
     },
     "main_16-05": {
-      "ADDITIONAL/2001": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [16632, 164640], "window": [1759982400000, null]},
-      "ADDITIONAL/2002": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [26366, 164640], "window": [1759982400000, null]},
-      "ADDITIONAL/2003": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [11528, 164640], "window": [1759982400000, null]},
-      "ADDITIONAL/30021": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [18431, 164640], "window": [1759982400000, null]},
-      "ADDITIONAL/30022": {"type": "MATERIAL", "band": "OFTEN", "sample": [33175, 164640], "window": [1759982400000, null]},
-      "ADDITIONAL/30023": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [4724, 164640], "window": [1759982400000, null]},
-      "ADDITIONAL/30041": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [14376, 164640], "window": [1759982400000, null]},
-      "ADDITIONAL/30042": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [26631, 164640], "window": [1759982400000, null]},
-      "ADDITIONAL/30043": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [2480, 164640], "window": [1759982400000, null]},
-      "ADDITIONAL/30083": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [2489, 164640], "window": [1759982400000, null]},
-      "ADDITIONAL/31023": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [2528, 164640], "window": [1759982400000, null]},
-      "ADDITIONAL/31063": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [2360, 164640], "window": [1759982400000, null]},
-      "ADDITIONAL/31093": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [2449, 164640], "window": [1759982400000, null]},
-      "NORMAL/30103": {"type": "MATERIAL", "band": "OFTEN", "sample": [63558, 164640], "window": [1759982400000, null]}
+      "ADDITIONAL/2001": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [16633, 164650], "window": [1759982400000, null]},
+      "ADDITIONAL/2002": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [26369, 164650], "window": [1759982400000, null]},
+      "ADDITIONAL/2003": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [11530, 164650], "window": [1759982400000, null]},
+      "ADDITIONAL/30021": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [18433, 164650], "window": [1759982400000, null]},
+      "ADDITIONAL/30022": {"type": "MATERIAL", "band": "OFTEN", "sample": [33176, 164650], "window": [1759982400000, null]},
+      "ADDITIONAL/30023": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [4724, 164650], "window": [1759982400000, null]},
+      "ADDITIONAL/30041": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [14376, 164650], "window": [1759982400000, null]},
+      "ADDITIONAL/30042": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [26631, 164650], "window": [1759982400000, null]},
+      "ADDITIONAL/30043": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [2481, 164650], "window": [1759982400000, null]},
+      "ADDITIONAL/30083": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [2489, 164650], "window": [1759982400000, null]},
+      "ADDITIONAL/31023": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [2528, 164650], "window": [1759982400000, null]},
+      "ADDITIONAL/31063": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [2360, 164650], "window": [1759982400000, null]},
+      "ADDITIONAL/31093": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [2449, 164650], "window": [1759982400000, null]},
+      "NORMAL/30103": {"type": "MATERIAL", "band": "OFTEN", "sample": [63563, 164650], "window": [1759982400000, null]}
     },
     "main_16-06": {
       "ADDITIONAL/30011": {"type": "MATERIAL", "band": "OFTEN", "sample": [6219, 29224], "window": [1759982400000, null]},
@@ -6725,17 +6725,17 @@
       "SPECIAL/31014": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [8658, 164172], "window": [1759982400000, null]}
     },
     "main_16-13": {
-      "ADDITIONAL/30011": {"type": "MATERIAL", "band": "OFTEN", "sample": [119258, 552396], "window": [1759982400000, null]},
-      "ADDITIONAL/30012": {"type": "MATERIAL", "band": "OFTEN", "sample": [201319, 552396], "window": [1759982400000, null]},
-      "ADDITIONAL/30013": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [13933, 552396], "window": [1759982400000, null]},
-      "ADDITIONAL/3003": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [55455, 552396], "window": [1759982400000, null]},
-      "ADDITIONAL/30061": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [46657, 552396], "window": [1759982400000, null]},
-      "ADDITIONAL/30062": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [80482, 552396], "window": [1759982400000, null]},
-      "ADDITIONAL/30063": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [6456, 552396], "window": [1759982400000, null]},
-      "ADDITIONAL/30073": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [10884, 552396], "window": [1759982400000, null]},
-      "ADDITIONAL/31013": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [8545, 552396], "window": [1759982400000, null]},
-      "ADDITIONAL/31073": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [8706, 552396], "window": [1759982400000, null]},
-      "NORMAL/31023": {"type": "MATERIAL", "band": "USUAL", "sample": [306961, 552396], "window": [1759982400000, null]}
+      "ADDITIONAL/30011": {"type": "MATERIAL", "band": "OFTEN", "sample": [119261, 552407], "window": [1759982400000, null]},
+      "ADDITIONAL/30012": {"type": "MATERIAL", "band": "OFTEN", "sample": [201323, 552407], "window": [1759982400000, null]},
+      "ADDITIONAL/30013": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [13934, 552407], "window": [1759982400000, null]},
+      "ADDITIONAL/3003": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [55455, 552407], "window": [1759982400000, null]},
+      "ADDITIONAL/30061": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [46657, 552407], "window": [1759982400000, null]},
+      "ADDITIONAL/30062": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [80483, 552407], "window": [1759982400000, null]},
+      "ADDITIONAL/30063": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [6456, 552407], "window": [1759982400000, null]},
+      "ADDITIONAL/30073": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [10885, 552407], "window": [1759982400000, null]},
+      "ADDITIONAL/31013": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [8546, 552407], "window": [1759982400000, null]},
+      "ADDITIONAL/31073": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [8706, 552407], "window": [1759982400000, null]},
+      "NORMAL/31023": {"type": "MATERIAL", "band": "USUAL", "sample": [306968, 552407], "window": [1759982400000, null]}
     },
     "main_16-14": {
       "ADDITIONAL/2001": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [28078, 285054], "window": [1759982400000, null]},
@@ -6755,20 +6755,20 @@
       "SPECIAL/31084": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [11901, 285054], "window": [1759982400000, null]}
     },
     "main_16-15": {
-      "ADDITIONAL/30031": {"type": "MATERIAL", "band": "OFTEN", "sample": [15945, 38750], "window": [1759982400000, null]},
-      "ADDITIONAL/30032": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [2379, 38750], "window": [1759982400000, null]},
-      "ADDITIONAL/30033": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1338, 38750], "window": [1759982400000, null]},
-      "ADDITIONAL/30051": {"type": "MATERIAL", "band": "OFTEN", "sample": [12595, 38750], "window": [1759982400000, null]},
-      "ADDITIONAL/30052": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1974, 38750], "window": [1759982400000, null]},
-      "ADDITIONAL/30053": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1003, 38750], "window": [1759982400000, null]},
-      "ADDITIONAL/30093": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [758, 38750], "window": [1759982400000, null]},
-      "ADDITIONAL/30103": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [445, 38750], "window": [1759982400000, null]},
-      "ADDITIONAL/31033": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [754, 38750], "window": [1759982400000, null]},
-      "ADDITIONAL/31043": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [480, 38750], "window": [1759982400000, null]},
-      "ADDITIONAL/31053": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [491, 38750], "window": [1759982400000, null]},
-      "ADDITIONAL/31083": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [443, 38750], "window": [1759982400000, null]},
-      "NORMAL/30013": {"type": "MATERIAL", "band": "USUAL", "sample": [23036, 38750], "window": [1759982400000, null]},
-      "SPECIAL/30014": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [2364, 38750], "window": [1759982400000, null]}
+      "ADDITIONAL/30031": {"type": "MATERIAL", "band": "OFTEN", "sample": [15950, 38758], "window": [1759982400000, null]},
+      "ADDITIONAL/30032": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [2379, 38758], "window": [1759982400000, null]},
+      "ADDITIONAL/30033": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1339, 38758], "window": [1759982400000, null]},
+      "ADDITIONAL/30051": {"type": "MATERIAL", "band": "OFTEN", "sample": [12596, 38758], "window": [1759982400000, null]},
+      "ADDITIONAL/30052": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1974, 38758], "window": [1759982400000, null]},
+      "ADDITIONAL/30053": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1003, 38758], "window": [1759982400000, null]},
+      "ADDITIONAL/30093": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [758, 38758], "window": [1759982400000, null]},
+      "ADDITIONAL/30103": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [445, 38758], "window": [1759982400000, null]},
+      "ADDITIONAL/31033": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [754, 38758], "window": [1759982400000, null]},
+      "ADDITIONAL/31043": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [481, 38758], "window": [1759982400000, null]},
+      "ADDITIONAL/31053": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [491, 38758], "window": [1759982400000, null]},
+      "ADDITIONAL/31083": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [443, 38758], "window": [1759982400000, null]},
+      "NORMAL/30013": {"type": "MATERIAL", "band": "USUAL", "sample": [23042, 38758], "window": [1759982400000, null]},
+      "SPECIAL/30014": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [2365, 38758], "window": [1759982400000, null]}
     },
     "main_16-16": {
       "NORMAL/30032": {"type": "MATERIAL", "band": "OFTEN", "sample": [23856, 37795], "window": [1759982400000, null]},
@@ -6788,21 +6788,21 @@
       "ADDITIONAL/31103": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [207, 19729], "window": [1777608000000, null]}
     },
     "main_17-02": {
-      "ADDITIONAL/2001": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [2624, 26323], "window": [1777608000000, null]},
-      "ADDITIONAL/2002": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [4110, 26323], "window": [1777608000000, null]},
-      "ADDITIONAL/2003": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [1882, 26323], "window": [1777608000000, null]},
-      "ADDITIONAL/30021": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [2864, 26323], "window": [1777608000000, null]},
-      "ADDITIONAL/30022": {"type": "MATERIAL", "band": "OFTEN", "sample": [5316, 26323], "window": [1777608000000, null]},
-      "ADDITIONAL/30023": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [693, 26323], "window": [1777608000000, null]},
-      "ADDITIONAL/30041": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [2333, 26323], "window": [1777608000000, null]},
-      "ADDITIONAL/30042": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [4215, 26323], "window": [1777608000000, null]},
-      "ADDITIONAL/30043": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [406, 26323], "window": [1777608000000, null]},
-      "ADDITIONAL/30083": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [415, 26323], "window": [1777608000000, null]},
-      "ADDITIONAL/31023": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [389, 26323], "window": [1777608000000, null]},
-      "ADDITIONAL/31063": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [372, 26323], "window": [1777608000000, null]},
-      "ADDITIONAL/31093": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [371, 26323], "window": [1777608000000, null]},
-      "NORMAL/31013": {"type": "MATERIAL", "band": "OFTEN", "sample": [8654, 26323], "window": [1777608000000, null]},
-      "SPECIAL/31014": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1364, 26323], "window": [1777608000000, null]}
+      "ADDITIONAL/2001": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [2627, 26333], "window": [1777608000000, null]},
+      "ADDITIONAL/2002": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [4111, 26333], "window": [1777608000000, null]},
+      "ADDITIONAL/2003": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [1884, 26333], "window": [1777608000000, null]},
+      "ADDITIONAL/30021": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [2865, 26333], "window": [1777608000000, null]},
+      "ADDITIONAL/30022": {"type": "MATERIAL", "band": "OFTEN", "sample": [5316, 26333], "window": [1777608000000, null]},
+      "ADDITIONAL/30023": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [693, 26333], "window": [1777608000000, null]},
+      "ADDITIONAL/30041": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [2334, 26333], "window": [1777608000000, null]},
+      "ADDITIONAL/30042": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [4217, 26333], "window": [1777608000000, null]},
+      "ADDITIONAL/30043": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [406, 26333], "window": [1777608000000, null]},
+      "ADDITIONAL/30083": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [415, 26333], "window": [1777608000000, null]},
+      "ADDITIONAL/31023": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [389, 26333], "window": [1777608000000, null]},
+      "ADDITIONAL/31063": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [372, 26333], "window": [1777608000000, null]},
+      "ADDITIONAL/31093": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [371, 26333], "window": [1777608000000, null]},
+      "NORMAL/31013": {"type": "MATERIAL", "band": "OFTEN", "sample": [8658, 26333], "window": [1777608000000, null]},
+      "SPECIAL/31014": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1365, 26333], "window": [1777608000000, null]}
     },
     "main_17-03": {
       "ADDITIONAL/30031": {"type": "MATERIAL", "band": "OFTEN", "sample": [7608, 18635], "window": [1777608000000, null]},
@@ -6822,17 +6822,17 @@
       "SPECIAL/31094": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [859, 18635], "window": [1777608000000, null]}
     },
     "main_17-04": {
-      "ADDITIONAL/30011": {"type": "MATERIAL", "band": "OFTEN", "sample": [558494, 2590036], "window": [1777608000000, null]},
-      "ADDITIONAL/30012": {"type": "MATERIAL", "band": "OFTEN", "sample": [943546, 2590036], "window": [1777608000000, null]},
-      "ADDITIONAL/30013": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [56211, 2590036], "window": [1777608000000, null]},
-      "ADDITIONAL/3003": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [258678, 2590036], "window": [1777608000000, null]},
-      "ADDITIONAL/30061": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [219723, 2590036], "window": [1777608000000, null]},
-      "ADDITIONAL/30062": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [376142, 2590036], "window": [1777608000000, null]},
-      "ADDITIONAL/30063": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [25843, 2590036], "window": [1777608000000, null]},
-      "ADDITIONAL/30073": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [48677, 2590036], "window": [1777608000000, null]},
-      "ADDITIONAL/31013": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [33506, 2590036], "window": [1777608000000, null]},
-      "ADDITIONAL/31073": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [33518, 2590036], "window": [1777608000000, null]},
-      "SPECIAL/31104": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [123911, 2590036], "window": [1777608000000, null]}
+      "ADDITIONAL/30011": {"type": "MATERIAL", "band": "OFTEN", "sample": [558495, 2590041], "window": [1777608000000, null]},
+      "ADDITIONAL/30012": {"type": "MATERIAL", "band": "OFTEN", "sample": [943549, 2590041], "window": [1777608000000, null]},
+      "ADDITIONAL/30013": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [56211, 2590041], "window": [1777608000000, null]},
+      "ADDITIONAL/3003": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [258679, 2590041], "window": [1777608000000, null]},
+      "ADDITIONAL/30061": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [219723, 2590041], "window": [1777608000000, null]},
+      "ADDITIONAL/30062": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [376142, 2590041], "window": [1777608000000, null]},
+      "ADDITIONAL/30063": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [25843, 2590041], "window": [1777608000000, null]},
+      "ADDITIONAL/30073": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [48677, 2590041], "window": [1777608000000, null]},
+      "ADDITIONAL/31013": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [33506, 2590041], "window": [1777608000000, null]},
+      "ADDITIONAL/31073": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [33518, 2590041], "window": [1777608000000, null]},
+      "SPECIAL/31104": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [123911, 2590041], "window": [1777608000000, null]}
     },
     "main_17-05": {
       "ADDITIONAL/30011": {"type": "MATERIAL", "band": "OFTEN", "sample": [4719, 21742], "window": [1777608000000, null]},
@@ -6909,23 +6909,23 @@
       "NORMAL/31043": {"type": "MATERIAL", "band": "OFTEN", "sample": [14704, 31388], "window": [1777608000000, null]}
     },
     "main_17-10": {
-      "ADDITIONAL/30031": {"type": "MATERIAL", "band": "OFTEN", "sample": [1537240, 3752291], "window": [1777608000000, null]},
-      "ADDITIONAL/30032": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [356260, 3752291], "window": [1777608000000, null]},
-      "ADDITIONAL/30033": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [59164, 3752291], "window": [1777608000000, null]},
-      "ADDITIONAL/30051": {"type": "MATERIAL", "band": "OFTEN", "sample": [1221479, 3752291], "window": [1777608000000, null]},
-      "ADDITIONAL/30052": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [281937, 3752291], "window": [1777608000000, null]},
-      "ADDITIONAL/30053": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [48241, 3752291], "window": [1777608000000, null]},
-      "ADDITIONAL/30093": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [36818, 3752291], "window": [1777608000000, null]},
-      "ADDITIONAL/30103": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [33508, 3752291], "window": [1777608000000, null]},
-      "ADDITIONAL/31033": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [37165, 3752291], "window": [1777608000000, null]},
-      "ADDITIONAL/31043": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [32913, 3752291], "window": [1777608000000, null]},
-      "ADDITIONAL/31053": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [33309, 3752291], "window": [1777608000000, null]},
-      "ADDITIONAL/31083": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [33324, 3752291], "window": [1777608000000, null]},
-      "SPECIAL/31114": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [162467, 3752291], "window": [1777608000000, null]}
+      "ADDITIONAL/30031": {"type": "MATERIAL", "band": "OFTEN", "sample": [1537249, 3752314], "window": [1777608000000, null]},
+      "ADDITIONAL/30032": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [356264, 3752314], "window": [1777608000000, null]},
+      "ADDITIONAL/30033": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [59164, 3752314], "window": [1777608000000, null]},
+      "ADDITIONAL/30051": {"type": "MATERIAL", "band": "OFTEN", "sample": [1221486, 3752314], "window": [1777608000000, null]},
+      "ADDITIONAL/30052": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [281939, 3752314], "window": [1777608000000, null]},
+      "ADDITIONAL/30053": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [48241, 3752314], "window": [1777608000000, null]},
+      "ADDITIONAL/30093": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [36818, 3752314], "window": [1777608000000, null]},
+      "ADDITIONAL/30103": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [33508, 3752314], "window": [1777608000000, null]},
+      "ADDITIONAL/31033": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [37166, 3752314], "window": [1777608000000, null]},
+      "ADDITIONAL/31043": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [32913, 3752314], "window": [1777608000000, null]},
+      "ADDITIONAL/31053": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [33309, 3752314], "window": [1777608000000, null]},
+      "ADDITIONAL/31083": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [33324, 3752314], "window": [1777608000000, null]},
+      "SPECIAL/31114": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [162468, 3752314], "window": [1777608000000, null]}
     },
     "main_17-11": {
-      "NORMAL/30032": {"type": "MATERIAL", "band": "USUAL", "sample": [59138, 70967], "window": [1777608000000, null], "counts": [[0, 21988109], [1, 8918254], [2, 7534387], [3, 3713648]], "pattern": [2000, 2000, 1777608000000, null]},
-      "NORMAL/30063": {"type": "MATERIAL", "band": "USUAL", "sample": [35417, 70967], "window": [1777608000000, null]}
+      "NORMAL/30032": {"type": "MATERIAL", "band": "USUAL", "sample": [59139, 70970], "window": [1777608000000, null], "counts": [[0, 7329751], [1, 2972906], [2, 2511593], [3, 1237810]], "pattern": [2000, 2000, 1777608000000, null]},
+      "NORMAL/30063": {"type": "MATERIAL", "band": "USUAL", "sample": [35419, 70970], "window": [1777608000000, null]}
     },
     "main_17-12": {
       "ADDITIONAL/30011": {"type": "MATERIAL", "band": "OFTEN", "sample": [3442, 15784], "window": [1777608000000, null]},
@@ -7081,12 +7081,12 @@
       "ADDITIONAL/30052": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [36, 1882], "window": [1556676000000, null]}
     },
     "sub_02-12": {
-      "ADDITIONAL/30011": {"type": "MATERIAL", "band": "OFTEN", "sample": [223857, 1038171], "window": [1556676000000, null]},
-      "ADDITIONAL/3003": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [124434, 1038171], "window": [1556676000000, null]},
-      "ADDITIONAL/30031": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [146106, 1038171], "window": [1556676000000, null]},
-      "ADDITIONAL/30032": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [146438, 1038171], "window": [1556676000000, null]},
-      "ADDITIONAL/30061": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [88741, 1038171], "window": [1556676000000, null]},
-      "ADDITIONAL/30062": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [88508, 1038171], "window": [1556676000000, null]}
+      "ADDITIONAL/30011": {"type": "MATERIAL", "band": "OFTEN", "sample": [223859, 1038192], "window": [1556676000000, null]},
+      "ADDITIONAL/3003": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [124439, 1038192], "window": [1556676000000, null]},
+      "ADDITIONAL/30031": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [146109, 1038192], "window": [1556676000000, null]},
+      "ADDITIONAL/30032": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [146444, 1038192], "window": [1556676000000, null]},
+      "ADDITIONAL/30061": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [88741, 1038192], "window": [1556676000000, null]},
+      "ADDITIONAL/30062": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [88510, 1038192], "window": [1556676000000, null]}
     },
     "sub_03-1-1": {
       "ADDITIONAL/2001": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [7707, 77173], "window": [1556676000000, null]},
@@ -7098,12 +7098,12 @@
       "ADDITIONAL/30052": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [7982, 77173], "window": [1556676000000, null]}
     },
     "sub_03-1-2": {
-      "ADDITIONAL/30011": {"type": "MATERIAL", "band": "OFTEN", "sample": [10827, 49797], "window": [1556676000000, null]},
-      "ADDITIONAL/30012": {"type": "MATERIAL", "band": "OFTEN", "sample": [10468, 49797], "window": [1556676000000, null]},
-      "ADDITIONAL/3003": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [6009, 49797], "window": [1556676000000, null]},
-      "ADDITIONAL/30031": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [6841, 49797], "window": [1556676000000, null]},
-      "ADDITIONAL/30061": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [4205, 49797], "window": [1556676000000, null]},
-      "ADDITIONAL/30062": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [4304, 49797], "window": [1556676000000, null]}
+      "ADDITIONAL/30011": {"type": "MATERIAL", "band": "OFTEN", "sample": [10832, 49810], "window": [1556676000000, null]},
+      "ADDITIONAL/30012": {"type": "MATERIAL", "band": "OFTEN", "sample": [10470, 49810], "window": [1556676000000, null]},
+      "ADDITIONAL/3003": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [6009, 49810], "window": [1556676000000, null]},
+      "ADDITIONAL/30031": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [6844, 49810], "window": [1556676000000, null]},
+      "ADDITIONAL/30061": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [4205, 49810], "window": [1556676000000, null]},
+      "ADDITIONAL/30062": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [4305, 49810], "window": [1556676000000, null]}
     },
     "sub_03-2-1": {
       "ADDITIONAL/2001": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [72145, 723997], "window": [1556676000000, null]},
@@ -8105,19 +8105,19 @@
       "SPECIAL/30014": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [13093, 234218], "window": [1680768000000, null]}
     },
     "tough_12-15": {
-      "ADDITIONAL/30011": {"type": "MATERIAL", "band": "OFTEN", "sample": [239192, 1109396], "window": [1739736000000, null]},
-      "ADDITIONAL/30012": {"type": "MATERIAL", "band": "OFTEN", "sample": [403391, 1109396], "window": [1739736000000, null]},
-      "ADDITIONAL/30013": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [27356, 1109396], "window": [1739736000000, null]},
-      "ADDITIONAL/3003": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [110554, 1109396], "window": [1739736000000, null]},
-      "ADDITIONAL/30061": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [94477, 1109396], "window": [1739736000000, null]},
-      "ADDITIONAL/30062": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [161414, 1109396], "window": [1739736000000, null]},
-      "ADDITIONAL/30063": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [12607, 1109396], "window": [1739736000000, null]},
-      "ADDITIONAL/30073": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [22107, 1109396], "window": [1739736000000, null]},
-      "ADDITIONAL/31013": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [16692, 1109396], "window": [1739736000000, null]},
-      "ADDITIONAL/31073": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [16842, 1109396], "window": [1739736000000, null]},
-      "ADDITIONAL/31103": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [3191, 340619], "window": [1777608000000, null]},
-      "NORMAL/31053": {"type": "MATERIAL", "band": "OFTEN", "sample": [519809, 1109396], "window": [1739736000000, null]},
-      "SPECIAL/31054": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [54169, 1109396], "window": [1739736000000, null]}
+      "ADDITIONAL/30011": {"type": "MATERIAL", "band": "OFTEN", "sample": [239202, 1109436], "window": [1739736000000, null]},
+      "ADDITIONAL/30012": {"type": "MATERIAL", "band": "OFTEN", "sample": [403404, 1109436], "window": [1739736000000, null]},
+      "ADDITIONAL/30013": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [27356, 1109436], "window": [1739736000000, null]},
+      "ADDITIONAL/3003": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [110558, 1109436], "window": [1739736000000, null]},
+      "ADDITIONAL/30061": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [94482, 1109436], "window": [1739736000000, null]},
+      "ADDITIONAL/30062": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [161421, 1109436], "window": [1739736000000, null]},
+      "ADDITIONAL/30063": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [12607, 1109436], "window": [1739736000000, null]},
+      "ADDITIONAL/30073": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [22108, 1109436], "window": [1739736000000, null]},
+      "ADDITIONAL/31013": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [16692, 1109436], "window": [1739736000000, null]},
+      "ADDITIONAL/31073": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [16842, 1109436], "window": [1739736000000, null]},
+      "ADDITIONAL/31103": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [3191, 340659], "window": [1777608000000, null]},
+      "NORMAL/31053": {"type": "MATERIAL", "band": "OFTEN", "sample": [519828, 1109436], "window": [1739736000000, null]},
+      "SPECIAL/31054": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [54172, 1109436], "window": [1739736000000, null]}
     },
     "tough_12-16": {
       "ADDITIONAL/30011": {"type": "MATERIAL", "band": "OFTEN", "sample": [5195, 24053], "window": [1680768000000, null]},
@@ -8349,19 +8349,19 @@
       "SPECIAL/31044": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1433, 30772], "window": [1696752000000, null]}
     },
     "tough_13-13": {
-      "ADDITIONAL/30011": {"type": "MATERIAL", "band": "OFTEN", "sample": [145181, 671781], "window": [1696752000000, null]},
-      "ADDITIONAL/30012": {"type": "MATERIAL", "band": "OFTEN", "sample": [222535, 671781], "window": [1696752000000, null]},
-      "ADDITIONAL/30013": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [26956, 671781], "window": [1696752000000, null]},
-      "ADDITIONAL/3003": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [67229, 671781], "window": [1696752000000, null]},
-      "ADDITIONAL/30061": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [57021, 671781], "window": [1696752000000, null]},
-      "ADDITIONAL/30062": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [88642, 671781], "window": [1696752000000, null]},
-      "ADDITIONAL/30063": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [13303, 671781], "window": [1696752000000, null]},
-      "ADDITIONAL/30073": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [20307, 671781], "window": [1696752000000, null]},
-      "ADDITIONAL/31013": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [16953, 671781], "window": [1696752000000, null]},
-      "ADDITIONAL/31073": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [13313, 671781], "window": [1696752000000, null]},
-      "ADDITIONAL/31103": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [45, 3065], "window": [1777608000000, null]},
-      "NORMAL/31083": {"type": "MATERIAL", "band": "OFTEN", "sample": [207056, 671781], "window": [1696752000000, null]},
-      "SPECIAL/31084": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [34172, 671781], "window": [1696752000000, null]}
+      "ADDITIONAL/30011": {"type": "MATERIAL", "band": "OFTEN", "sample": [145182, 671789], "window": [1696752000000, null]},
+      "ADDITIONAL/30012": {"type": "MATERIAL", "band": "OFTEN", "sample": [222537, 671789], "window": [1696752000000, null]},
+      "ADDITIONAL/30013": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [26957, 671789], "window": [1696752000000, null]},
+      "ADDITIONAL/3003": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [67230, 671789], "window": [1696752000000, null]},
+      "ADDITIONAL/30061": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [57023, 671789], "window": [1696752000000, null]},
+      "ADDITIONAL/30062": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [88643, 671789], "window": [1696752000000, null]},
+      "ADDITIONAL/30063": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [13303, 671789], "window": [1696752000000, null]},
+      "ADDITIONAL/30073": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [20307, 671789], "window": [1696752000000, null]},
+      "ADDITIONAL/31013": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [16953, 671789], "window": [1696752000000, null]},
+      "ADDITIONAL/31073": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [13313, 671789], "window": [1696752000000, null]},
+      "ADDITIONAL/31103": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [45, 3073], "window": [1777608000000, null]},
+      "NORMAL/31083": {"type": "MATERIAL", "band": "OFTEN", "sample": [207058, 671789], "window": [1696752000000, null]},
+      "SPECIAL/31084": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [34172, 671789], "window": [1696752000000, null]}
     },
     "tough_13-14": {
       "ADDITIONAL/30011": {"type": "MATERIAL", "band": "OFTEN", "sample": [29630, 137963], "window": [1696752000000, null]},
@@ -8580,20 +8580,20 @@
       "SPECIAL/30034": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [555, 11675], "window": [1715716800000, null]}
     },
     "tough_14-10": {
-      "ADDITIONAL/2001": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [6332, 63052], "window": [1715716800000, null]},
-      "ADDITIONAL/2002": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [10251, 63052], "window": [1715716800000, null]},
-      "ADDITIONAL/2003": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [4393, 63052], "window": [1715716800000, null]},
-      "ADDITIONAL/30021": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [7171, 63052], "window": [1715716800000, null]},
-      "ADDITIONAL/30022": {"type": "MATERIAL", "band": "OFTEN", "sample": [12772, 63052], "window": [1715716800000, null]},
-      "ADDITIONAL/30023": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1656, 63052], "window": [1715716800000, null]},
-      "ADDITIONAL/30041": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [5419, 63052], "window": [1715716800000, null]},
-      "ADDITIONAL/30042": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [10219, 63052], "window": [1715716800000, null]},
-      "ADDITIONAL/30043": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1070, 63052], "window": [1715716800000, null]},
-      "ADDITIONAL/30083": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1069, 63052], "window": [1715716800000, null]},
-      "ADDITIONAL/31023": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1072, 63052], "window": [1715716800000, null]},
-      "ADDITIONAL/31063": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1111, 63052], "window": [1715716800000, null]},
-      "ADDITIONAL/31093": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [497, 33310], "window": [1744012800000, null]},
-      "NORMAL/30062": {"type": "MATERIAL", "band": "ALWAYS", "sample": [73555, 63052], "window": [1715716800000, null]}
+      "ADDITIONAL/2001": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [6333, 63055], "window": [1715716800000, null]},
+      "ADDITIONAL/2002": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [10252, 63055], "window": [1715716800000, null]},
+      "ADDITIONAL/2003": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [4393, 63055], "window": [1715716800000, null]},
+      "ADDITIONAL/30021": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [7171, 63055], "window": [1715716800000, null]},
+      "ADDITIONAL/30022": {"type": "MATERIAL", "band": "OFTEN", "sample": [12773, 63055], "window": [1715716800000, null]},
+      "ADDITIONAL/30023": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1656, 63055], "window": [1715716800000, null]},
+      "ADDITIONAL/30041": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [5419, 63055], "window": [1715716800000, null]},
+      "ADDITIONAL/30042": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [10219, 63055], "window": [1715716800000, null]},
+      "ADDITIONAL/30043": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1070, 63055], "window": [1715716800000, null]},
+      "ADDITIONAL/30083": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1069, 63055], "window": [1715716800000, null]},
+      "ADDITIONAL/31023": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1072, 63055], "window": [1715716800000, null]},
+      "ADDITIONAL/31063": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1111, 63055], "window": [1715716800000, null]},
+      "ADDITIONAL/31093": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [497, 33313], "window": [1744012800000, null]},
+      "NORMAL/30062": {"type": "MATERIAL", "band": "ALWAYS", "sample": [73558, 63055], "window": [1715716800000, null]}
     },
     "tough_14-11": {
       "ADDITIONAL/30031": {"type": "MATERIAL", "band": "OFTEN", "sample": [125522, 304179], "window": [1715716800000, null]},
@@ -8658,19 +8658,19 @@
       "SPECIAL/30054": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [7019, 190714], "window": [1715716800000, null]}
     },
     "tough_14-15": {
-      "ADDITIONAL/2001": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [4861, 47852], "window": [1715716800000, null], "counts": [[0, 90843], [2, 4861]], "pattern": [2022, 1773, 1744012800000, null]},
-      "ADDITIONAL/2002": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [7388, 47852], "window": [1715716800000, null], "counts": [[0, 22079], [2, 1847]], "pattern": [2022, 1773, 1744012800000, null]},
-      "ADDITIONAL/2003": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [3942, 47852], "window": [1715716800000, null]},
-      "ADDITIONAL/30021": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [6352, 47852], "window": [1715716800000, null]},
-      "ADDITIONAL/30022": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [10382, 47852], "window": [1715716800000, null]},
-      "ADDITIONAL/30041": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [4900, 47852], "window": [1715716800000, null]},
-      "ADDITIONAL/30042": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [8365, 47852], "window": [1715716800000, null]},
-      "ADDITIONAL/30043": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1467, 47852], "window": [1715716800000, null]},
-      "ADDITIONAL/30083": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1430, 47852], "window": [1715716800000, null]},
-      "ADDITIONAL/31023": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1471, 47852], "window": [1715716800000, null]},
-      "ADDITIONAL/31063": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1292, 47852], "window": [1715716800000, null]},
-      "ADDITIONAL/31093": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [310, 16583], "window": [1744012800000, null]},
-      "SPECIAL/30024": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [2495, 47852], "window": [1715716800000, null]}
+      "ADDITIONAL/2001": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [4863, 47860], "window": [1715716800000, null], "counts": [[0, 90857], [2, 4863]], "pattern": [2030, 1781, 1744012800000, null]},
+      "ADDITIONAL/2002": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [7394, 47860], "window": [1715716800000, null], "counts": [[0, 44163], [2, 3697]], "pattern": [2030, 1781, 1744012800000, null]},
+      "ADDITIONAL/2003": {"type": "CARD_EXP", "band": "SOMETIMES", "sample": [3943, 47860], "window": [1715716800000, null]},
+      "ADDITIONAL/30021": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [6353, 47860], "window": [1715716800000, null]},
+      "ADDITIONAL/30022": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [10383, 47860], "window": [1715716800000, null]},
+      "ADDITIONAL/30041": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [4901, 47860], "window": [1715716800000, null]},
+      "ADDITIONAL/30042": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [8365, 47860], "window": [1715716800000, null]},
+      "ADDITIONAL/30043": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1467, 47860], "window": [1715716800000, null]},
+      "ADDITIONAL/30083": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1430, 47860], "window": [1715716800000, null]},
+      "ADDITIONAL/31023": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1471, 47860], "window": [1715716800000, null]},
+      "ADDITIONAL/31063": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [1292, 47860], "window": [1715716800000, null]},
+      "ADDITIONAL/31093": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [310, 16591], "window": [1744012800000, null]},
+      "SPECIAL/30024": {"type": "MATERIAL", "band": "SOMETIMES", "sample": [2495, 47860], "window": [1715716800000, null]}
     },
     "tough_14-16": {
       "ADDITIONAL/30031": {"type": "MATERIAL", "band": "OFTEN", "sample": [24837, 60382], "window": [1715716800000, null]},
@@ -8726,18 +8726,18 @@
       "NORMAL/3112": {"type": "MATERIAL", "band": "ALWAYS", "sample": [58170, 29085], "window": [1556676000000, null]}
     },
     "wk_armor_2": {
-      "NORMAL/3112": {"type": "MATERIAL", "band": "ALWAYS", "sample": [80508, 20127], "window": [1556676000000, null]}
+      "NORMAL/3112": {"type": "MATERIAL", "band": "ALWAYS", "sample": [80516, 20129], "window": [1556676000000, null]}
     },
     "wk_armor_3": {
-      "NORMAL/3112": {"type": "MATERIAL", "band": "USUAL", "sample": [108588, 155165], "window": [1556676000000, null]},
-      "NORMAL/3113": {"type": "MATERIAL", "band": "ALWAYS", "sample": [387868, 155165], "window": [1556676000000, null]}
+      "NORMAL/3112": {"type": "MATERIAL", "band": "USUAL", "sample": [108591, 155168], "window": [1556676000000, null]},
+      "NORMAL/3113": {"type": "MATERIAL", "band": "ALWAYS", "sample": [387876, 155168], "window": [1556676000000, null]}
     },
     "wk_armor_4": {
       "NORMAL/3113": {"type": "MATERIAL", "band": "USUAL", "sample": [110237, 137316], "window": [1556676000000, null], "counts": [[0, 3723875540], [1, 7392349965], [2, 1279427131]], "pattern": [75015, 75015, 1681934400000, null]},
       "NORMAL/3114": {"type": "MATERIAL", "band": "ALWAYS", "sample": [274632, 137316], "window": [1556676000000, null]}
     },
     "wk_armor_5": {
-      "NORMAL/3113": {"type": "MATERIAL", "band": "USUAL", "sample": [302872, 606371], "window": [1556676000000, null]}
+      "NORMAL/3113": {"type": "MATERIAL", "band": "USUAL", "sample": [302887, 606408], "window": [1556676000000, null]}
     },
     "wk_fly_1": {
       "NORMAL/3301": {"type": "MATERIAL", "band": "ALWAYS", "sample": [15021, 5007], "window": [1556676000000, null]}
@@ -8755,37 +8755,37 @@
       "NORMAL/3303": {"type": "MATERIAL", "band": "ALWAYS", "sample": [56380, 35278], "window": [1556676000000, null]}
     },
     "wk_fly_5": {
-      "NORMAL/3301": {"type": "MATERIAL", "band": "ALWAYS", "sample": [25231806, 16817220], "window": [1556676000000, null]},
-      "NORMAL/3302": {"type": "MATERIAL", "band": "ALWAYS", "sample": [25231701, 16817220], "window": [1556676000000, null]},
-      "NORMAL/3303": {"type": "MATERIAL", "band": "ALWAYS", "sample": [33634440, 16817220], "window": [1556676000000, null]}
+      "NORMAL/3301": {"type": "MATERIAL", "band": "ALWAYS", "sample": [25232510, 16817688], "window": [1556676000000, null]},
+      "NORMAL/3302": {"type": "MATERIAL", "band": "ALWAYS", "sample": [25232380, 16817688], "window": [1556676000000, null]},
+      "NORMAL/3303": {"type": "MATERIAL", "band": "ALWAYS", "sample": [33635376, 16817688], "window": [1556676000000, null]}
     },
     "wk_kc_1": {
       "NORMAL/2001": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [139074, 69402], "window": [1589529600000, null], "counts": [[1, 18147377], [2, 36362978], [3, 18431147]], "pattern": [25119, 25119, 1681934400000, null]},
       "NORMAL/2002": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [208206, 69402], "window": [1589529600000, null]}
     },
     "wk_kc_2": {
-      "NORMAL/2001": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [489443, 122360], "window": [1589529600000, null], "counts": [[3, 1847622262], [4, 3703316195], [5, 1847803663]], "pattern": [60429, 60429, 1681934400000, null]},
-      "NORMAL/2002": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [611793, 122360], "window": [1589529600000, null]}
+      "NORMAL/2001": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [489552, 122386], "window": [1589529600000, null], "counts": [[3, 923894029], [4, 1852127205], [5, 924135897]], "pattern": [60429, 60429, 1681934400000, null]},
+      "NORMAL/2002": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [611923, 122386], "window": [1589529600000, null]}
     },
     "wk_kc_3": {
-      "NORMAL/2001": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [824389, 412405], "window": [1589529600000, null], "counts": [[1, 6776027167], [2, 13504148880], [3, 6748435248]], "pattern": [196721, 196721, 1681934400000, null]},
-      "NORMAL/2002": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [721268, 412405], "window": [1589529600000, null]},
-      "NORMAL/2003": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [1237215, 412405], "window": [1589529600000, null]}
+      "NORMAL/2001": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [824489, 412454], "window": [1589529600000, null], "counts": [[1, 6776731486], [2, 13505820575], [3, 6749270645]], "pattern": [196721, 196721, 1681934400000, null]},
+      "NORMAL/2002": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [721357, 412454], "window": [1589529600000, null]},
+      "NORMAL/2003": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [1237362, 412454], "window": [1589529600000, null]}
     },
     "wk_kc_4": {
-      "NORMAL/2001": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [1829369, 914103], "window": [1589529600000, null], "counts": [[1, 81446577300], [2, 281638329020], [3, 82012868749]], "pattern": [486923, 416903, 1681934400000, null]},
-      "NORMAL/2002": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [2743407, 914103], "window": [1589529600000, null], "counts": [[2, 9080394501], [3, 31235114733], [4, 9139799107]], "pattern": [486923, 416903, 1681934400000, null]},
-      "NORMAL/2003": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [1828402, 914103], "window": [1589529600000, null], "counts": [[1, 81355167000], [2, 282292004161], [3, 81450603908]], "pattern": [486923, 416903, 1681934400000, null]},
-      "NORMAL/2004": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [914103, 914103], "window": [1589529600000, null]}
+      "NORMAL/2001": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [1829386, 914111], "window": [1589529600000, null], "counts": [[1, 81447290100], [2, 281640311881], [3, 82014068472]], "pattern": [486923, 416903, 1681934400000, null]},
+      "NORMAL/2002": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [2743434, 914111], "window": [1589529600000, null], "counts": [[2, 81724265733], [3, 281117036764], [4, 82260367956]], "pattern": [486923, 416903, 1681934400000, null]},
+      "NORMAL/2003": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [1828417, 914111], "window": [1589529600000, null], "counts": [[1, 81355879000], [2, 282294962468], [3, 81450828985]], "pattern": [486923, 416903, 1681934400000, null]},
+      "NORMAL/2004": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [914111, 914111], "window": [1589529600000, null]}
     },
     "wk_kc_5": {
-      "NORMAL/2002": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [2077743, 2077743], "window": [1589529600000, null]},
-      "NORMAL/2003": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [2077743, 2077743], "window": [1589529600000, null]},
-      "NORMAL/2004": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [6233229, 2077743], "window": [1589529600000, null]}
+      "NORMAL/2002": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [2077831, 2077831], "window": [1589529600000, null]},
+      "NORMAL/2003": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [2077831, 2077831], "window": [1589529600000, null]},
+      "NORMAL/2004": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [6233493, 2077831], "window": [1589529600000, null]}
     },
     "wk_kc_6": {
-      "NORMAL/2003": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [73869766, 36934883], "window": [1651392000000, null]},
-      "NORMAL/2004": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [147739532, 36934883], "window": [1651392000000, null]}
+      "NORMAL/2003": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [73871698, 36935849], "window": [1651392000000, null]},
+      "NORMAL/2004": {"type": "CARD_EXP", "band": "ALWAYS", "sample": [147743396, 36935849], "window": [1651392000000, null]}
     },
     "wk_toxic_1": {
       "NORMAL/4006": {"type": "MATERIAL", "band": "ALWAYS", "range": [4, 4]}
