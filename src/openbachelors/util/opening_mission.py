@@ -12,6 +12,7 @@ from .opening_drops import grant_battle_item
 from .opening_guide import (
     initial_open_server_v3,
     is_opening_feature_unlocked,
+    matched_operators,
     opening_items,
     opening_newcomer_data,
     update_opening_guide,
@@ -31,6 +32,7 @@ from .opening_side_story import (
     side_story_shop_id,
     side_story_token_id,
 )
+from .opening_trust import opening_trust_threshold
 from .skin_reward import grant_opening_skin
 from .stock_base import log_off
 
@@ -175,6 +177,12 @@ def regular_mission_value(player_data, rule, counters, stages):
         return int(param[-1]), int(squad_has_professions(player_data, required))
     if template == "UpgradePlayer":
         return int(param[-1]), player_data["status"]["level"]
+    if template == "CharIntimacy":
+        target = int(param[1])
+        threshold = opening_trust_threshold(int(param[2]))
+        if threshold is None:
+            return target, 0
+        return target, matched_operators(player_data, lambda char: char["favorPoint"] >= threshold)
     if template == "HasRoom":
         return 1, int(any(
             room["roomId"] == param[3]

@@ -42,6 +42,10 @@ COMPLETE = 3
 MAINLINE_ROOT_PREREQUISITES = {"main_04-01": "main_03-08"}
 WEEKLY_STAGE_UNLOCK = "main_00-10"
 CHIP_STAGE_UNLOCK = "main_02-03"
+RETRO_STAGE_GOLD = "data/opening_stage_gold.json"
+# PRTS three-star totals by sanity cost. Matching newer rows use the same tiers by inference.
+# https://prts.wiki/w/龙门币#材料掉落
+MAIN_STAGE_GOLD_BY_AP = {6: 660, 9: 1020, 12: 1500, 15: 2040, 18: 2700, 21: 3480}
 
 
 def get_opening_stage(player_data, stage_id, timestamp=None, *, side_story_end=None):
@@ -430,7 +434,8 @@ def start_opening_battle(player_data, request_json):
         return battle_error("Practice is unavailable for this stage")
 
     status = refresh_player_opening_ap(player_data, timestamp)
-    cost = max(0, stage["apCost"]) * battle_times if not practice else 0
+    ap_cost = max(0, stage["apCost"]) if not practice else 0
+    cost = ap_cost * battle_times
     ap = status["ap"]
     if previous and "completeState" not in previous:
         ap += previous["apFailReturn"]
@@ -455,6 +460,7 @@ def start_opening_battle(player_data, request_json):
         "stageConfigTs": timestamp,
         "stageId": stage_id,
         "practice": practice,
+        "apCost": ap_cost,
         "apFailReturn": cost if battle_times > 1 else min(cost, stage["apFailReturn"]),
         "battleTimes": battle_times,
         "usedAssist": request_json.get("assistFriend") is not None,
@@ -504,6 +510,34 @@ def add_battle_exp(status, gain, timestamp):
     status["exp"] = exp if level < len(ap_map) else 0
 
 
+def fixed_stage_gold(stage, gold_per_battle):
+    drops = stage["stageDropInfo"]
+    if not drops or drops["completeRewards"] is not None or not any(
+        drop["type"] == "GOLD" and drop["id"] == "4001"
+        and drop["dropType"] == "NORMAL" and drop["occPercent"] == "ALWAYS"
+        for _, drop in drops["displayDetailRewards"] or ()
+    ):
+        return None
+
+    stage_type = stage["stageType"]
+    if stage_type in ("MAIN", "SUB"):
+        if stage["goldGain"] == 0:
+            return MAIN_STAGE_GOLD_BY_AP.get(stage["apCost"])
+        if stage["goldGain"] == 180:
+            return gold_per_battle + 1000
+    elif stage_type == "ACTIVITY":
+        stage_id = stage["stageId"]
+        if (
+            stage_id.startswith("act5d0_") and (stage["code"] or "").startswith("CB-")
+            and stage["apCost"] > 5
+        ):
+            return 200 * (stage["apCost"] - 5)
+        retro = const_json_loader[RETRO_STAGE_GOLD]["retroStages"]
+        if stage_id in retro and stage["zoneId"] == retro[stage_id]["zoneId"]:
+            return retro[stage_id]["total"]
+    return None
+
+
 def award_battle_rewards(
     player_data, stage, complete_state, response, timestamp, battle_times
 ):
@@ -514,6 +548,16 @@ def award_battle_rewards(
     if stage["expGain"]:
         add_battle_exp(status, int(stage["expGain"] * scale) * battle_times, timestamp)
     gold_per_battle = int(stage["goldGain"] * scale)
+    if (
+        complete_state == COMPLETE and stage["stageType"] == "DAILY"
+        and stage["zoneId"] == "weekly_9" and stage["stageId"].startswith("wk_melee_")
+    ):
+        # Rounding up matches PRTS's observed three-star CE totals.
+        # https://prts.wiki/w/龙门币#材料掉落
+        gold_per_battle = (gold_per_battle + 99) // 100 * 100
+    fixed_gold = fixed_stage_gold(stage, gold_per_battle) if complete_state == COMPLETE else None
+    if fixed_gold is not None:
+        gold_per_battle = fixed_gold
     gold = sum(
         scaled_drop_count(gold_per_battle, multiplier, random) for _ in range(battle_times)
     )
@@ -523,6 +567,12 @@ def award_battle_rewards(
     for response_key, item in repeatable_battle_drops(
         stage, complete_state == COMPLETE, random, multiplier, battle_times
     ):
+        # The calibrated total already includes the normal display reward.
+        if (
+            fixed_gold is not None and response_key == "rewards"
+            and item["type"] == "GOLD" and item["id"] == "4001"
+        ):
+            continue
         if grant_battle_item(player_data, item):
             key = "furnitureRewards" if item["type"] == "FURN" else response_key
             response[key].append({**item, "count": 1} if item["type"] in COSMETIC_TYPES else item)
@@ -593,9 +643,20 @@ def settle_opening_battle(player_data, summary):
     if attempt["practice"]:
         return response
 
+    battle_times = attempt.get("battleTimes", 1)
+    ap_cost = attempt.get("apCost")
+    if ap_cost is None:
+        # Old multi-battle attempts recorded their full prepaid cost as the failure refund.
+        stages = const_json_loader[STAGE_TABLE]["stages"]
+        if battle_times > 1:
+            ap_cost = attempt["apFailReturn"] // battle_times
+        else:
+            ap_cost = max(0, stages[stage_id]["apCost"]) if stage_id in stages else attempt["apFailReturn"]
+
     timestamp = int(faketime())
     if complete_state == FAILED:
         refund = attempt["apFailReturn"]
+        attempt["netAp"] = max(0, ap_cost * battle_times - refund)
         status = player_data.json_with_delta["status"]
         refresh_opening_ap(status, timestamp)
         if refund:
@@ -607,7 +668,6 @@ def settle_opening_battle(player_data, summary):
         return response
 
     status = player_data["status"]
-    battle_times = attempt.get("battleTimes", 1)
     if complete_state == PASSED and battle_times > 1:
         refund = _refundable_auto_deploy_ap(attempt)
         if refund:
@@ -624,6 +684,7 @@ def settle_opening_battle(player_data, summary):
         firstClear=first_pass,
         completeTimes=stage["completeTimes"],
         settledBattleTimes=battle_times,
+        netAp=ap_cost * battle_times,
         killCnt=summary.get("killCnt", 0),
     )
     award_battle_rewards(

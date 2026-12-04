@@ -10,6 +10,7 @@ from ..const.filepath import (
 from .const_json_loader import const_json_loader
 from .helper import get_char_num_id
 from .opening_mission import initialize_opening_missions
+from .opening_trust import inherited_opening_trust
 
 
 OPENING_STAGE_ID = "main_00-01"
@@ -66,7 +67,7 @@ def add_opening_operator(player_data, char_id, gain_time):
     char_obj = {
         "instId": char_num_id,
         "charId": char_id,
-        "favorPoint": 0,
+        "favorPoint": inherited_opening_trust(troop, char_id),
         "potentialRank": 0,
         "mainSkillLvl": 1,
         "skin": skin_id,
@@ -99,7 +100,7 @@ def add_opening_operator(player_data, char_id, gain_time):
         )
 
     troop["chars"][inst_id] = char_obj
-    troop["charGroup"][char_id] = {"favorPoint": 0}
+    troop["charGroup"][char_id] = {"favorPoint": char_obj["favorPoint"]}
     troop["curCharInstId"] = max(troop["curCharInstId"], char_num_id + 1)
     dex = player_data["dexNav"]
     dex["character"][char_id] = {

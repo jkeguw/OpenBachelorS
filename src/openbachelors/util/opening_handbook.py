@@ -1,9 +1,9 @@
 from ..const.filepath import HANDBOOK_INFO_TABLE, MEDAL_TABLE
 from .const_json_loader import const_json_loader
 from .helper import get_char_num_id
-from .opening_equipment import FAVOR_TABLE
 from .opening_medals import award_opening_medal, medal_in_window
 from .opening_mission import grant_mission_reward
+from .opening_trust import FAVOR_TABLE, opening_trust_threshold
 
 
 def team_collection_rewards():
@@ -50,13 +50,8 @@ def meets_story_requirement(char, condition):
         minimum = int(condition["unlockParam1"]), int(condition["unlockParam2"])
         return (char["evolvePhase"], char["level"]) >= minimum
     if kind == "FAVOR":
-        percent = int(condition["unlockParam1"])
-        frames = const_json_loader[FAVOR_TABLE]["favorFrames"]
-        return any(
-            row["data"]["favorPoint"] <= char["favorPoint"]
-            and row["data"]["percent"] >= percent
-            for _, row in frames
-        )
+        points = opening_trust_threshold(int(condition["unlockParam1"]))
+        return points is not None and char["favorPoint"] >= points
     return False
 
 

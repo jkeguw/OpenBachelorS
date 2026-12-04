@@ -23,6 +23,9 @@ const poolSelect = el("pool");
 const gachaHistoryPlayer = el("gacha-history-player");
 const stageDropForm = el("stage-drop-form");
 const stageDropMultiplier = el("stage-drop-multiplier");
+const stageDropCacheRefresh = el("refresh-stage-drop-cache");
+const trustForm = el("trust-form");
+const trustMultiplier = el("trust-multiplier");
 const weeklySupplySwitch = el("weekly-supply-enabled");
 const sideStoryReopenForm = el("side-story-reopen-form");
 const sideStoryActivity = el("side-story-activity");
@@ -47,6 +50,11 @@ let savingSchedule = false;
 let scheduleRequest = 0;
 let stageDropsReady = false;
 let stageDropsBusy = false;
+let stageDropCalibration = null;
+let stageDropCacheBusy = false;
+let stageDropCacheRequest = 0;
+let trustReady = false;
+let trustBusy = false;
 let weeklySupplyBusy = false;
 let weeklySupplySettings = null;
 let sideStoryReopenSettings = null;
@@ -1131,10 +1139,40 @@ async function loadGachaHistory() {
 gachaHistoryPlayer.addEventListener("change", loadGachaHistory);
 el("refresh-gacha-history").addEventListener("click", loadGachaHistory);
 
+function renderStageDropCalibration() {
+  stageDropCacheRefresh.disabled = stageDropCacheBusy || !stageDropCalibration?.canRefresh;
+  if (!stageDropCalibration) {
+    note("stage-drop-cache-info", "未能读取缓存状态。");
+    return;
+  }
+  const { source, updatedAt } = stageDropCalibration;
+  const label = source === "user" ? "用户缓存" : "内置缓存";
+  const time = updatedAt ? new Date(updatedAt).toLocaleString("zh-CN", { timeZoneName: "short" }) : "无时间戳";
+  note("stage-drop-cache-info", label + " · " + time);
+}
+
+async function refreshStageDropCache() {
+  if (stageDropCacheBusy || !stageDropCalibration?.canRefresh) return;
+  stageDropCacheBusy = true;
+  stageDropCacheRequest++;
+  renderStageDropCalibration();
+  note("stage-drop-cache-status", "正在更新…");
+  try {
+    stageDropCalibration = await api("stage-drops/refresh", "POST");
+    note("stage-drop-cache-status", "更新完成。");
+  } catch (error) {
+    note("stage-drop-cache-status", error.message, true);
+  } finally {
+    stageDropCacheBusy = false;
+    renderStageDropCalibration();
+  }
+}
+
 async function updateStageDrops(multiplier) {
   if (stageDropsBusy) return;
   stageDropsBusy = true;
   const saving = multiplier !== undefined;
+  const cacheRequest = stageDropCacheBusy ? null : stageDropCacheRequest;
   for (const control of stageDropForm.elements) control.disabled = true;
   note("stage-drop-status", saving ? "保存中…" : "读取中…");
   try {
@@ -1143,9 +1181,14 @@ async function updateStageDrops(multiplier) {
       : await api("stage-drops");
     stageDropMultiplier.value = settings.multiplier;
     stageDropsReady = true;
+    if (!saving && cacheRequest === stageDropCacheRequest) {
+      stageDropCalibration = settings.calibration;
+      renderStageDropCalibration();
+    }
     note("stage-drop-status", saving ? "已保存，下次结算生效。" : "");
   } catch (error) {
     note("stage-drop-status", error.message, true);
+    if (!saving && !stageDropCalibration) renderStageDropCalibration();
   } finally {
     stageDropsBusy = false;
     for (const control of stageDropForm.elements) control.disabled = !stageDropsReady;
@@ -1157,6 +1200,34 @@ stageDropForm.addEventListener("submit", (event) => {
   updateStageDrops(stageDropMultiplier.valueAsNumber);
 });
 el("reset-stage-drops").addEventListener("click", () => updateStageDrops(1));
+stageDropCacheRefresh.addEventListener("click", refreshStageDropCache);
+
+async function updateTrustSettings(multiplier) {
+  if (trustBusy) return;
+  trustBusy = true;
+  const saving = multiplier !== undefined;
+  for (const control of trustForm.elements) control.disabled = true;
+  note("trust-status", saving ? "保存中…" : "读取中…");
+  try {
+    const settings = saving
+      ? await api("trust", "PUT", { multiplier })
+      : await api("trust");
+    trustMultiplier.value = settings.multiplier;
+    trustReady = true;
+    note("trust-status", saving ? "已保存，下次战斗结算或基建领取生效。" : "");
+  } catch (error) {
+    note("trust-status", error.message, true);
+  } finally {
+    trustBusy = false;
+    for (const control of trustForm.elements) control.disabled = !trustReady;
+  }
+}
+
+trustForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  updateTrustSettings(trustMultiplier.valueAsNumber);
+});
+el("reset-trust").addEventListener("click", () => updateTrustSettings(1));
 
 function updateWeeklySupplyControls() {
   weeklySupplySwitch.disabled = weeklySupplyBusy || resourceFormBusy("weekly-supply") || !weeklySupplySettings
@@ -1404,6 +1475,7 @@ for (const button of document.querySelectorAll("nav button")) {
       updateWeeklySupply();
       updateSideStoryReopen();
     }
+    if (button.dataset.panel === "trust") updateTrustSettings();
     if (button.dataset.panel === "assist") refreshAssist();
   });
 }

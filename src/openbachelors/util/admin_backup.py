@@ -8,6 +8,7 @@ from .admin_gacha import GACHA_OVERRIDES_PATH, pool_overrides_lock
 from .opening_drops import STAGE_DROPS_PATH
 from .opening_save import get_opening_profile_lock
 from .opening_social import OPENING_SOCIAL_PATH
+from .opening_trust import TRUST_SETTINGS_PATH
 
 
 SAVE_ROOTS = (Path(OPENING_SAV_DIRPATH), Path(SAV_DELTA_JSON).parent, Path(MULTI_USER_SAV_DIRPATH))
@@ -28,12 +29,13 @@ def write_gacha_settings(archive):
     archive.writestr(GACHA_OVERRIDES_PATH.as_posix(), content)
 
 
-def write_stage_drop_settings(archive):
-    try:
-        content = STAGE_DROPS_PATH.read_bytes()
-    except FileNotFoundError:
-        return
-    archive.writestr(STAGE_DROPS_PATH.as_posix(), content)
+def write_multiplier_settings(archive):
+    for path in (STAGE_DROPS_PATH, TRUST_SETTINGS_PATH):
+        try:
+            content = path.read_bytes()
+        except FileNotFoundError:
+            continue
+        archive.writestr(path.as_posix(), content)
 
 
 def write_opening_files(archive, path):
@@ -65,7 +67,7 @@ async def create_save_backup():
             for directory in legacy:
                 await finish_archive_write(write_save_files, archive, directory)
             await finish_archive_write(write_gacha_settings, archive)
-            await finish_archive_write(write_stage_drop_settings, archive)
+            await finish_archive_write(write_multiplier_settings, archive)
         backup.seek(0)
         return backup
     except BaseException:
