@@ -48,7 +48,7 @@ from ..util.opening_signin import refresh_opening_daily_checkin
 from ..util.opening_social import get_opening_public_uid, refresh_opening_social_status
 from ..util.opening_voucher_shop import refresh_contract_wallet
 from ..util.log_helper import IS_DEBUG
-from .bp_gacha import initialize_open_linkage_pity
+from .bp_gacha import initialize_open_linkage_pity, sync_profession_pity
 from .bp_rlv2 import (
     clear_opening_replay_seqs,
     refresh_opening_blackflow_trade_shop,
@@ -124,6 +124,7 @@ async def account_syncData(request: Request):
         refresh_opening_missions(player_data)
         refresh_saved_mode_medals(player_data, t)
         initialize_open_linkage_pity(player_data)
+        sync_profession_pity(player_data)
         refresh_opening_recruit_quotes(player_data)
         refresh_opening_blackflow_trade_shop(player_data)
         restore_opening_sarkaz_fragment(player_data)

@@ -3,109 +3,172 @@
   "characterArchive": "归档/OpenBachelorG-2.8.01-Android-offline-resources/asset/26-11-27-15-06-12-14016618",
   "sourcePortraits": [
     {
-      "character": "年",
-      "transport": "chararts_char_2014_nian.dat",
-      "transportSha256": "011c661206ca0e790e10d896466130aa701c74d94476bd1174fb897138e8c208",
-      "bundle": "chararts/char_2014_nian.ab",
-      "rgbTexture": "char_2014_nian_1",
-      "alphaTexture": "char_2014_nian_1[alpha]"
+      "character": "塞雷娅",
+      "characterId": "char_202_demkni",
+      "rarity": "TIER_6",
+      "profession": "TANK",
+      "elitePhase": 2,
+      "skinId": "char_202_demkni#2",
+      "illustPrefab": "dyn/arts/characters/char_202_demkni/illust_char_202_demkni_2.prefab",
+      "bundle": "chararts/char_202_demkni.ab",
+      "colorTexture": "char_202_demkni_2",
+      "alphaTexture": "char_202_demkni_2[alpha]",
+      "nativePortraitDimensions": [
+        2048,
+        2048
+      ],
+      "alphaBounds": [
+        47,
+        17,
+        1897,
+        2048
+      ],
+      "transport": "chararts_char_202_demkni.dat",
+      "transportSha256": "e73531a40db396555f73478a0736939221f74db94b2d25c488709d80b7ed573f",
+      "pngSha256": "31c3e781dd53e6f40d83391340eb814689b44b71c7abdc8581d398fc7386abde"
     },
     {
       "character": "黍",
+      "characterId": "char_2025_shu",
+      "rarity": "TIER_6",
+      "profession": "TANK",
+      "elitePhase": 0,
+      "skinId": "char_2025_shu#1",
+      "illustPrefab": "dyn/arts/characters/char_2025_shu/illust_char_2025_shu_1.prefab",
+      "bundle": "chararts/char_2025_shu.ab",
+      "colorTexture": "char_2025_shu_1",
+      "alphaTexture": null,
+      "nativePortraitDimensions": [
+        1464,
+        1464
+      ],
+      "alphaBounds": [
+        0,
+        0,
+        1464,
+        1464
+      ],
       "transport": "chararts_char_2025_shu.dat",
       "transportSha256": "5a7c2b85aeff06e872ec7329b2fcb5875dc43b2c1679e139cb5e5fc5d2b44fbb",
-      "bundle": "chararts/char_2025_shu.ab",
-      "rgbaTexture": "char_2025_shu_1"
-    },
-    {
-      "character": "泥岩",
-      "transport": "chararts_char_311_mudrok.dat",
-      "transportSha256": "6ee223d5f8bcc32dee0c9377b5f285b3db89c84858605e4757a65a7fecf20806",
-      "bundle": "chararts/char_311_mudrok.ab",
-      "rgbaTexture": "char_311_mudrok_1"
+      "pngSha256": "228c382d7ea309d51ba62788e79a90a9dba4a20e7a4bcef108034ddd8f9fee72"
     }
   ],
-  "generation": "Built-in ImageGen",
-  "images": {
-    "hero-background.webp": {
-      "role": "Original fortress backdrop",
-      "prompt": "Use case: stylized-concept. Asset type: wide Chinese sci-fi game event-poster BACKGROUND only, deliberately made for compositing existing colored character cutouts and typeset title afterward. 16:9 landscape. A dramatic vast fortress cut into folded mountain strata, sturdy basalt faces and broad angled buttresses, a long dark slab of charcoal rock on the left, muted gray-green slate and copper oxidation highlights on the right. Restrained cel-rendered cinematic concept illustration, strong geometry and textured brushwork, low saturation, strong atmospheric scale. A minimal dark quiet leftmost 42% entirely reserved for large title; middle and right are midtone and softer reserved for three colorful character cutouts with faceted rock around outer edges. Soft warm raking light from upper right. Ground is hard angular rubble fading into dark bottom. Make this an original unified background. No characters, silhouettes, faces, letters, text, symbols, frames, overlays, star icons, labels or watermark.",
-      "dimensions": [
-        1672,
-        941
-      ],
-      "mode": "RGB",
-      "sha256": "3412ef502c7cd61e1d6827799281d662d5d8a95b3ea537b352bf55ab3018bb20",
-      "sourcePngSha256": "5d644135edc3165233cfed5c118615a38150ff4cd8ad1569ae1707612b43b6a5"
-    },
-    "shield-detail.webp": {
-      "role": "Original shield illustration",
-      "prompt": "Use case: stylized-concept. Asset type: standalone square promotional thumbnail background for an original defense-themed game campaign. One massive original anonymous stone bulwark in the abstract shape of a broad defensive shield, dark gray folded basalt intersecting with muted copper alloy strata, a narrow warm amber mineral seam, composed as monumental architecture with a few suspended fragments and a desaturated misty olive-black background. Read clearly as a centered geometric silhouette at small size, with a calm low-contrast left upper corner. Restrained cinematic cel-rendered concept illustration and textured brushwork. No characters, faces, text, logos, labels, watermarks, or proprietary game symbols.",
-      "dimensions": [
-        1254,
-        1254
-      ],
-      "mode": "RGB",
-      "sha256": "c719f241c584acdf87126bf173467b50b9ba4822c7252f0d394596fe0922493c",
-      "sourcePngSha256": "bda05399c723da2c5b3b9be990f072968a1d1eca21aacdad83cb4641324db6e7"
-    },
-    "bedrock-poster.webp": {
-      "role": "16:9 poster",
-      "derivedFrom": [
-        "hero-background.webp",
-        "sourcePortraits"
-      ],
-      "title": "坚如磐石",
-      "subtitle": "重装干员 UP，含限定",
-      "dimensions": [
-        1776,
-        999
-      ],
-      "mode": "RGB",
-      "sha256": "55d1a0b69da2ac5dea6cad405a8591655dbd20925a15ef5290051bc63c336986",
-      "sourcePngSha256": "ca853a4824a5ea7137dc0522f36b1e5f48bf98686852a84f9d172f8b2e1f1b20"
-    },
-    "bedrock-native.webp": {
-      "role": "Preview of the 1184 x 608 native banner",
-      "derivedFrom": [
-        "hero-background.webp",
-        "sourcePortraits"
-      ],
-      "title": "坚如磐石",
-      "subtitle": "重装干员 UP，含限定",
-      "dimensions": [
-        1184,
-        608
-      ],
-      "mode": "RGB",
-      "sha256": "8b3fece601a2ae370c1c01e4d77f00ffe408433fdfd5f8e52716fdb605b02dfd",
-      "sourcePngSha256": "5f353ca2695ca1515606312322d028f40916e1b03bbc72134b3db3a7ae2bdead"
-    },
-    "bedrock-thumbnail.webp": {
-      "role": "512 x 512 companion thumbnail",
-      "derivedFrom": [
-        "shield-detail.webp"
-      ],
-      "dimensions": [
-        512,
-        512
-      ],
-      "mode": "RGB",
-      "sha256": "d46f9ab331a346c3aee73a8137a063a4d5addb76a1a23b15f99e54428b67775d",
-      "sourcePngSha256": "296d4484aceff71ee2325391f834bf44b9eece67d47b502fea46de9504af59c5"
-    }
-  },
-  "webpQuality": 93,
   "runtimeTexture": {
     "path": "data/gacha_bedrock/banner.astc",
-    "format": "ASTC 5x5 LDR sRGB",
+    "format": "ASTC 5x5 LDR sRGB RGB",
     "dimensions": [
       1184,
       608
     ],
-    "sha256": "8706f1e145a5fb3791ff5d67851fde37e51f44ef1328e3010eafe98053261d35",
+    "sha256": "398b81a2a4a55956e5115ff1f5d8b7e2080612000676b805640d91a4de55227a",
     "bytes": 462640,
     "encoderQuality": 85,
-    "psnrDb": 40.68
+    "psnrDb": 54.02
+  },
+  "portraitTextures": [
+    {
+      "path": "data/gacha_bedrock/portrait-1.astc",
+      "format": "ASTC 5x5 LDR sRGB RGBA",
+      "dimensions": [
+        835,
+        789
+      ],
+      "sha256": "0ea0d322b801c81de620ea12babbcb4f76bbd8c719605804edda8e7123d7b06d",
+      "bytes": 422192,
+      "encoderQuality": 85,
+      "alphaBounds": [
+        16,
+        15,
+        815,
+        757
+      ],
+      "alphaPsnrDb": 44.53,
+      "opaqueRgbPsnrDb": 41.41,
+      "rect": [
+        510,
+        -143,
+        835,
+        789
+      ],
+      "characterId": "char_202_demkni",
+      "elitePhase": 2,
+      "faceAnchor": [
+        940,
+        258
+      ]
+    },
+    {
+      "path": "data/gacha_bedrock/portrait-2.astc",
+      "format": "ASTC 5x5 LDR sRGB RGBA",
+      "dimensions": [
+        784,
+        691
+      ],
+      "sha256": "f0240421403c1971f69094bf85dbe14db349d2a505c476a4a691773234813aad",
+      "bytes": 349184,
+      "encoderQuality": 85,
+      "alphaBounds": [
+        40,
+        29,
+        756,
+        650
+      ],
+      "alphaPsnrDb": 44.01,
+      "opaqueRgbPsnrDb": 37.2,
+      "rect": [
+        130,
+        -56,
+        784,
+        691
+      ],
+      "characterId": "char_2025_shu",
+      "elitePhase": 0,
+      "faceAnchor": [
+        545,
+        112
+      ]
+    }
+  ],
+  "compositionReason": "Saria's rock spires run over the top and right of the frame; Shu steps forward, antlers through the top edge.",
+  "titlePlacement": {
+    "description": "Small serif lockup in the dark cliff at the upper left, above Shu's sword.",
+    "source": "titles/out/bedrock.png",
+    "sourceSha256": "e31197ea4466b1910c9ff0f283e50d444ecb94ca416549d0d77f02985fc0f658",
+    "origin": [
+      36,
+      36
+    ],
+    "scale": 0.5
+  },
+  "nativeBackground": {
+    "generation": "Codex image_gen",
+    "prompt": "# Background plate — defender / 坚如磐石\n\nPaint ONE environment-only background plate for a mobile-game gacha banner.\n\n## Output\nOne image, extra-wide landscape, aspect ratio 1.95:1 (about 1752 x 898). Fill the whole frame: no borders, no letterboxing.\n\n## Hard rules\n- Environment only. No people, characters, creatures, animals, skulls, statues, faces or humanoid silhouettes anywhere.\n- No text, letters, numbers, logos, signs with writing, watermarks, UI elements or frames.\n- Do not reproduce any figure, creature, shield or weapon from the reference image.\n- Do not paint flat rectangles, panels or placeholder boxes: every zone below is ordinary scenery that merely happens to be calm or dark.\n\n## Style (shared by the whole banner series)\n- Hand-painted anime key-art background: confident brushwork, cel-like value grouping, crisp silhouettes in the middle distance, strong atmospheric perspective, cinematic light, like the background of a AAA mobile-game promotional illustration.\n- Not photorealistic, not a 3D render, no lens flares, no glow overload.\n- Restrained palette with deep, clean darks (never muddy grey-brown).\n- Large quiet masses; fine detail only in the middle distance.\n\n## How the plate is used (positions are percentages from the left / top edge)\nA title and two character illustrations are overlaid later.\n- TITLE ZONE, x 3-40%, y 10-58%: naturally dark and calm scenery so white text reads.\n- HERO ZONE, x 48-100%, y 0-78%: a large illustration with its own painted backdrop of pale warm-grey stone is placed here. Offer soft, low-detail dust haze of the same colour and value there so its ragged edges melt in. Loose rock shapes may dissolve into that haze near the right and top edges, but nothing crisp in the middle of the zone.\n- A second standing character goes at x 36-56%, y 12-85%: keep that strip free of busy detail.\n- BOTTOM QUARTER, y 75-100%: game buttons sit here. Dark, low-contrast ground only; no bright highlights, no sharp detail.\n- Eye level near 55% of the height.\n\n## Scene\nThe foot of a colossal fractured rock face that has been cut into a fortress wall, under a heavy overcast sky.\n- Right (hero zone): a looming bank of thick pale dust lit warm from the upper right, with broken limestone slabs and floating rock shards half lost in it. Warm grey-beige, middle-light value, the same limestone colour as the stone in the reference.\n- Left (title zone): a towering cliff or bulwark wall in cold slate shadow, broad calm planes.\n- Middle distance, around x 38-50%, y 40-55%: a faint fortress viaduct far away in haze.\n- Ground: dark rubble and gravel with low fog. The bottom quarter is dark.\n- Slow drifting dust motes.\n\n## Light and palette\nMuted amber light filtering through dust from the upper right; cold shadow on the left. Slate grey, warm limestone grey, muted amber.\n\n## Reference\nref-01 is the illustration that will be overlaid in the hero zone (flat grey around it is transparency). Match the colour, value and blocky texture of its stone. It shows a woman, a stone dragon skull and cross-shaped shields: paint none of them.",
+    "sha256": "dee32046882edb39885200cf6903eb79d9010ccd13e3deeb88af9ad31ae9bef8"
+  },
+  "titleTexture": {
+    "path": "data/gacha_bedrock/title.astc",
+    "format": "ASTC 5x5 LDR sRGB RGBA",
+    "dimensions": [
+      624,
+      314
+    ],
+    "sha256": "cadc3b3223cd7e766ec494ecc42b06ca985d76c25004ca330c4919072497015e",
+    "bytes": 126016,
+    "encoderQuality": 85,
+    "alphaBounds": [
+      32,
+      34,
+      592,
+      279
+    ],
+    "alphaPsnrDb": 41.85,
+    "opaqueRgbPsnrDb": 37.8,
+    "rect": [
+      51,
+      61,
+      312,
+      157
+    ],
+    "scale": 2
   }
 }

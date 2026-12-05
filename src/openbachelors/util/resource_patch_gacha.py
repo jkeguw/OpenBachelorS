@@ -26,7 +26,7 @@ def supported_profession_pools(index):
         return ()
     return tuple(
         pool.id for pool in gacha_professions.POOLS.values()
-        if pool.artwork.is_file() and all(pool.roster()[3:])
+        if all(path.is_file() for path in pool.artwork_layers.values()) and all(pool.roster()[3:])
     )
 
 
