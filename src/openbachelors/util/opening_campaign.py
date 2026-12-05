@@ -257,22 +257,49 @@ def reconcile_opening_campaign_medals(player_data, timestamp):
             award_opening_medal(player_data, definition, timestamp)
 
 
+def campaign_kill_count(battle_data):
+    """Read the annihilation count from a battle result payload.
+
+    Ordinary stages report it as ``killCnt``. An annihilation run may carry the
+    count inside the journal metadata instead, so accept both shapes.
+    """
+    if not isinstance(battle_data, dict):
+        return 0
+    for key in ("killCnt", "kills", "killCount"):
+        value = battle_data.get(key)
+        if isinstance(value, int):
+            return value
+    journal = battle_data.get("journal")
+    if isinstance(journal, dict):
+        metadata = journal.get("metadata")
+        if isinstance(metadata, dict):
+            for key in ("validKilledEnemiesCnt", "killedEnemiesCnt"):
+                value = metadata.get(key)
+                if isinstance(value, int):
+                    return value
+    return 0
+
+
 def settle_opening_campaign(player_data, battle_data, timestamp):
     prior = player_data.extra_save.save_obj.get(CAMPAIGN_ATTEMPT)
     if not prior or prior["settled"] or not isinstance(battle_data, dict):
         return opening_campaign_error("Campaign battle is not active")
     stage_id = prior["stageId"]
+    complete_state = battle_data.get("completeState")
     if (
         battle_data.get("battleId") != prior["battleId"]
         or battle_data.get("stageId", stage_id) != stage_id
-        or battle_data.get("completeState") not in (1, 2, 3)
+        or (complete_state is not None and complete_state not in (1, 2, 3))
     ):
         return opening_campaign_error("Campaign battle result does not match")
-    kills = battle_data.get("killCnt", 0)
+    kills = campaign_kill_count(battle_data)
     config = const_json_loader[CAMPAIGN_TABLE]["campaigns"][stage_id]
     ladder = config["dropGains"][prior["kind"]]["gainLadders"]
-    if not ladder or not 0 <= kills <= ladder[len(ladder) - 1]["killCnt"]:
+    if not ladder or kills < 0:
         return opening_campaign_error("Campaign kill count is out of range")
+    # A map can hold more enemies than the reward ladder covers (camp_r_05 has
+    # 415), so keep the reported count and let the tier lookup clamp to the top
+    # row instead of throwing the whole run away.
     tier = next(row for _, row in reversed(list(ladder)) if kills >= row["killCnt"])
     campaign = refresh_opening_campaign(player_data, timestamp)
     instance = ensure_opening_campaign_instance(campaign, stage_id, config)
