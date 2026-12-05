@@ -78,17 +78,23 @@ def has_cleared_opening_stage(player_data, stage_id, min_state=PASSED):
     return stage_id in stages and stages[stage_id]["state"] >= min_state
 
 
-def _paired_opening_normal_stage(stage):
-    if stage["diffGroup"] != "TOUGH":
-        return None
+def _opening_lower_difficulty_stages(stage):
+    difficulty = stage["diffGroup"]
+    if difficulty not in ("NORMAL", "TOUGH"):
+        return None, None
     stage_table = const_json_loader[STAGE_TABLE]
     configs = stage_table["stages"]
     stage_id = stage["stageId"]
+    group_key = "toughId" if difficulty == "TOUGH" else "normalId"
     for _, group in stage_table["diffGroupTable"]:
-        if group["toughId"] == stage_id:
-            normal_id = group["normalId"]
-            return configs[normal_id] if normal_id is not None and normal_id in configs else None
-    return None
+        if group[group_key] == stage_id:
+            normal_id = group["normalId"] if difficulty == "TOUGH" else None
+            easy_id = group["easyId"]
+            return (
+                configs[normal_id] if normal_id is not None and normal_id in configs else None,
+                configs[easy_id] if easy_id is not None and easy_id in configs else None,
+            )
+    return None, None
 
 
 def opening_unlock_conditions(stage_id, config, zone_table):
@@ -191,7 +197,7 @@ def _new_opening_stage_record(stage_id):
 
 def unlock_opening_stages(
     player_data, cleared_stage_id=None, *, first_clear=False,
-    linked_stage_id=None, advance_main_progress=True,
+    linked_stage_ids=(), advance_main_progress=True,
 ):
     stages = player_data["dungeon"]["stages"]
     stage_table = const_json_loader[STAGE_TABLE]
@@ -205,7 +211,7 @@ def unlock_opening_stages(
     retro_stages = {**available_retro_stages(player_data), **opened_stages}
     unlocked = []
     main_progress = None
-    cleared_stage_ids = {cleared_stage_id, linked_stage_id}
+    cleared_stage_ids = {cleared_stage_id, *linked_stage_ids}
     for stage_id, config in stage_table["stages"]:
         if stage_id in stages:
             continue
@@ -261,12 +267,15 @@ def unlock_opening_stages(
             main_progress = stage_id
     if main_progress and advance_main_progress:
         status = player_data["status"]
-        progress_stage_id = linked_stage_id or cleared_stage_id
-        if progress_stage_id is None or (
-            (first_clear or status["mainStageProgress"] == progress_stage_id)
-            and is_mainline_progress_stage(
-                progress_stage_id, stage_table["stages"][progress_stage_id]
+        progress_stage_id = next((
+            stage_id for stage_id in (*linked_stage_ids, cleared_stage_id)
+            if stage_id is not None and is_mainline_progress_stage(
+                stage_id, stage_table["stages"][stage_id]
             )
+        ), None)
+        if cleared_stage_id is None or (
+            progress_stage_id is not None
+            and (first_clear or status["mainStageProgress"] == progress_stage_id)
         ):
             status["mainStageProgress"] = main_progress
     return unlocked
@@ -463,7 +472,7 @@ def start_opening_battle(player_data, request_json):
     single_ap_fail_return = min(ap_cost, stage["apFailReturn"])
     compatibility_stage_id = None
     if not practice and battle_times == 1:
-        normal_stage = _paired_opening_normal_stage(stage)
+        normal_stage, _ = _opening_lower_difficulty_stages(stage)
         if normal_stage is not None and not has_cleared_opening_stage(
             player_data, normal_stage["stageId"], COMPLETE
         ):
@@ -655,7 +664,7 @@ def award_first_battle_rewards(
             )
 
 
-def _credit_opening_normal_clear(player_data, stage_config, complete_state, response, timestamp):
+def _credit_opening_linked_clear(player_data, stage_config, complete_state, response, timestamp):
     stage_id = stage_config["stageId"]
     stages = player_data["dungeon"]["stages"]
     if stage_id not in stages:
@@ -676,19 +685,27 @@ def _credit_opening_normal_clear(player_data, stage_config, complete_state, resp
     return first_pass
 
 
-def sync_opening_normal_stage_clears(player_data, timestamp):
+def sync_opening_linked_stage_clears(player_data, timestamp):
     stage_table = const_json_loader[STAGE_TABLE]
     configs = stage_table["stages"]
     stages = player_data["dungeon"]["stages"]
     response = {"firstRewards": []}
     updated = False
     for _, group in stage_table["diffGroupTable"]:
-        normal_id, tough_id = group["normalId"], group["toughId"]
-        if tough_id is None or tough_id not in stages or normal_id not in configs:
-            continue
-        complete_state = stages[tough_id]["state"]
-        if complete_state >= PASSED and not has_cleared_opening_stage(player_data, normal_id, complete_state):
-            _credit_opening_normal_clear(player_data, configs[normal_id], complete_state, response, timestamp)
+        normal_id, tough_id, easy_id = group["normalId"], group["toughId"], group["easyId"]
+        tough_state = stages[tough_id]["state"] if tough_id is not None and tough_id in stages else 0
+        if (
+            tough_state >= PASSED and normal_id is not None and normal_id in configs
+            and not has_cleared_opening_stage(player_data, normal_id, tough_state)
+        ):
+            _credit_opening_linked_clear(player_data, configs[normal_id], tough_state, response, timestamp)
+            updated = True
+        if (
+            easy_id is not None and easy_id in configs
+            and (tough_state >= COMPLETE or has_cleared_opening_stage(player_data, normal_id, COMPLETE))
+            and not has_cleared_opening_stage(player_data, easy_id, COMPLETE)
+        ):
+            _credit_opening_linked_clear(player_data, configs[easy_id], COMPLETE, response, timestamp)
             updated = True
     if updated:
         # Repairing earlier stages can open their next nodes after the player has progressed elsewhere.
@@ -799,38 +816,43 @@ def settle_opening_battle(player_data, summary):
     if stage_config["zoneId"] == MOON_NORMAL_ZONE and stage_config["apCost"] > 0:
         collect_moon_cards(player_data, battle_times)
 
-    linked_stage_id = None
-    normal_stage = _paired_opening_normal_stage(stage_config)
-    if normal_stage is not None:
-        normal_stage_id = normal_stage["stageId"]
-        paid_for_normal = attempt.get("compatibilityStageId") == normal_stage_id
-        if paid_for_normal or not has_cleared_opening_stage(
-            player_data, normal_stage_id, stage["state"]
+    linked_stage_ids = []
+    normal_stage, easy_stage = _opening_lower_difficulty_stages(stage_config)
+    for linked_stage, linked_state in ((normal_stage, stage["state"]), (easy_stage, complete_state)):
+        if linked_stage is None or (linked_stage is easy_stage and complete_state != COMPLETE):
+            continue
+        linked_stage_id = linked_stage["stageId"]
+        paid_for_stage = attempt.get("compatibilityStageId") == linked_stage_id
+        if not paid_for_stage and has_cleared_opening_stage(
+            player_data, linked_stage_id, linked_state
         ):
-            linked_stage_id = normal_stage_id
-            normal_rewards = {
-                "pryStage": linked_stage_id,
-                "expScale": 0,
-                "goldScale": 0,
-                "rewards": [],
-                "overrideRewards": [],
-                "unusualRewards": [],
-                "additionalRewards": [],
-                "furnitureRewards": [],
-                "firstRewards": [],
-            }
-            first_pass = _credit_opening_normal_clear(
-                player_data, normal_stage, stage["state"], normal_rewards, timestamp
+            continue
+        linked_stage_ids.append(linked_stage_id)
+        linked_rewards = {
+            "pryStage": linked_stage_id,
+            "expScale": 0,
+            "goldScale": 0,
+            "rewards": [],
+            "overrideRewards": [],
+            "unusualRewards": [],
+            "additionalRewards": [],
+            "furnitureRewards": [],
+            "firstRewards": [],
+        }
+        linked_first_pass = _credit_opening_linked_clear(
+            player_data, linked_stage, linked_state, linked_rewards, timestamp
+        )
+        if linked_stage is normal_stage:
+            first_pass = linked_first_pass
+        if paid_for_stage:
+            award_battle_rewards(
+                player_data, linked_stage, complete_state, linked_rewards, timestamp, 1
             )
-            if paid_for_normal:
-                award_battle_rewards(
-                    player_data, normal_stage, complete_state, normal_rewards, timestamp, 1
-                )
-            response["pryResult"].append(normal_rewards)
+        response["pryResult"].append(linked_rewards)
     response["unlockStages"] = unlock_opening_stages(
-        player_data, stage_id, first_clear=first_pass, linked_stage_id=linked_stage_id
+        player_data, stage_id, first_clear=first_pass, linked_stage_ids=linked_stage_ids
     )
-    if linked_stage_id is not None:
+    for linked_stage_id in linked_stage_ids:
         refresh_opening_story_review(player_data, timestamp, stage_id=linked_stage_id)
     refresh_opening_story_review(player_data, timestamp, stage_id=stage_id)
     return response
