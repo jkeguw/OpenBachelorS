@@ -1704,6 +1704,19 @@ class AdvancedGachaNormalManager(AdvancedGachaSimpleManager):
         self.response["detailInfo"]["gachaObjList"] = gacha_obj_list
 
 
+def _set_profession_display_count(player_data, pool_id, count):
+    # The double-pool widget reads this state. Keep its target-selector state inactive.
+    player_data["gacha"]["double"][pool_id] = {"showCnt": count, "hitCharState": 0, "hitCharId": null}
+
+
+def sync_profession_pity(player_data):
+    saved = player_data.extra_save.save_obj
+    for pool_id in professions.POOLS:
+        key = professions.pity_key(pool_id)
+        if key in saved:
+            _set_profession_display_count(player_data, pool_id, saved[key])
+
+
 class ProfessionGachaManager(AdvancedGachaSimpleManager):
     def __init__(self, player_data, request_json, response, pool):
         super().__init__(player_data, request_json, response, pool.id, "normal")
@@ -1712,7 +1725,11 @@ class ProfessionGachaManager(AdvancedGachaSimpleManager):
         self.rates = [points / 100 for points in professions.rate_points(self.tiers)]
 
     def get_basic_tier_6_pity_key(self):
-        return f"advanced_gacha_basic_tier_6_pity_{self.pool_id}"
+        return professions.pity_key(self.pool_id)
+
+    def set_basic_tier_6_pity(self, basic_tier_6_pity):
+        super().set_basic_tier_6_pity(basic_tier_6_pity)
+        _set_profession_display_count(self.player_data, self.pool_id, basic_tier_6_pity)
 
     def get_avail_char_info(self):
         return ConstJson({
@@ -1757,12 +1774,14 @@ class ProfessionGachaManager(AdvancedGachaSimpleManager):
         rates = " · ".join(
             f"{rank + 1}★ {self.rates[rank]:.0%}" for rank in CharRarityRank if self.tiers[rank]
         )
+        pity = self.get_basic_tier_6_pity()
+        next_six = min(self.get_actual_tier_6_percent(self.rates[CharRarityRank.TIER_6]), 1.0)
         detail["gachaObjList"] = [
             {"gachaObject": "TEXT", "type": 0, "imageType": 0, "param": self.pool.title},
             {"gachaObject": "TEXT", "type": 5, "imageType": 0,
-             "param": f"全{self.pool.label}干员出率提升，含非联动限定。同星级干员等概率。\n{rates}"
+             "param": f"全{self.pool.label}干员出率提升，含非联动限定。同星级干员等概率。\n基础出率 {rates}"
                       "\n前10次至少获得一名5★或6★干员。连续50次未获得6★后，每次增加2个百分点。"
-                      "\n本池单独累计保底。"},
+                      f"\n本池连续未出6★ {pity} 次，下一抽6★概率 {next_six:.0%}。"},
             {"gachaObject": "AVAIL_CHAR", "type": 0, "imageType": 0, "param": null},
         ]
         if low_tiers:

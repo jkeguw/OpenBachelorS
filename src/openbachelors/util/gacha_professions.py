@@ -30,6 +30,22 @@ class ProfessionPool:
     def banner_name(self):
         return f"{self.banner_address}.ab"
 
+    @property
+    def artwork_layers(self):
+        return {
+            "BK": self.artwork,
+            "char1": self.artwork.with_name("portrait-1.astc"),
+            "char2": self.artwork.with_name("portrait-2.astc"),
+        }
+
+    @property
+    def artwork_geometry(self):
+        return self.artwork.with_name("layers.json")
+
+    @property
+    def title_artwork(self):
+        return self.artwork.with_name("title.astc")
+
     def schedule_row(self):
         return {
             "gachaPoolId": self.id, "gachaPoolName": self.title, "gachaRuleType": "NORMAL",
@@ -54,6 +70,10 @@ def rate_points(tiers):
     # Some professions have no 1★ or 2★ operators. Their former share goes to 4★.
     points[3] += 100 - sum(points)
     return points
+
+
+def pity_key(pool_id):
+    return f"advanced_gacha_basic_tier_6_pity_{pool_id}"
 
 
 BEDROCK = ProfessionPool("BEDROK_80_0_1", "坚如磐石", "TANK", "重装", 9999, Path("data/gacha_bedrock/banner.astc"))

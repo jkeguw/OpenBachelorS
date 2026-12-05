@@ -4,325 +4,1200 @@
   "banners": {
     "vanguard": {
       "title": "破阵先声",
-      "label": "先锋干员 UP，含限定",
-      "generation": "Built-in ImageGen",
-      "backgroundPrompt": "Use case: stylized-concept. Asset type: 1.95:1 extra-wide landscape game campaign background plate. An angular fortified gateway opening onto high winds and a sweeping dawn valley, crimson fabric streamers attached to the architecture and morning light breaking through copper mist. Deep maroon shadow on the far left, sunrise and amber-copper stone center-right, confident diagonal lines and an open foreground. Restrained cinematic cel-rendered concept illustration with gentle painterly textures. Leftmost 36% is dim low-contrast negative space for four large Chinese characters typeset later. The middle and right midtone landscape has no foreground subject, leave it suitable for existing bright character cutouts to be composited later. Crisp background geometry around edges, dark lower falloff. Original clean scene. No characters, people, humanoids, weapons, type, letters, numbers, logos, brands, UI, frames, or watermarks.",
-      "backgroundSha256": "172d4760e687adbe47d185313d7837493e742cc5884eb66306396353060011d7",
+      "generation": "Codex image_gen",
+      "backgroundPrompt": "# Background plate — vanguard / 破阵先声\n\nPaint ONE environment-only background plate for a mobile-game gacha banner.\n\n## Output\nOne image, extra-wide landscape, aspect ratio 1.95:1 (about 1752 x 898). Fill the whole frame: no borders, no letterboxing.\n\n## Hard rules\n- Environment only. No people, characters, creatures, animals, statues, faces or humanoid silhouettes anywhere.\n- No text, letters, numbers, logos, signs with writing, watermarks, UI elements or frames.\n- Do not reproduce any figure, animal or weapon from the reference image.\n\n## Style (shared by the whole banner series)\n- Hand-painted anime key-art background: confident brushwork, cel-like value grouping, crisp silhouettes in the middle distance, strong atmospheric perspective, cinematic light, like the background of a AAA mobile-game promotional illustration.\n- Not photorealistic, not a 3D render, no lens flares, no glow overload.\n- Restrained palette with deep, clean darks (never muddy grey-brown).\n- Large quiet masses; fine detail only in the middle distance.\n\n## How the plate is used (positions are percentages from the left / top edge)\nA title and two character illustrations are overlaid later.\n- HERO ZONE, x 0-50%, y 0-78%: a large illustration with its own painted smoke backdrop is placed here. Offer a soft, low-detail luminous haze there so its ragged edges melt in. No hard-edged objects inside this zone.\n- A second standing character goes at x 52-66%, y 15-85%, in front of the light: keep that strip free of busy detail.\n- TITLE ZONE, x 66-98%, y 10-58%: must be dark, calm and nearly flat so white text reads.\n- BOTTOM QUARTER, y 75-100%: game buttons sit here. Dark, low-contrast ground only; no bright highlights, no sharp detail.\n- Eye level near 55% of the height.\n\n## Scene\nA battlefield at daybreak in front of a breached fortress gate.\n- Left (hero zone): dense pale battle smoke and dust, ash-white to pale rose-grey, luminous and low in detail, brightest around x 22%, y 40%. A few torn black-crimson cloth shreds and red sparks dissolve in its outer parts. It has to absorb an illustration whose own backdrop is pale grey-white smoke streaked with crimson.\n- Centre-right (x 50-68%): a tall breach or gateway in a massive dark fortress wall. Golden-orange dawn light pours through it in soft rays that rake across the dust toward the left.\n- Right (title zone): the gate tower and wall mass in deep umber-maroon shadow. Flat, calm, dark.\n- Ground: scorched dark flagstones with long shadows running toward the viewer. The bottom quarter is dark.\n\n## Light and palette\nSunrise from behind the gate, warm gold, with cool ash shadow elsewhere. Charcoal, deep crimson-maroon, pale ash-rose, dawn gold.\n\n## Reference\nref-01 is the illustration that will be overlaid in the hero zone (flat grey around it is transparency). Match the texture and colours of its pale smoke and its crimson streaks. It shows a woman, a dark beast and blades: paint none of them.",
+      "backgroundSha256": "dc629fc26b7be1b1225a91d01721799b0ed023538dc54aecdf1753b3d71d5067",
       "sourcePortraits": [
         {
-          "character": "焰尾",
-          "characterId": "char_420_flamtl",
-          "transport": "chararts_char_420_flamtl.dat",
-          "transportSha256": "a945b5fa54fbf1685c3b7cac7ecc166c59bfb650c5142175ea052d9aad83518b",
-          "bundle": "chararts/char_420_flamtl.ab",
-          "colorTexture": "char_420_flamtl_1"
+          "character": "伊内丝",
+          "characterId": "char_4087_ines",
+          "rarity": "TIER_6",
+          "profession": "PIONEER",
+          "elitePhase": 2,
+          "skinId": "char_4087_ines#2",
+          "illustPrefab": "dyn/arts/characters/char_4087_ines/illust_char_4087_ines_2.prefab",
+          "bundle": "chararts/char_4087_ines.ab",
+          "colorTexture": "char_4087_ines_2",
+          "alphaTexture": null,
+          "nativePortraitDimensions": [
+            2560,
+            2560
+          ],
+          "alphaBounds": [
+            0,
+            1,
+            2468,
+            2482
+          ],
+          "transport": "chararts_char_4087_ines.dat",
+          "transportSha256": "3fa40d698fd1734dae3634f5fd034b8d3c3ef3ca6e9aade0ea4af622d5a47ad7",
+          "pngSha256": "24176b653ec4bf73c15e9a6e679288f25393127517eb42cb6dd9bba44501e6d9"
         },
         {
           "character": "风笛",
           "characterId": "char_222_bpipe",
-          "transport": "chararts_char_222_bpipe.dat",
-          "transportSha256": "642f2fb5e03085b12df5db2b11c205f8b15163433944e0eb539850a64190eb76",
+          "rarity": "TIER_6",
+          "profession": "PIONEER",
+          "elitePhase": 0,
+          "skinId": "char_222_bpipe#1",
+          "illustPrefab": "dyn/arts/characters/char_222_bpipe/illust_char_222_bpipe_1.prefab",
           "bundle": "chararts/char_222_bpipe.ab",
           "colorTexture": "char_222_bpipe_1",
-          "alphaTexture": "char_222_bpipe_1[alpha]"
+          "alphaTexture": "char_222_bpipe_1[alpha]",
+          "nativePortraitDimensions": [
+            2048,
+            2048
+          ],
+          "alphaBounds": [
+            541,
+            1,
+            1483,
+            2041
+          ],
+          "transport": "chararts_char_222_bpipe.dat",
+          "transportSha256": "642f2fb5e03085b12df5db2b11c205f8b15163433944e0eb539850a64190eb76",
+          "pngSha256": "3660beb1659e3503397c8c32f908443e6549c71f0d018f621fe64124e8559ff9"
         }
       ],
-      "banner": "vanguard/banner.webp",
-      "bannerSha256": "0a492c3f9c42cfa3c89e15898d90c761b09451069c852a6b8e9aaa9554b19866",
-      "dimensions": [
-        1184,
-        608
-      ],
-      "mode": "RGB",
-      "sourceBannerPngSha256": "43161a574417eec9f3fcc44844a830104763f43b0d9ef36393b7fa464ce54f71",
       "runtimeTexture": {
         "path": "data/gacha_professions/vanguard/banner.astc",
-        "format": "ASTC 5x5 LDR sRGB",
+        "format": "ASTC 5x5 LDR sRGB RGB",
         "dimensions": [
           1184,
           608
         ],
-        "sha256": "9f68eae98632431d084238bdb88a94cebe85483126c89b790b5ca60c7e82ad1c",
+        "sha256": "4364821a498de1ff05d6bfcd6e03d64c6a646fc19e04d5139bb4019546d84e15",
         "bytes": 462640,
         "encoderQuality": 85,
-        "psnrDb": 41.03
+        "psnrDb": 52.25
+      },
+      "portraitTextures": [
+        {
+          "path": "data/gacha_professions/vanguard/portrait-1.astc",
+          "format": "ASTC 5x5 LDR sRGB RGBA",
+          "dimensions": [
+            768,
+            806
+          ],
+          "sha256": "2fc126c043c3fd5136b02d6d04e36b8bf93de93050934c720edee2acfd92e0d9",
+          "bytes": 399184,
+          "encoderQuality": 85,
+          "alphaBounds": [
+            17,
+            21,
+            745,
+            773
+          ],
+          "alphaPsnrDb": 45.2,
+          "opaqueRgbPsnrDb": 36.89,
+          "rect": [
+            -151,
+            -160,
+            768,
+            806
+          ],
+          "characterId": "char_4087_ines",
+          "elitePhase": 2,
+          "faceAnchor": [
+            250,
+            215
+          ]
+        },
+        {
+          "path": "data/gacha_professions/vanguard/portrait-2.astc",
+          "format": "ASTC 5x5 LDR sRGB RGBA",
+          "dimensions": [
+            615,
+            784
+          ],
+          "sha256": "09695c758722fdf25d4c0a2ddac3526740c482a0bc59df9a2c2ad3228dbe0fc6",
+          "bytes": 308992,
+          "encoderQuality": 85,
+          "alphaBounds": [
+            39,
+            24,
+            580,
+            743
+          ],
+          "alphaPsnrDb": 43.91,
+          "opaqueRgbPsnrDb": 36.38,
+          "rect": [
+            337,
+            -149,
+            615,
+            784
+          ],
+          "characterId": "char_222_bpipe",
+          "elitePhase": 0,
+          "faceAnchor": [
+            680,
+            125
+          ]
+        }
+      ],
+      "compositionReason": "Ines's shadow and spear spill over the left and top; Bagpipe's lance stands through the top edge.",
+      "titlePlacement": {
+        "description": "Right-aligned lockup in the dark wall at the upper right.",
+        "source": "titles/out/vanguard.png",
+        "sourceSha256": "8ffd590550a2c715d2600e8ef33bb0ce94e27d3f4960c3a95fa6b4e11cd618bc",
+        "origin": [
+          806,
+          32
+        ],
+        "scale": 0.5
+      },
+      "titleTexture": {
+        "path": "data/gacha_professions/vanguard/title.astc",
+        "format": "ASTC 5x5 LDR sRGB RGBA",
+        "dimensions": [
+          628,
+          314
+        ],
+        "sha256": "c4d3df452a2798db4b6446284c15f405e54726a384bb988cabef645b80bf7fb6",
+        "bytes": 127024,
+        "encoderQuality": 85,
+        "alphaBounds": [
+          31,
+          34,
+          594,
+          279
+        ],
+        "alphaPsnrDb": 41.92,
+        "opaqueRgbPsnrDb": 37.72,
+        "rect": [
+          827,
+          57,
+          314,
+          157
+        ],
+        "scale": 2
       }
     },
     "guard": {
       "title": "锋芒所向",
-      "label": "近卫干员 UP，含限定",
-      "generation": "Built-in ImageGen",
-      "backgroundPrompt": "Use case: stylized-concept. Asset type: 1.95:1 extra-wide landscape game campaign background plate. A broad obsidian and bronze forging chamber carved into a cliff, long diagonal gilded metal inlays lead toward molten light behind a monumental armored doorway, floating embers at the rim. Deep indigo shadow to the left, orange molten rim light and charcoal metals to the right. Restrained cinematic cel-rendered concept illustration with gentle painterly textures. Leftmost 36% is dim low-contrast negative space for four large Chinese characters typeset later. The middle and right midtone landscape has no foreground subject, leave it suitable for existing bright character cutouts to be composited later. Crisp background geometry around edges, dark lower falloff. Original clean scene. No characters, people, humanoids, weapons, type, letters, numbers, logos, brands, UI, frames, or watermarks.",
-      "backgroundSha256": "28c7a2eb6d44cc91180371232213646646501d438b756fd2ae6cf22d9235de4f",
+      "generation": "Codex image_gen",
+      "backgroundPrompt": "# Background plate — guard / 锋芒所向\n\nPaint ONE environment-only background plate for a mobile-game gacha banner.\n\n## Output\nOne image, extra-wide landscape, aspect ratio 1.95:1 (about 1752 x 898). Fill the whole frame: no borders, no letterboxing.\n\n## Hard rules\n- Environment only. No people, characters, knights, horses, creatures, statues, armour, faces or humanoid silhouettes anywhere.\n- No text, letters, numbers, logos, heraldry with writing, watermarks, UI elements or frames.\n- Do not reproduce any figure, creature or weapon from the reference image.\n- Do not paint flat rectangles, panels or placeholder boxes: every zone below is ordinary scenery that merely happens to be calm or dark.\n\n## Style (shared by the whole banner series)\n- Hand-painted anime key-art background: confident brushwork, cel-like value grouping, crisp silhouettes in the middle distance, strong atmospheric perspective, cinematic light, like the background of a AAA mobile-game promotional illustration.\n- Not photorealistic, not a 3D render, no lens flares, no glow overload.\n- Restrained palette with deep, clean darks (never muddy grey-brown).\n- Large quiet masses; fine detail only in the middle distance.\n\n## How the plate is used (positions are percentages from the left / top edge)\nA title and two character illustrations are overlaid later.\n- TITLE ZONE, x 3-36%, y 10-60%: naturally dark and calm scenery so white text reads.\n- HERO ZONE, x 50-100%, y 0-78%: a large illustration with its own painted backdrop of swirling cream-gold dust and light is placed here. Offer soft, low-detail luminous haze of the same colours there so its ragged edges melt in. No hard-edged objects inside this zone.\n- A second standing character goes at x 40-58%, y 15-85%: keep that strip free of busy detail.\n- BOTTOM QUARTER, y 75-100%: game buttons sit here. Dark, low-contrast ground only; no bright highlights, no sharp detail.\n- Eye level near 55% of the height.\n\n## Scene\nThe ruin of a vast gothic knights' hall open to the night sky.\n- Left (title zone): deep midnight-blue arcades and broken pillars in shadow, receding into darkness. Calm.\n- Right (hero zone): a rising storm of radiant cream-gold dust and cloud, as if a golden aura erupted from the floor: brightest and palest around x 78%, y 30%, falling off to amber and warm brown toward its edges, with a few sparkles and upward streaks. Tall shattered windows far behind it let pale rays through.\n- Ground: cracked dark stone floor with a faint gold reflection under the hero zone. The bottom quarter is dark.\n- A few slow embers drifting upward.\n\n## Light and palette\nWarm golden light radiating from the right; cold night shadow on the left. Midnight blue, iron grey, radiant cream-gold.\n\n## Reference\nref-01 is the illustration that will be overlaid in the hero zone (flat grey around it is transparency). Match the colour and brushwork of its cream-gold swirls. It shows a man, an armoured phantom knight and swords: paint none of them.",
+      "backgroundSha256": "87d5f12dd3a98ae0b486ff8eb4608673e53d9f575f2f4a1669e25a8c43d3deb6",
       "sourcePortraits": [
         {
-          "character": "棘刺",
-          "characterId": "char_293_thorns",
-          "transport": "chararts_char_293_thorns.dat",
-          "transportSha256": "b73e80ddd86ff47b689c929bcb004d6ad61635c81ec9d8587b10ff15e996ede1",
-          "bundle": "chararts/char_293_thorns.ab",
-          "colorTexture": "char_293_thorns_1"
+          "character": "玛恩纳",
+          "characterId": "char_4064_mlynar",
+          "rarity": "TIER_6",
+          "profession": "WARRIOR",
+          "elitePhase": 2,
+          "skinId": "char_4064_mlynar#2",
+          "illustPrefab": "dyn/arts/characters/char_4064_mlynar/illust_char_4064_mlynar_2.prefab",
+          "bundle": "chararts/char_4064_mlynar.ab",
+          "colorTexture": "char_4064_mlynar_2",
+          "alphaTexture": "char_4064_mlynar_2[alpha]",
+          "nativePortraitDimensions": [
+            2048,
+            2048
+          ],
+          "alphaBounds": [
+            23,
+            55,
+            2015,
+            2004
+          ],
+          "transport": "chararts_char_4064_mlynar.dat",
+          "transportSha256": "5de8a974c3c25acdf768ae115746cd68f377d98219619f3534bf088bba9fb795",
+          "pngSha256": "8aa7cd8274433bf5ca657891cfecc9c931a445fdbdaf6eefdea4febda82526f1"
         },
         {
           "character": "史尔特尔",
           "characterId": "char_350_surtr",
-          "transport": "chararts_char_350_surtr.dat",
-          "transportSha256": "6d3a75410a45c86c273eecfcf10a24d3928803b62201a2f2fe9873fb094f6244",
+          "rarity": "TIER_6",
+          "profession": "WARRIOR",
+          "elitePhase": 0,
+          "skinId": "char_350_surtr#1",
+          "illustPrefab": "dyn/arts/characters/char_350_surtr/illust_char_350_surtr_1.prefab",
           "bundle": "chararts/char_350_surtr.ab",
           "colorTexture": "char_350_surtr_1",
-          "alphaTexture": "char_350_surtr_1[alpha]"
+          "alphaTexture": "char_350_surtr_1[alpha]",
+          "nativePortraitDimensions": [
+            2048,
+            2048
+          ],
+          "alphaBounds": [
+            36,
+            289,
+            2023,
+            1947
+          ],
+          "transport": "chararts_char_350_surtr.dat",
+          "transportSha256": "6d3a75410a45c86c273eecfcf10a24d3928803b62201a2f2fe9873fb094f6244",
+          "pngSha256": "d5ca7c57e8762ed7e2a60c64bbd842e269933d75e091ece22330dfaf248c47bb"
         }
       ],
-      "banner": "guard/banner.webp",
-      "bannerSha256": "5fe6346bc189ab989c513892b72599a1112f295ff40d062bf26a3d7efa73f95b",
-      "dimensions": [
-        1184,
-        608
-      ],
-      "mode": "RGB",
-      "sourceBannerPngSha256": "c84916950b16005da0a422ba97ae926a6af87a98d0c2843b401d7d4941834835",
       "runtimeTexture": {
         "path": "data/gacha_professions/guard/banner.astc",
-        "format": "ASTC 5x5 LDR sRGB",
+        "format": "ASTC 5x5 LDR sRGB RGB",
         "dimensions": [
           1184,
           608
         ],
-        "sha256": "74981b3369d5c0a6a07cb16c7aa539dcb63d889c1a4638399cd8ff262fdc5825",
+        "sha256": "adfcd03d41abc9a7a751303a89e81e917a1bf45156e96aa683c4990055a36630",
         "bytes": 462640,
         "encoderQuality": 85,
-        "psnrDb": 42.96
+        "psnrDb": 51.17
+      },
+      "portraitTextures": [
+        {
+          "path": "data/gacha_professions/guard/portrait-1.astc",
+          "format": "ASTC 5x5 LDR sRGB RGBA",
+          "dimensions": [
+            821,
+            692
+          ],
+          "sha256": "c5a82381eabf39ec8b1a1e3427334f2abee4753ac0e52aa7d81aff1c2523e6e7",
+          "bytes": 366976,
+          "encoderQuality": 85,
+          "alphaBounds": [
+            18,
+            14,
+            800,
+            659
+          ],
+          "alphaPsnrDb": 40.98,
+          "opaqueRgbPsnrDb": 34.94,
+          "rect": [
+            519,
+            -46,
+            821,
+            692
+          ],
+          "characterId": "char_4064_mlynar",
+          "elitePhase": 2,
+          "faceAnchor": [
+            915,
+            262
+          ]
+        },
+        {
+          "path": "data/gacha_professions/guard/portrait-2.astc",
+          "format": "ASTC 5x5 LDR sRGB RGBA",
+          "dimensions": [
+            1121,
+            643
+          ],
+          "sha256": "4f6fef4fbb1f2085e93f2612847623e169cfb72177ce17a6a6457161196d1736",
+          "bytes": 464416,
+          "encoderQuality": 85,
+          "alphaBounds": [
+            34,
+            19,
+            1104,
+            611
+          ],
+          "alphaPsnrDb": 43.96,
+          "opaqueRgbPsnrDb": 37.27,
+          "rect": [
+            156,
+            -19,
+            1121,
+            643
+          ],
+          "characterId": "char_350_surtr",
+          "elitePhase": 0,
+          "faceAnchor": [
+            658,
+            124
+          ]
+        }
+      ],
+      "compositionReason": "Mlynar's knight and sword light break the top and right; Surtr's horns cross the top edge.",
+      "titlePlacement": {
+        "description": "Horizontal lockup in the dark ruin at the upper left, above Surtr's blade.",
+        "source": "titles/out/guard.png",
+        "sourceSha256": "1bf5151ae8984800acc4c1f65451c5fc27c3ba52093987e5f356ba9e0af3ee86",
+        "origin": [
+          36,
+          22
+        ],
+        "scale": 0.5
+      },
+      "titleTexture": {
+        "path": "data/gacha_professions/guard/title.astc",
+        "format": "ASTC 5x5 LDR sRGB RGBA",
+        "dimensions": [
+          636,
+          314
+        ],
+        "sha256": "88a5b9649cf53890ecf1482630ff43a698912c6d9438ed9d2a64da22432e2dda",
+        "bytes": 129040,
+        "encoderQuality": 85,
+        "alphaBounds": [
+          32,
+          34,
+          602,
+          279
+        ],
+        "alphaPsnrDb": 42.25,
+        "opaqueRgbPsnrDb": 38.13,
+        "rect": [
+          48,
+          47,
+          318,
+          157
+        ],
+        "scale": 2
       }
     },
     "sniper": {
       "title": "远矢破云",
-      "label": "狙击干员 UP，含限定",
-      "generation": "Built-in ImageGen",
-      "backgroundPrompt": "Use case: stylized-concept. Asset type: 1.95:1 extra-wide landscape game campaign background plate. A wind-carved ridge above luminous stratocumulus and distant needle-like observatory towers, late sunset violet shadows, navy and steel-blue with warm peach horizon. Broad clean sky opening from mid-right, subtle drifting white cloud ribbons, dark mountain shade on the left. Restrained cinematic cel-rendered concept illustration with gentle painterly textures. Leftmost 36% is dim low-contrast negative space for four large Chinese characters typeset later. The middle and right midtone landscape has no foreground subject, leave it suitable for existing bright character cutouts to be composited later. Crisp background geometry around edges, dark lower falloff. Original clean scene. No characters, people, humanoids, weapons, type, letters, numbers, logos, brands, UI, frames, or watermarks.",
-      "backgroundSha256": "b1a98523036817bd409ef64f893dfeaf53d02b20c283235fa776f3b49eb15e2d",
+      "generation": "Codex image_gen",
+      "backgroundPrompt": "# Background plate — sniper / 远矢破云\n\nPaint ONE environment-only background plate for a mobile-game gacha banner.\n\n## Output\nOne image, extra-wide landscape, aspect ratio 1.95:1 (about 1752 x 898). Fill the whole frame: no borders, no letterboxing.\n\n## Hard rules\n- Environment only. No people, characters, angels, wings, creatures, statues, aircraft, faces or humanoid silhouettes anywhere.\n- No text, letters, numbers, logos, emblems, watermarks, UI elements or frames.\n- Do not reproduce any figure, emblem ring or weapon from the reference image.\n- Do not paint flat rectangles, panels or placeholder boxes: every zone below is ordinary scenery that merely happens to be calm or dark.\n\n## Style (shared by the whole banner series)\n- Hand-painted anime key-art background: confident brushwork, cel-like value grouping, crisp silhouettes in the middle distance, strong atmospheric perspective, cinematic light, like the background of a AAA mobile-game promotional illustration.\n- Not photorealistic, not a 3D render, no lens flares, no glow overload.\n- Restrained palette with deep, clean darks (never muddy grey-brown).\n- Large quiet masses; fine detail only in the middle distance.\n\n## How the plate is used (positions are percentages from the left / top edge)\nA title and two character illustrations are overlaid later.\n- TITLE ZONE, x 3-40%, y 8-50%: naturally dark and calm sky so white text reads.\n- HERO ZONE, x 55-100%, y 0-78%: an illustration with no backdrop of its own (a figure in front of a large pale cream ring and fanned-out rifles) is placed here. Give it a luminous opening in the clouds to stand against: soft, low-detail, no hard-edged objects.\n- A second standing character goes at x 40-58%, y 15-85%: keep that strip free of busy detail.\n- BOTTOM QUARTER, y 75-100%: game buttons sit here. Dark, low-contrast shapes only; no bright highlights, no sharp detail.\n- The viewer stands high above the clouds; cloud horizon near 60% of the height.\n\n## Scene\nExtreme altitude above a sea of clouds at blue hour.\n- Left (title zone): deep indigo sky, a clean dark gradient with a few thin cloud ribbons and faint stars.\n- Right (hero zone): a great round break in towering cumulus, centred near x 76%, y 34%: a pale cream-gold sun halo behind the clouds with soft light shafts radiating outward through layered cloud walls, as if something had just pierced the cloud deck. Cream-white at the core, warm peach on the nearest cloud edges, steel blue further out.\n- Below the horizon: a dark rolling cloud floor. Across the bottom quarter, the dark silhouette of a steel observation deck edge and railing, very low contrast.\n- A few thin high-altitude wind streaks.\n\n## Light and palette\nLight from the cloud break at the right; everything else in cool shadow. Deep indigo, steel blue, cream-white light, a little warm peach.\n\n## Reference\nref-01 is the illustration that will be overlaid in the hero zone (flat grey around it is transparency). Match the warm cream of its ring and shards with the light in the cloud break. It shows a girl with a halo and rifles: paint none of them.",
+      "backgroundSha256": "5c925681bfe64c6cc45420774ffa19e7fcb9ea1801af8411e5291faa1b7df595",
       "sourcePortraits": [
-        {
-          "character": "空弦",
-          "characterId": "char_332_archet",
-          "transport": "chararts_char_332_archet.dat",
-          "transportSha256": "e5bcad7e102a55f4acf8afab8d91444cd6044b91f8d29bac308a792f512062a0",
-          "bundle": "chararts/char_332_archet.ab",
-          "colorTexture": "char_332_archet_1"
-        },
         {
           "character": "能天使",
           "characterId": "char_103_angel",
+          "rarity": "TIER_6",
+          "profession": "SNIPER",
+          "elitePhase": 2,
+          "skinId": "char_103_angel#2",
+          "illustPrefab": "dyn/arts/characters/char_103_angel/illust_char_103_angel_2.prefab",
+          "bundle": "chararts/char_103_angel.ab",
+          "colorTexture": "char_103_angel_2",
+          "alphaTexture": null,
+          "nativePortraitDimensions": [
+            1280,
+            1280
+          ],
+          "alphaBounds": [
+            50,
+            1,
+            1245,
+            1252
+          ],
           "transport": "chararts_char_103_angel.dat",
           "transportSha256": "3104a167ca915b2f97f4ff7963f368baac91a1027733e48a57f9a26735869573",
-          "bundle": "chararts/char_103_angel.ab",
-          "colorTexture": "char_103_angel_1"
+          "pngSha256": "08c0096ab311695f9d345a838a9c8ae20071e0ffd83931dac18d4995ad4fec76"
+        },
+        {
+          "character": "维什戴尔",
+          "characterId": "char_1035_wisdel",
+          "rarity": "TIER_6",
+          "profession": "SNIPER",
+          "elitePhase": 0,
+          "skinId": "char_1035_wisdel#1",
+          "illustPrefab": "dyn/arts/characters/char_1035_wisdel/illust_char_1035_wisdel_1.prefab",
+          "bundle": "chararts/char_1035_wisdel.ab",
+          "colorTexture": "char_1035_wisdel_1",
+          "alphaTexture": null,
+          "nativePortraitDimensions": [
+            1624,
+            1624
+          ],
+          "alphaBounds": [
+            0,
+            0,
+            1624,
+            1622
+          ],
+          "transport": "chararts_char_1035_wisdel.dat",
+          "transportSha256": "c21dfa866e2884c99d9ca54fb445430495d0f19dc3a9c158ba5f165f79f4d74e",
+          "pngSha256": "8a3e1602fd962caa0003d7025c16037a4db6e37537f7891208c15154f49e975d"
         }
       ],
-      "banner": "sniper/banner.webp",
-      "bannerSha256": "cbf05a96bd5b07e701c36f744632aeca461fcc0c7ef9eb84b8d0792f105bf30f",
-      "dimensions": [
-        1184,
-        608
-      ],
-      "mode": "RGB",
-      "sourceBannerPngSha256": "5aedf0de09e64786877edf7659f5ee035dbc2869e7f91c9b56d5ff599ad2df20",
       "runtimeTexture": {
         "path": "data/gacha_professions/sniper/banner.astc",
-        "format": "ASTC 5x5 LDR sRGB",
+        "format": "ASTC 5x5 LDR sRGB RGB",
         "dimensions": [
           1184,
           608
         ],
-        "sha256": "5a35c6f43f53e148541a8c3b6af1ae05ca76d29782ac4341ff1fd303685e4c17",
+        "sha256": "1894c485e04c327e406b518ece8b0a9b34c41233ffcc55b9cbc2e726317e90e5",
         "bytes": 462640,
         "encoderQuality": 85,
-        "psnrDb": 42.23
+        "psnrDb": 50.21
+      },
+      "portraitTextures": [
+        {
+          "path": "data/gacha_professions/sniper/portrait-1.astc",
+          "format": "ASTC 5x5 LDR sRGB RGBA",
+          "dimensions": [
+            685,
+            689
+          ],
+          "sha256": "2366845f00698df163a0a4c47d3b95beae18c482cb3a743f1469b129f3187949",
+          "bytes": 302512,
+          "encoderQuality": 85,
+          "alphaBounds": [
+            13,
+            12,
+            672,
+            656
+          ],
+          "alphaPsnrDb": 38.38,
+          "opaqueRgbPsnrDb": 37.2,
+          "rect": [
+            607,
+            -43,
+            685,
+            689
+          ],
+          "characterId": "char_103_angel",
+          "elitePhase": 2,
+          "faceAnchor": [
+            955,
+            128
+          ]
+        },
+        {
+          "path": "data/gacha_professions/sniper/portrait-2.astc",
+          "format": "ASTC 5x5 LDR sRGB RGBA",
+          "dimensions": [
+            671,
+            775
+          ],
+          "sha256": "4fb7c3633be867185c76fa0b0ccbe595db47355df72d8f4e2029f040d005895f",
+          "bytes": 334816,
+          "encoderQuality": 85,
+          "alphaBounds": [
+            30,
+            21,
+            659,
+            742
+          ],
+          "alphaPsnrDb": 38.96,
+          "opaqueRgbPsnrDb": 35.34,
+          "rect": [
+            210,
+            -150,
+            671,
+            775
+          ],
+          "characterId": "char_1035_wisdel",
+          "elitePhase": 0,
+          "faceAnchor": [
+            600,
+            160
+          ]
+        }
+      ],
+      "compositionReason": "Exusiai's halo and rifles break the top and right; Wis'adel's weapon towers out of the top.",
+      "titlePlacement": {
+        "description": "Horizontal lockup with a long trajectory line in the night sky at the upper left.",
+        "source": "titles/out/sniper.png",
+        "sourceSha256": "47196f4c00e1cabf9519f4c64bdcf8502a66f5e60421b236f2d208968ebbc8a2",
+        "origin": [
+          36,
+          36
+        ],
+        "scale": 0.5
+      },
+      "titleTexture": {
+        "path": "data/gacha_professions/sniper/title.astc",
+        "format": "ASTC 5x5 LDR sRGB RGBA",
+        "dimensions": [
+          776,
+          314
+        ],
+        "sha256": "f1c6af957a6830001fc69956acc85ff7df0f3a08ef05a9dd600d80bb9cdf06a9",
+        "bytes": 157264,
+        "encoderQuality": 85,
+        "alphaBounds": [
+          33,
+          34,
+          740,
+          279
+        ],
+        "alphaPsnrDb": 43.04,
+        "opaqueRgbPsnrDb": 37.11,
+        "rect": [
+          49,
+          61,
+          388,
+          157
+        ],
+        "scale": 2
       }
     },
     "caster": {
       "title": "秘火回响",
-      "label": "术师干员 UP，含限定",
-      "generation": "Built-in ImageGen",
-      "backgroundPrompt": "Use case: stylized-concept. Asset type: 1.95:1 extra-wide landscape game campaign background plate. A still arcane research vault with distant rings of molten energy and stylized luminous mineral seams cut into tall basalt, violet-indigo shadows, desaturated burgundy and rose fire sparks. Dark quiet carved wall to the left; soft purple and crimson light toward the upper right. Restrained cinematic cel-rendered concept illustration with gentle painterly textures. Leftmost 36% is dim low-contrast negative space for four large Chinese characters typeset later. The middle and right midtone landscape has no foreground subject, leave it suitable for existing bright character cutouts to be composited later. Crisp background geometry around edges, dark lower falloff. Original clean scene. No characters, people, humanoids, weapons, type, letters, numbers, logos, brands, UI, frames, or watermarks.",
-      "backgroundSha256": "f9f9edd9a30f48ad8f2b7713697b9abc4951b48fecd6443a009fee4c18a3baa4",
+      "generation": "Codex image_gen",
+      "backgroundPrompt": "# Background plate — caster / 秘火回响\n\nPaint ONE environment-only background plate for a mobile-game gacha banner.\n\n## Output\nOne image, extra-wide landscape, aspect ratio 1.95:1 (about 1752 x 898). Fill the whole frame: no borders, no letterboxing.\n\n## Hard rules\n- Environment only. No people, characters, birds, creatures, skeletons, statues, faces or humanoid silhouettes anywhere.\n- No text, letters, numbers, runes, glyph rings, logos, watermarks, UI elements or frames.\n- Do not reproduce any figure, wing, bird or rune circle from the reference image.\n- Do not paint flat rectangles, panels or placeholder boxes: every zone below is ordinary scenery that merely happens to be calm or dark.\n\n## Style (shared by the whole banner series)\n- Hand-painted anime key-art background: confident brushwork, cel-like value grouping, crisp silhouettes in the middle distance, strong atmospheric perspective, cinematic light, like the background of a AAA mobile-game promotional illustration.\n- Not photorealistic, not a 3D render, no lens flares, no glow overload.\n- Restrained palette with deep, clean darks (never muddy grey-brown).\n- Large quiet masses; fine detail only in the middle distance.\n\n## How the plate is used (positions are percentages from the left / top edge)\nA title and two character illustrations are overlaid later.\n- HERO ZONE, x 0-52%, y 0-80%: a large illustration is placed here whose own backdrop is a big disc of pale bone-cream light wrapped in dark slate-blue feathers. Offer a soft, low-detail glow and mist there so its ragged edges melt in. No hard-edged objects inside this zone.\n- A second standing character goes at x 48-64%, y 18-85%: keep that strip free of busy detail.\n- TITLE ZONE, x 68-98%, y 10-60%: naturally dark and calm scenery so white text reads.\n- BOTTOM QUARTER, y 75-100%: game buttons sit here. Dark, low-contrast ground only; no bright highlights, no sharp detail.\n- Eye level near 55% of the height.\n\n## Scene\nAn ancient ritual ruin under a night sky.\n- Left (hero zone): an enormous moon-like disc of cold bone-cream light glowing through violet-grey mist, centred near x 26%, y 50%, its radius about half the picture height, soft-edged, surrounded by dark slate-blue cloud. A few dark feathers or flakes of ash drift across it.\n- Right (title zone): obsidian spires and broken arches in deep purple-black, large calm silhouettes.\n- Centre-right floor, x 50-66%, y 62-80%: a subdued ember-red glow from cracks in the stone, like a fire remembered rather than burning, with a few rising embers.\n- Ground: dark mirror-like obsidian floor. The bottom quarter is dark.\n\n## Light and palette\nCold moonlight from the disc on the left; a small warm ember glow low at centre-right. Violet-black, slate blue, pale bone-cream, ember red as the only warm accent.\n\n## Reference\nref-01 is the illustration that will be overlaid in the hero zone (flat grey around it is transparency). Match the pale cream of its glowing disc and the slate blue of its feathers. It shows a man, giant wings, crows and a ring of runes: paint none of them.",
+      "backgroundSha256": "087131e781d821f2f8d01085114a66455717dfab440333c2b8a4eeff19ff7dd2",
       "sourcePortraits": [
         {
-          "character": "刻俄柏",
-          "characterId": "char_2013_cerber",
-          "transport": "chararts_char_2013_cerber.dat",
-          "transportSha256": "7d24ea19d1738c9d309b4b6228029dbc7584c44ba632fcddd0e880ab11113311",
-          "bundle": "chararts/char_2013_cerber.ab",
-          "colorTexture": "char_2013_cerber_1"
+          "character": "逻各斯",
+          "characterId": "char_4133_logos",
+          "rarity": "TIER_6",
+          "profession": "CASTER",
+          "elitePhase": 2,
+          "skinId": "char_4133_logos#2",
+          "illustPrefab": "dyn/arts/characters/char_4133_logos/illust_char_4133_logos_2.prefab",
+          "bundle": "chararts/char_4133_logos.ab",
+          "colorTexture": "char_4133_logos_2",
+          "alphaTexture": null,
+          "nativePortraitDimensions": [
+            2560,
+            2560
+          ],
+          "alphaBounds": [
+            28,
+            11,
+            2534,
+            2526
+          ],
+          "transport": "chararts_char_4133_logos.dat",
+          "transportSha256": "901a088b19495c8aec64c48631e6ed585ee25a89840c10c5ef8ed4d3a39cf67b",
+          "pngSha256": "49c8d6d74457c40626b0cd8d09128bfb60f93b25dd706888062ece1e2964b0ab"
         },
         {
-          "character": "澄闪",
-          "characterId": "char_377_gdglow",
-          "transport": "chararts_char_377_gdglow.dat",
-          "transportSha256": "a2168cdf5b8854f4a82d38727962f092017ac7c06d038289b16b434a35a7c8a4",
-          "bundle": "chararts/char_377_gdglow.ab",
-          "colorTexture": "char_377_gdglow_1",
-          "alphaTexture": "char_377_gdglow_1[alpha]"
+          "character": "艾雅法拉",
+          "characterId": "char_180_amgoat",
+          "rarity": "TIER_6",
+          "profession": "CASTER",
+          "elitePhase": 0,
+          "skinId": "char_180_amgoat#1",
+          "illustPrefab": "dyn/arts/characters/char_180_amgoat/illust_char_180_amgoat_1.prefab",
+          "bundle": "chararts/char_180_amgoat.ab",
+          "colorTexture": "char_180_amgoat_1",
+          "alphaTexture": null,
+          "nativePortraitDimensions": [
+            1216,
+            1216
+          ],
+          "alphaBounds": [
+            0,
+            1,
+            1216,
+            1214
+          ],
+          "transport": "chararts_char_180_amgoat.dat",
+          "transportSha256": "b31937e20701a9b74588722164fe823fe2734a88355294549968c5f984cf0100",
+          "pngSha256": "72913b627c80b72f91427091b40c8d5506439d5b84e3ccea946f636de25327c9"
         }
       ],
-      "banner": "caster/banner.webp",
-      "bannerSha256": "88bc0829e5b97afd95e5a144c32bd90e1273a880d2a6b6b23ad49346f30f4a0c",
-      "dimensions": [
-        1184,
-        608
-      ],
-      "mode": "RGB",
-      "sourceBannerPngSha256": "93daa89eb9f185feeab2fbf67c61176198be7ccc309e129c9a3dff26f6aa4548",
       "runtimeTexture": {
         "path": "data/gacha_professions/caster/banner.astc",
-        "format": "ASTC 5x5 LDR sRGB",
+        "format": "ASTC 5x5 LDR sRGB RGB",
         "dimensions": [
           1184,
           608
         ],
-        "sha256": "e9ab58210115212175cdc6a4ca0c2222007ccda05e0f39f37b7ac2b680da0a4c",
+        "sha256": "74dd78df0cb86a7a0db6e63df3015394c57319a2e9834392a899c20cdea293c5",
         "bytes": 462640,
         "encoderQuality": 85,
-        "psnrDb": 40.18
+        "psnrDb": 54.08
+      },
+      "portraitTextures": [
+        {
+          "path": "data/gacha_professions/caster/portrait-1.astc",
+          "format": "ASTC 5x5 LDR sRGB RGBA",
+          "dimensions": [
+            980,
+            840
+          ],
+          "sha256": "21cba7d001c5a01f3cae26b8d46dff50d3a363cd82895fd364a0b0ecb7ef3930",
+          "bytes": 526864,
+          "encoderQuality": 85,
+          "alphaBounds": [
+            24,
+            20,
+            959,
+            807
+          ],
+          "alphaPsnrDb": 42.47,
+          "opaqueRgbPsnrDb": 36.75,
+          "rect": [
+            -191,
+            -194,
+            980,
+            840
+          ],
+          "characterId": "char_4133_logos",
+          "elitePhase": 2,
+          "faceAnchor": [
+            360,
+            185
+          ]
+        },
+        {
+          "path": "data/gacha_professions/caster/portrait-2.astc",
+          "format": "ASTC 5x5 LDR sRGB RGBA",
+          "dimensions": [
+            579,
+            714
+          ],
+          "sha256": "07f4e9906208ca4116fb736dd1a7d2216a9a3e2eacf3f9293da7f54a523dbb68",
+          "bytes": 265424,
+          "encoderQuality": 85,
+          "alphaBounds": [
+            36,
+            36,
+            532,
+            673
+          ],
+          "alphaPsnrDb": 43.62,
+          "opaqueRgbPsnrDb": 37.88,
+          "rect": [
+            412,
+            -79,
+            579,
+            714
+          ],
+          "characterId": "char_180_amgoat",
+          "elitePhase": 0,
+          "faceAnchor": [
+            690,
+            84
+          ]
+        }
+      ],
+      "compositionReason": "Logos's rings and feathers sweep over the left and top; Eyjafjalla stands large in front.",
+      "titlePlacement": {
+        "description": "Vertical lockup in the violet dusk at the far right.",
+        "source": "titles/out/caster.png",
+        "sourceSha256": "a303a1740a2abf7a4b36f027a68645f9c4211c7c614d8262df4c4299bb954863",
+        "origin": [
+          954,
+          22
+        ],
+        "scale": 0.5
+      },
+      "titleTexture": {
+        "path": "data/gacha_professions/caster/title.astc",
+        "format": "ASTC 5x5 LDR sRGB RGBA",
+        "dimensions": [
+          306,
+          688
+        ],
+        "sha256": "f22e4895e1d7cbadaccfb47e0d70f1aa87ed6df18e8838c2a6aaeae97adfcc54",
+        "bytes": 136912,
+        "encoderQuality": 85,
+        "alphaBounds": [
+          34,
+          34,
+          270,
+          653
+        ],
+        "alphaPsnrDb": 42.58,
+        "opaqueRgbPsnrDb": 38.53,
+        "rect": [
+          974,
+          42,
+          153,
+          344
+        ],
+        "scale": 2
       }
     },
     "medic": {
       "title": "长夜灯火",
-      "label": "医疗干员 UP，含限定",
-      "generation": "Built-in ImageGen",
-      "backgroundPrompt": "Use case: stylized-concept. Asset type: 1.95:1 extra-wide landscape game campaign background plate. A modern mountain infirmary's contemplative courtyard at blue hour, quiet rows of tall frosted windows and a few warm lights glowing against soft midnight teal, with cold rain mist in the distance and cream light breaking over the right. Comforting and humane; subtle golden window reflections, darkest on the left. Restrained cinematic cel-rendered concept illustration with gentle painterly textures. Leftmost 36% is dim low-contrast negative space for four large Chinese characters typeset later. The middle and right midtone landscape has no foreground subject, leave it suitable for existing bright character cutouts to be composited later. Crisp background geometry around edges, dark lower falloff. Original clean scene. No characters, people, humanoids, weapons, type, letters, numbers, logos, brands, UI, frames, or watermarks.",
-      "backgroundSha256": "cb6e6acf1310debd19316b5768e85cb86d169cb4a2b4c2840767d40d30ed2791",
+      "generation": "Codex image_gen",
+      "backgroundPrompt": "# Background plate — medic / 长夜灯火\n\nPaint ONE environment-only background plate for a mobile-game gacha banner.\n\n## Output\nOne image, extra-wide landscape, aspect ratio 1.95:1 (about 1752 x 898). Fill the whole frame: no borders, no letterboxing.\n\n## Hard rules\n- Environment only. No people, characters, creatures, dragons, animals, statues, faces or humanoid silhouettes anywhere.\n- No text, letters, numbers, logos, signs with writing, watermarks, UI elements or frames.\n- Do not reproduce any figure, creature or crystal mass from the reference image.\n- Do not paint flat rectangles, panels or placeholder boxes: every zone below is ordinary scenery that merely happens to be calm or dark.\n\n## Style (shared by the whole banner series)\n- Hand-painted anime key-art background: confident brushwork, cel-like value grouping, crisp silhouettes in the middle distance, strong atmospheric perspective, cinematic light, like the background of a AAA mobile-game promotional illustration.\n- Not photorealistic, not a 3D render, no lens flares, no glow overload.\n- Restrained palette with deep, clean darks (never muddy grey-brown).\n- Large quiet masses; fine detail only in the middle distance.\n\n## How the plate is used (positions are percentages from the left / top edge)\nA title and two character illustrations are overlaid later.\n- TITLE ZONE, x 3-40%, y 10-58%: naturally dark and calm scenery so white text reads.\n- HERO ZONE, x 52-100%, y 0-80%: an illustration with no backdrop of its own is placed here: a huge black crystalline creature with acid-green glints. A black shape needs something slightly lighter behind it, so fill this zone with open moonlit mist over water, a soft blue-green glow a few steps lighter than the rest of the night, low in detail. No hard-edged objects inside this zone.\n- A second standing character goes at x 40-58%, y 12-85%: keep that strip free of busy detail; the lantern light described below should fall on it from the left.\n- BOTTOM QUARTER, y 75-100%: game buttons sit here. Dark, low-contrast water only; no bright highlights, no sharp detail.\n- Eye level near 55% of the height.\n\n## Scene\nA still water courtyard deep at night, long after everyone has gone to sleep.\n- Left (title zone): dark teal-green night sky above distant forested hills and the dim eave line of a wooden pavilion. Calm.\n- Centre-left, x 30-44%, y 40-70%: the end of a wooden veranda or covered walkway with two small paper lanterns glowing soft amber, the only warm light in the picture, and a few fireflies around them.\n- Right (hero zone): the courtyard opens onto dark water under moonlit mist; faint acid-green and pale teal glints float in the haze like distant crystal light.\n- Ground: calm dark water with soft lantern and mist reflections and a few slow ripples. The bottom quarter is dark.\n\n## Light and palette\nCool diffuse moonlight in the mist on the right; small warm lantern glow at centre-left. Ink teal, deep blue-green, warm amber lamp light, tiny acid-green accents.\n\n## Reference\nref-01 is the illustration that will be overlaid in the hero zone (flat grey around it is transparency). Use it only to tune the green of the glints and to judge how light the mist must be for its black shape to read. It shows a woman and a crystalline dragon: paint neither.",
+      "backgroundSha256": "3704393c18401bd979aa68ca9bd37011e62ed36b3fb542ebe8470c743b4c8006",
       "sourcePortraits": [
         {
-          "character": "闪灵",
-          "characterId": "char_147_shining",
-          "transport": "chararts_char_147_shining.dat",
-          "transportSha256": "5bfd66e8860b43cb56f7d34820076df59077d087b5c8642e1e04ed357c295814",
-          "bundle": "chararts/char_147_shining.ab",
-          "colorTexture": "char_147_shining_1"
+          "character": "凯尔希",
+          "characterId": "char_003_kalts",
+          "rarity": "TIER_6",
+          "profession": "MEDIC",
+          "elitePhase": 2,
+          "skinId": "char_003_kalts#2",
+          "illustPrefab": "dyn/arts/characters/char_003_kalts/illust_char_003_kalts_2.prefab",
+          "bundle": "chararts/char_003_kalts.ab",
+          "colorTexture": "char_003_kalts_2",
+          "alphaTexture": null,
+          "nativePortraitDimensions": [
+            2560,
+            2560
+          ],
+          "alphaBounds": [
+            0,
+            0,
+            2560,
+            2549
+          ],
+          "transport": "chararts_char_003_kalts.dat",
+          "transportSha256": "5830ad28db54a9da523c3e8a8847543ba40d160829551124012f19fa4b156679",
+          "pngSha256": "1b58ab11ac8f933cd5d11cd63eeee380a5684122b025ab08d68b51c27bf08548"
         },
         {
-          "character": "夜莺",
-          "characterId": "char_179_cgbird",
-          "transport": "chararts_char_179_cgbird.dat",
-          "transportSha256": "62a571376a97aedb1404d275b467f9dd7d52b960b0cf56577b9b65e486b8d6b6",
-          "bundle": "chararts/char_179_cgbird.ab",
-          "colorTexture": "char_179_cgbird_1"
+          "character": "纯烬艾雅法拉",
+          "characterId": "char_1016_agoat2",
+          "rarity": "TIER_6",
+          "profession": "MEDIC",
+          "elitePhase": 0,
+          "skinId": "char_1016_agoat2#1",
+          "illustPrefab": "dyn/arts/characters/char_1016_agoat2/illust_char_1016_agoat2_1.prefab",
+          "bundle": "chararts/char_1016_agoat2.ab",
+          "colorTexture": "char_1016_agoat2_1",
+          "alphaTexture": null,
+          "nativePortraitDimensions": [
+            2048,
+            2048
+          ],
+          "alphaBounds": [
+            275,
+            25,
+            1844,
+            2017
+          ],
+          "transport": "chararts_char_1016_agoat2.dat",
+          "transportSha256": "87a43d189749af88ea2a31bcad6cffa014f27504511929ee519e778d54003f64",
+          "pngSha256": "08d1256a1cc6f533daa5be6a4ebfb87e1474e9bd7f7d7417bbde721fa55b1ba2"
         }
       ],
-      "banner": "medic/banner.webp",
-      "bannerSha256": "a1940802be813fd30f49c75790a5d7536114670046a69cdbaf9dbfa470de4b5e",
-      "dimensions": [
-        1184,
-        608
-      ],
-      "mode": "RGB",
-      "sourceBannerPngSha256": "64c600488396abf5e1335d2afe72be52c0113b4963da873b3c011b6b6a3b1c0e",
       "runtimeTexture": {
         "path": "data/gacha_professions/medic/banner.astc",
-        "format": "ASTC 5x5 LDR sRGB",
+        "format": "ASTC 5x5 LDR sRGB RGB",
         "dimensions": [
           1184,
           608
         ],
-        "sha256": "64916a108e13e7109e8432b578dc48aae630feb8c492c70dcf9260b18bd90ebd",
+        "sha256": "75bb85ae7e908de65f9e5a5c445f287ca7cdc1e79e528598fb8797bd48dc2e53",
         "bytes": 462640,
         "encoderQuality": 85,
-        "psnrDb": 41.87
+        "psnrDb": 53.2
+      },
+      "portraitTextures": [
+        {
+          "path": "data/gacha_professions/medic/portrait-1.astc",
+          "format": "ASTC 5x5 LDR sRGB RGBA",
+          "dimensions": [
+            963,
+            849
+          ],
+          "sha256": "4fafe621f8c0e45452072b2802329a7f03f632f70de791ac7b825fec7c764912",
+          "bytes": 524976,
+          "encoderQuality": 85,
+          "alphaBounds": [
+            21,
+            19,
+            940,
+            816
+          ],
+          "alphaPsnrDb": 42.45,
+          "opaqueRgbPsnrDb": 39.02,
+          "rect": [
+            413,
+            -203,
+            963,
+            849
+          ],
+          "characterId": "char_003_kalts",
+          "elitePhase": 2,
+          "faceAnchor": [
+            900,
+            300
+          ]
+        },
+        {
+          "path": "data/gacha_professions/medic/portrait-2.astc",
+          "format": "ASTC 5x5 LDR sRGB RGBA",
+          "dimensions": [
+            858,
+            725
+          ],
+          "sha256": "745abee2fd30df6b0039866e7f6276044b0fcc145a4c0ab21867b30b0e2698d0",
+          "bytes": 399056,
+          "encoderQuality": 85,
+          "alphaBounds": [
+            37,
+            29,
+            827,
+            685
+          ],
+          "alphaPsnrDb": 39.82,
+          "opaqueRgbPsnrDb": 35.02,
+          "rect": [
+            180,
+            -90,
+            858,
+            725
+          ],
+          "characterId": "char_1016_agoat2",
+          "elitePhase": 0,
+          "faceAnchor": [
+            585,
+            115
+          ]
+        }
+      ],
+      "compositionReason": "Mon3tr's spines burst through the top and right; Eyjafjalla's branch staff crosses the top edge.",
+      "titlePlacement": {
+        "description": "Horizontal lockup with a soft glow above the pavilion at the upper left.",
+        "source": "titles/out/medic.png",
+        "sourceSha256": "78eb29287baf704d93d93eba101e692ec6e867d8683d90fb983e57c1342a4df2",
+        "origin": [
+          36,
+          12
+        ],
+        "scale": 0.5
+      },
+      "titleTexture": {
+        "path": "data/gacha_professions/medic/title.astc",
+        "format": "ASTC 5x5 LDR sRGB RGBA",
+        "dimensions": [
+          642,
+          334
+        ],
+        "sha256": "f63f4a558070887f13f852413acdf525b126462a9b2bdbb838563595d3d4ab42",
+        "bytes": 138304,
+        "encoderQuality": 85,
+        "alphaBounds": [
+          35,
+          37,
+          606,
+          298
+        ],
+        "alphaPsnrDb": 40.7,
+        "opaqueRgbPsnrDb": 35.94,
+        "rect": [
+          47,
+          31,
+          321,
+          167
+        ],
+        "scale": 2
       }
     },
     "supporter": {
       "title": "星轨协鸣",
-      "label": "辅助干员 UP，含限定",
-      "generation": "Built-in ImageGen",
-      "backgroundPrompt": "Use case: stylized-concept. Asset type: 1.95:1 extra-wide landscape game campaign background plate. A solitary open-roof celestial observatory, soft emerald and dusky turquoise haze, distant arc-like stone passages and delicate orbital trails with scattered pinpoint stars, quiet midnight green shadow left and gently lit relief center-right, pale gold touches. Grounded sci-fi fantasy architecture. Restrained cinematic cel-rendered concept illustration with gentle painterly textures. Leftmost 36% is dim low-contrast negative space for four large Chinese characters typeset later. The middle and right midtone landscape has no foreground subject, leave it suitable for existing bright character cutouts to be composited later. Crisp background geometry around edges, dark lower falloff. Original clean scene. No characters, people, humanoids, weapons, type, letters, numbers, logos, brands, UI, frames, or watermarks.",
-      "backgroundSha256": "9125879a58bf96ceedc1f33d7f183b5d66c59ba96b95c1ad1ff841356d667668",
+      "generation": "Codex image_gen",
+      "backgroundPrompt": "# Background plate — supporter / 星轨协鸣\n\nPaint ONE environment-only background plate for a mobile-game gacha banner.\n\n## Output\nOne image, extra-wide landscape, aspect ratio 1.95:1 (about 1752 x 898). Fill the whole frame: no borders, no letterboxing.\n\n## Hard rules\n- Environment only. No people, characters, foxes, creatures, animals, statues, faces or humanoid silhouettes anywhere.\n- No text, letters, numbers, zodiac glyphs, logos, watermarks, UI elements or frames.\n- Do not reproduce any figure, animal, gate or weapon from the reference image.\n- Do not paint flat rectangles, panels or placeholder boxes: every zone below is ordinary scenery that merely happens to be calm or dark.\n\n## Style (shared by the whole banner series)\n- Hand-painted anime key-art background: confident brushwork, cel-like value grouping, crisp silhouettes in the middle distance, strong atmospheric perspective, cinematic light, like the background of a AAA mobile-game promotional illustration.\n- Not photorealistic, not a 3D render, no lens flares, no glow overload.\n- Restrained palette with deep, clean darks (never muddy grey-brown).\n- Large quiet masses; fine detail only in the middle distance.\n\n## How the plate is used (positions are percentages from the left / top edge)\nA title and two character illustrations are overlaid later.\n- HERO ZONE, x 0-52%, y 0-80%: a large illustration is placed here whose own backdrop is a swirl of glowing cream-gold fur and light with lavender-blue edges. Offer a soft, low-detail luminous cloud of the same colours there so its ragged edges melt in. No hard-edged objects inside this zone.\n- A second standing character goes at x 50-66%, y 10-85%: keep that strip free of busy detail.\n- TITLE ZONE, x 68-98%, y 10-58%: naturally dark and calm sky so white text reads.\n- BOTTOM QUARTER, y 75-100%: game buttons sit here. Dark, low-contrast ground only; no bright highlights, no sharp detail.\n- Eye level near 58% of the height.\n\n## Scene\nThe roofless ruin of a celestial observatory temple under an emerald night sky full of stars.\n- Left (hero zone): a great swirling star cloud glowing warm cream-gold at its core (near x 25%, y 52%), shading to lavender-blue and then deep teal at its rim, like a nebula that has drifted down into the temple.\n- Across the sky: several thin golden star-trail arcs, long-exposure style, sweeping from the upper left over the centre toward the right. Hairline thin, elegant, not busy.\n- Right (title zone): deep teal-green starry sky with only small stars, and the dark silhouettes of two or three broken temple columns at the far right edge.\n- Ground: dark marble floor and shallow steps with faint star reflections and low star mist. The bottom quarter is dark.\n\n## Light and palette\nWarm golden light from the star cloud on the left; cool starlight elsewhere. Deep emerald, midnight teal, gold, a touch of lavender.\n\n## Reference\nref-01 is the illustration that will be overlaid in the hero zone (flat grey around it is transparency). Match the cream-gold and lavender of its glowing fur swirl. It shows a girl, a giant fox and a shrine gate: paint none of them.",
+      "backgroundSha256": "1e017c3787ed7099043e7b42ae9b6e294a1a70888b8eb812206b0cb0e9c3006f",
       "sourcePortraits": [
         {
           "character": "铃兰",
           "characterId": "char_358_lisa",
+          "rarity": "TIER_6",
+          "profession": "SUPPORT",
+          "elitePhase": 2,
+          "skinId": "char_358_lisa#2",
+          "illustPrefab": "dyn/arts/characters/char_358_lisa/illust_char_358_lisa_2.prefab",
+          "bundle": "chararts/char_358_lisa.ab",
+          "colorTexture": "char_358_lisa_2",
+          "alphaTexture": null,
+          "nativePortraitDimensions": [
+            2208,
+            2208
+          ],
+          "alphaBounds": [
+            38,
+            50,
+            2181,
+            2208
+          ],
           "transport": "chararts_char_358_lisa.dat",
           "transportSha256": "1d7d041a5fc1cc67eb75370737c73c1474dc557e3c041a84ee96a5dd03ecac96",
-          "bundle": "chararts/char_358_lisa.ab",
-          "colorTexture": "char_358_lisa_1"
+          "pngSha256": "c44d952348361167a62a983af57717781cacf73716f16ded6ecc300d8e408bfd"
         },
         {
           "character": "浊心斯卡蒂",
           "characterId": "char_1012_skadi2",
-          "transport": "chararts_char_1012_skadi2.dat",
-          "transportSha256": "33e2166b5f3d305f0f02409f73155b81dfac80c64e344f0070a98b7e117be091",
+          "rarity": "TIER_6",
+          "profession": "SUPPORT",
+          "elitePhase": 0,
+          "skinId": "char_1012_skadi2#1",
+          "illustPrefab": "dyn/arts/characters/char_1012_skadi2/illust_char_1012_skadi2_1.prefab",
           "bundle": "chararts/char_1012_skadi2.ab",
           "colorTexture": "char_1012_skadi2_1",
-          "alphaTexture": "char_1012_skadi2_1[alpha]"
+          "alphaTexture": "char_1012_skadi2_1[alpha]",
+          "nativePortraitDimensions": [
+            2048,
+            2048
+          ],
+          "alphaBounds": [
+            147,
+            47,
+            1983,
+            1986
+          ],
+          "transport": "chararts_char_1012_skadi2.dat",
+          "transportSha256": "33e2166b5f3d305f0f02409f73155b81dfac80c64e344f0070a98b7e117be091",
+          "pngSha256": "f4d8ff312217435453b68797c14bfe13c31b732f7576adebe36c23d529c34a1a"
         }
       ],
-      "banner": "supporter/banner.webp",
-      "bannerSha256": "ee981e3b0b9c9da52c803957d7af6d0942f60923aa810d052d8583d75862289b",
-      "dimensions": [
-        1184,
-        608
-      ],
-      "mode": "RGB",
-      "sourceBannerPngSha256": "28205154f21d751022e30b552842bba58d75f5cb61098696e9629b0824fd67f6",
       "runtimeTexture": {
         "path": "data/gacha_professions/supporter/banner.astc",
-        "format": "ASTC 5x5 LDR sRGB",
+        "format": "ASTC 5x5 LDR sRGB RGB",
         "dimensions": [
           1184,
           608
         ],
-        "sha256": "eda2403e03cb00124cc189a82a7600f63402852d6d109976ff004b2d72cbc433",
+        "sha256": "49fbadab7a440c60c5aab143ca5ae047c9bd7f79dbcff50cf9e1a1cbf73c52e7",
         "bytes": 462640,
         "encoderQuality": 85,
-        "psnrDb": 40.89
+        "psnrDb": 51.9
+      },
+      "portraitTextures": [
+        {
+          "path": "data/gacha_professions/supporter/portrait-1.astc",
+          "format": "ASTC 5x5 LDR sRGB RGBA",
+          "dimensions": [
+            948,
+            796
+          ],
+          "sha256": "7050051aac18857154c8621ba7bbc15984034b21f855218c79fed9af597afa89",
+          "bytes": 486416,
+          "encoderQuality": 85,
+          "alphaBounds": [
+            16,
+            11,
+            920,
+            763
+          ],
+          "alphaPsnrDb": 43.11,
+          "opaqueRgbPsnrDb": 37.3,
+          "rect": [
+            -164,
+            -150,
+            948,
+            796
+          ],
+          "characterId": "char_358_lisa",
+          "elitePhase": 2,
+          "faceAnchor": [
+            290,
+            320
+          ]
+        },
+        {
+          "path": "data/gacha_professions/supporter/portrait-2.astc",
+          "format": "ASTC 5x5 LDR sRGB RGBA",
+          "dimensions": [
+            976,
+            740
+          ],
+          "sha256": "ed067e00d2658c7017a143edf12a2288f71cba009365beb1ca95a3fad7535273",
+          "bytes": 464144,
+          "encoderQuality": 85,
+          "alphaBounds": [
+            33,
+            36,
+            934,
+            700
+          ],
+          "alphaPsnrDb": 41.94,
+          "opaqueRgbPsnrDb": 36.34,
+          "rect": [
+            198,
+            -105,
+            976,
+            740
+          ],
+          "characterId": "char_1012_skadi2",
+          "elitePhase": 0,
+          "faceAnchor": [
+            660,
+            120
+          ]
+        }
+      ],
+      "compositionReason": "Suzuran's fox and gate rise over the left and top; Skadi's hat tip crosses the top edge.",
+      "titlePlacement": {
+        "description": "Right-aligned lockup with an orbit arc in the dark sea sky at the upper right.",
+        "source": "titles/out/supporter.png",
+        "sourceSha256": "03260fa1b417201ca1f0044afc36f645fcd520ef9b402e95853c8e55b50748f4",
+        "origin": [
+          798,
+          32
+        ],
+        "scale": 0.5
+      },
+      "titleTexture": {
+        "path": "data/gacha_professions/supporter/title.astc",
+        "format": "ASTC 5x5 LDR sRGB RGBA",
+        "dimensions": [
+          636,
+          342
+        ],
+        "sha256": "b6df1ec4e596243c07485ac033f86f95dedd9755f937b15cca6aab41b297099b",
+        "bytes": 141328,
+        "encoderQuality": 85,
+        "alphaBounds": [
+          30,
+          32,
+          605,
+          302
+        ],
+        "alphaPsnrDb": 40.82,
+        "opaqueRgbPsnrDb": 36.8,
+        "rect": [
+          818,
+          57,
+          318,
+          171
+        ],
+        "scale": 2
       }
     },
     "specialist": {
       "title": "奇策开路",
-      "label": "特种干员 UP，含限定",
-      "generation": "Built-in ImageGen",
-      "backgroundPrompt": "Use case: stylized-concept. Asset type: 1.95:1 extra-wide landscape game campaign background plate. An ingenious industrial underpass inside a suspended mechanical city, gray-green control surfaces and pathways diverging across the cliff, dark charcoal shadow left, soft acid-lime accents and warm copper queue of lights center-right. Restrained geometric underpass with depth, no grids or overlays. Restrained cinematic cel-rendered concept illustration with gentle painterly textures. Leftmost 36% is dim low-contrast negative space for four large Chinese characters typeset later. The middle and right midtone landscape has no foreground subject, leave it suitable for existing bright character cutouts to be composited later. Crisp background geometry around edges, dark lower falloff. Original clean scene. No characters, people, humanoids, weapons, type, letters, numbers, logos, brands, UI, frames, or watermarks.",
-      "backgroundSha256": "be7c2be2c4117cc0e41f508be60cae94fe6e1802f233e3d438acf094a76f54b0",
+      "generation": "Codex image_gen",
+      "backgroundPrompt": "# Background plate — specialist / 奇策开路\n\nPaint ONE environment-only background plate for a mobile-game gacha banner.\n\n## Output\nOne image, extra-wide landscape, aspect ratio 1.95:1 (about 1752 x 898). Fill the whole frame: no borders, no letterboxing.\n\n## Hard rules\n- Environment only. No people, characters, creatures, animals, statues, faces or humanoid silhouettes anywhere.\n- No text, letters, numbers, logos, signs with writing, watermarks, UI elements or frames.\n- Do not reproduce any figure, animal or weapon from the reference image.\n\n## Style (shared by the whole banner series)\n- Hand-painted anime key-art background: confident brushwork, cel-like value grouping, crisp silhouettes in the middle distance, strong atmospheric perspective, cinematic light, like the background of a AAA mobile-game promotional illustration.\n- Not photorealistic, not a 3D render, no lens flares, no glow overload.\n- Restrained palette with deep, clean darks (never muddy grey-brown).\n- Large quiet masses; fine detail only in the middle distance.\n\n## How the plate is used (positions are percentages from the left / top edge)\nA title and two character illustrations are overlaid later.\n- TITLE ZONE, x 3-40%, y 10-58%: must be dark, calm and nearly flat so white text reads.\n- HERO ZONE, x 50-100%, y 0-78%: a large illustration with its own painted smoke backdrop is placed here. Offer a soft, low-detail luminous haze there so its ragged edges melt in. No hard-edged objects inside this zone.\n- A second standing character goes at x 34-52%, y 15-85%: keep that strip free of busy detail.\n- BOTTOM QUARTER, y 75-100%: game buttons sit here. Dark, low-contrast ground only; no bright highlights, no sharp detail.\n- Eye level near 55% of the height.\n\n## Scene\nA narrow old-town stone street just after rain, painted as a monochrome ink wash that meets anime key art: near-black charcoal, cold slate greys and pale ash-white. Almost no colour.\n- Left (title zone): tall dark building facades, eaves and a wall in deep charcoal, receding into mist. Flat and quiet.\n- Right (hero zone): the street opens into a huge bank of pale ash-white mist and billowing ink-wash cloud, lit from within like moonlight behind rain cloud. Light grey to near-white at its core (around x 78%, y 35%), with soft charcoal ink swirls curling through it, as if the pale smoke backdrop of the reference continued outward and upward.\n- Ground: wet dark cobblestones in perspective toward a vanishing point near x 70%, y 55%, with faint cold reflections. The bottom quarter is very dark.\n- Thin diagonal rain streaks. The only colour accent: a few small drifting ultramarine-blue petals or sparks and one or two faint blue reflections on the wet stones.\n\n## Light and palette\nCold diffuse light from inside the mist at the upper right. Charcoal black, slate grey, ash white; single accent ultramarine blue.\n\n## Reference\nref-01 is the illustration that will be overlaid in the hero zone (flat grey around it is transparency). Match the texture and greys of its ink-wash smoke and its blue accent. It shows a girl, wolves and swords: paint none of them.",
+      "backgroundSha256": "231a89e6fb51a8f777c766a5b716578247a42bded9e4f3d33a7e9dd4c18607bf",
       "sourcePortraits": [
         {
-          "character": "水月",
-          "characterId": "char_437_mizuki",
-          "transport": "chararts_char_437_mizuki.dat",
-          "transportSha256": "743698913fb400523393a18849288675c53a34819009f767902b35e997efa07c",
-          "bundle": "chararts/char_437_mizuki.ab",
-          "colorTexture": "char_437_mizuki_1",
-          "alphaTexture": "char_437_mizuki_1[alpha]"
+          "character": "缄默德克萨斯",
+          "characterId": "char_1028_texas2",
+          "rarity": "TIER_6",
+          "profession": "SPECIAL",
+          "elitePhase": 2,
+          "skinId": "char_1028_texas2#2",
+          "illustPrefab": "dyn/arts/characters/char_1028_texas2/illust_char_1028_texas2_2.prefab",
+          "bundle": "chararts/char_1028_texas2.ab",
+          "colorTexture": "char_1028_texas2_2",
+          "alphaTexture": "char_1028_texas2_2[alpha]",
+          "nativePortraitDimensions": [
+            2048,
+            2048
+          ],
+          "alphaBounds": [
+            0,
+            0,
+            2048,
+            2047
+          ],
+          "transport": "chararts_char_1028_texas2.dat",
+          "transportSha256": "b2e049108092075b0c9cf865e5bc8a2c05f9521604db4c680f64564d1bd2568e",
+          "pngSha256": "1a8d9a07d8e67c582df6d9dd803a8269289238c9c25ac27dc8d6760709bfbb1e"
         },
         {
-          "character": "傀影",
-          "characterId": "char_250_phatom",
-          "transport": "chararts_char_250_phatom.dat",
-          "transportSha256": "5a3f7f99fad3ade26748925fd66bab1df2cf6545507e701a74bb9f73f204294f",
-          "bundle": "chararts/char_250_phatom.ab",
-          "colorTexture": "char_250_phatom_1",
-          "alphaTexture": "char_250_phatom_1[alpha]"
+          "character": "归溟幽灵鲨",
+          "characterId": "char_1023_ghost2",
+          "rarity": "TIER_6",
+          "profession": "SPECIAL",
+          "elitePhase": 0,
+          "skinId": "char_1023_ghost2#1",
+          "illustPrefab": "dyn/arts/characters/char_1023_ghost2/illust_char_1023_ghost2_1.prefab",
+          "bundle": "chararts/char_1023_ghost2.ab",
+          "colorTexture": "char_1023_ghost2_1",
+          "alphaTexture": "char_1023_ghost2_1[alpha]",
+          "nativePortraitDimensions": [
+            2048,
+            2048
+          ],
+          "alphaBounds": [
+            289,
+            275,
+            1917,
+            1907
+          ],
+          "transport": "chararts_char_1023_ghost2.dat",
+          "transportSha256": "090607fca11c83215da535500168954c57889af0238e6db96efc2496bae7384d",
+          "pngSha256": "b22504b86001b387563e97794d0872e0489fb4b4cdbe637c81a2b35511da7b2d"
         }
       ],
-      "banner": "specialist/banner.webp",
-      "bannerSha256": "8c0979a43c9fd750c55b67e17e672f2709e19b874b773ecca746a245c9cd8fdf",
-      "dimensions": [
-        1184,
-        608
-      ],
-      "mode": "RGB",
-      "sourceBannerPngSha256": "15722548d6ca6c0041205f802bbed44d21875561803fb295f02f3b49c43605e0",
       "runtimeTexture": {
         "path": "data/gacha_professions/specialist/banner.astc",
-        "format": "ASTC 5x5 LDR sRGB",
+        "format": "ASTC 5x5 LDR sRGB RGB",
         "dimensions": [
           1184,
           608
         ],
-        "sha256": "8dec3eb2aa8a9d09299cae642b353cd90ec3cae96017bf276cc1731e13f90c79",
+        "sha256": "bf0e4147c0761133823afc3ca00df5c419a347f1abf8a8179c3cfca87966dc39",
         "bytes": 462640,
         "encoderQuality": 85,
-        "psnrDb": 42.77
+        "psnrDb": 52.14
+      },
+      "portraitTextures": [
+        {
+          "path": "data/gacha_professions/specialist/portrait-1.astc",
+          "format": "ASTC 5x5 LDR sRGB RGBA",
+          "dimensions": [
+            901,
+            818
+          ],
+          "sha256": "8e5dafedbedae478ae4265aaaac73df9ba9f85bfecacf9774f9870d8ed74e6f5",
+          "bytes": 474960,
+          "encoderQuality": 85,
+          "alphaBounds": [
+            30,
+            16,
+            879,
+            784
+          ],
+          "alphaPsnrDb": 49.34,
+          "opaqueRgbPsnrDb": 41.55,
+          "rect": [
+            475,
+            -172,
+            901,
+            818
+          ],
+          "characterId": "char_1028_texas2",
+          "elitePhase": 2,
+          "faceAnchor": [
+            955,
+            205
+          ]
+        },
+        {
+          "path": "data/gacha_professions/specialist/portrait-2.astc",
+          "format": "ASTC 5x5 LDR sRGB RGBA",
+          "dimensions": [
+            949,
+            703
+          ],
+          "sha256": "604f9b77a479931ef8cff612e14d424b3a116df479af9f9105c3f4ab13953f14",
+          "bytes": 428656,
+          "encoderQuality": 85,
+          "alphaBounds": [
+            35,
+            34,
+            934,
+            663
+          ],
+          "alphaPsnrDb": 42.09,
+          "opaqueRgbPsnrDb": 37.25,
+          "rect": [
+            62,
+            -68,
+            949,
+            703
+          ],
+          "characterId": "char_1023_ghost2",
+          "elitePhase": 0,
+          "faceAnchor": [
+            545,
+            95
+          ]
+        }
+      ],
+      "compositionReason": "Texas's smoke rolls over the top and right; Specter's hat and saw wheel cross the top edge.",
+      "titlePlacement": {
+        "description": "Two staggered lines in the dark roofline at the upper left.",
+        "source": "titles/out/specialist.png",
+        "sourceSha256": "e8a0e3030a0395382e3145c8233217c8498875b6ab75e8248dba59bb4ea4985e",
+        "origin": [
+          36,
+          32
+        ],
+        "scale": 0.5
+      },
+      "titleTexture": {
+        "path": "data/gacha_professions/specialist/title.astc",
+        "format": "ASTC 5x5 LDR sRGB RGBA",
+        "dimensions": [
+          682,
+          376
+        ],
+        "sha256": "7951ea2352162f872f42605f93aab32a73ec6ef3243157147cfd238fe6aeb13b",
+        "bytes": 166608,
+        "encoderQuality": 85,
+        "alphaBounds": [
+          35,
+          31,
+          645,
+          344
+        ],
+        "alphaPsnrDb": 42.08,
+        "opaqueRgbPsnrDb": 37.44,
+        "rect": [
+          51,
+          70,
+          341,
+          188
+        ],
+        "scale": 2
       }
     }
-  },
-  "webpQuality": 93
+  }
 }
