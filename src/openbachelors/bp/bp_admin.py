@@ -1,7 +1,9 @@
 import asyncio
 import json
 import logging
+import socket
 from datetime import datetime, timezone
+from functools import lru_cache
 from ipaddress import ip_address
 from pathlib import Path
 from typing import Literal
@@ -15,8 +17,8 @@ from pydantic import (
     BaseModel, ConfigDict, Field, FiniteFloat, StrictBool, StrictInt, ValidationError, create_model,
 )
 
-from ..const.filepath import CHARACTER_TABLE
-from ..util import admin_backup, admin_gacha, admin_graduation, admin_mail, admin_players, admin_shop_bundles
+from ..const.filepath import CHARACTER_TABLE, CONFIG_JSON
+from ..util import admin_backup, admin_gacha, admin_graduation, admin_mail, admin_modules, admin_players, admin_shop_bundles
 from ..util import gacha_bundle, gacha_history, gacha_linkage_asset, gacha_schedule, gacha_shop_bundle
 from ..util import opening_assist, opening_weekly_supply, runtime_assets, stock_base
 from ..util.faketime import faketime
@@ -55,12 +57,48 @@ side_story_reopen_lock = asyncio.Lock()
 assist_lock = asyncio.Lock()
 
 
-def allow_local_admin(request: Request):
+def _admin_lan_access_enabled():
     try:
-        local_peer = request.client is not None and ip_address(request.client.host).is_loopback
+        return bool(const_json_loader[CONFIG_JSON]["admin_lan_access"])
+    except KeyError:
+        return False
+
+
+@lru_cache(maxsize=1)
+def _admin_local_hosts():
+    """本机自身可被寻址的地址：回环、主机名，以及本机在私有网段上的地址。"""
+    hosts = {"localhost", "127.0.0.1", "::1"}
+    try:
+        hosts.add(socket.gethostname().split(".")[0].lower())
+    except OSError:
+        pass
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            address = ip_address(info[4][0])
+            if address.is_private:
+                hosts.add(str(address))
+    except (OSError, ValueError):
+        pass
+    return frozenset(hosts)
+
+
+def allow_local_admin(request: Request):
+    """默认只允许本机访问；conf/config.json 里打开 admin_lan_access 后允许私有网段访问。"""
+    if request.client is None:
+        raise HTTPException(status_code=404)
+    try:
+        peer = ip_address(request.client.host)
     except ValueError:
-        local_peer = False
-    if not local_peer or request.url.hostname not in {"localhost", "127.0.0.1", "::1"}:
+        raise HTTPException(status_code=404)
+    hostname = request.url.hostname
+    if hostname in {"localhost", "127.0.0.1", "::1"}:
+        if not peer.is_loopback:
+            raise HTTPException(status_code=404)
+    elif _admin_lan_access_enabled() and hostname in _admin_local_hosts():
+        # 局域网访问：Host 必须指向本机自己的地址，对端也必须落在私有网段内
+        if not (peer.is_private or peer.is_loopback):
+            raise HTTPException(status_code=404)
+    else:
         raise HTTPException(status_code=404)
     if not is_opening_mode():
         raise HTTPException(status_code=404, detail="网页后台需要开荒存档模式。")
@@ -86,6 +124,13 @@ class MailDraft(BaseModel):
 class IdentityDraft(BaseModel):
     name: str
     number: str
+
+
+class ModuleUnlockDraft(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # None keeps every module at its own maximum level.
+    level: StrictInt | None = Field(default=None, ge=1, le=3)
 
 
 class PoolEntry(BaseModel):
@@ -432,6 +477,29 @@ async def graduate_player(player_id: str):
     except OSError as error:
         logger.warning("Could not replace opening profile for graduation: %s", error)
         raise HTTPException(status_code=500, detail="加载完全体存档失败。") from error
+
+
+@router.get("/api/players/{player_id}/modules")
+async def player_modules(player_id: str):
+    try:
+        return {"modules": await admin_modules.get_player_module_status(player_id)}
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=404, detail="找不到此玩家的开荒存档。") from error
+
+
+@router.post("/api/players/{player_id}/modules/unlock")
+async def unlock_player_modules(player_id: str, draft: ModuleUnlockDraft | None = None):
+    try:
+        return await admin_modules.unlock_player_modules(
+            player_id, draft.level if draft is not None else None
+        )
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=404, detail="找不到此玩家的开荒存档。") from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except OSError as error:
+        logger.warning("Could not unlock the operator modules: %s", error)
+        raise HTTPException(status_code=500, detail="解锁模组失败。") from error
 
 
 @router.post("/api/players/{player_id}/skip-tutorial")

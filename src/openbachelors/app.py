@@ -37,6 +37,7 @@ from .bp import (
     bp_depot_random_operator_voucher,
     bp_gacha,
     bp_general,
+    bp_launcher,
     bp_mail,
     bp_mission,
     bp_openServerV3,
@@ -158,6 +159,7 @@ app.include_router(bp_depot_option_voucher.router, dependencies=opening_item_use
 app.include_router(bp_depot_random_operator_voucher.router)
 app.include_router(bp_gacha.router)
 app.include_router(bp_general.router)
+app.include_router(bp_launcher.router)
 app.include_router(bp_mail.router)
 app.include_router(bp_mission.router)
 app.include_router(bp_openServerV3.router)

@@ -1,0 +1,12 @@
+# 本地运行状态：存档、日志、资源缓存、临时文件
+opening_sav/
+multi_sav/
+sav/
+admin_data/
+diagnostics/
+tmp/
+asset/
+
+*.log
+*.pyc
+__pycache__/
