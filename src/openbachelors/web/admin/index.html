@@ -98,6 +98,7 @@
           <button type="submit" id="save-identity" disabled>保存资料</button>
           <a class="download secondary" id="export-player" hidden>导出玩家 JSON</a>
           <button type="button" class="secondary" id="skip-tutorial" disabled>跳过新手教程</button>
+          <button type="button" class="secondary" id="unlock-modules" disabled>一键解锁模组</button>
           <button type="button" class="danger" id="graduate-player" disabled>一键毕业</button>
           <span id="identity-status" role="status"></span>
         </div>
@@ -110,6 +111,7 @@
         <label for="roster-search">搜索干员</label>
         <input type="search" id="roster-search" placeholder="干员名、职业或 ID" disabled>
         <p class="hint" id="roster-status" role="status">请先选择玩家。</p>
+        <p class="hint" id="module-status" role="status">请先选择玩家。</p>
         <table class="roster-table" id="roster-table" aria-labelledby="roster-heading" hidden>
           <thead>
             <tr>

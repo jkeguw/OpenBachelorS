@@ -1,0 +1,19 @@
+# 本地运行状态：存档、日志、资源缓存、临时文件
+opening_sav/
+multi_sav/
+sav/
+admin_data/
+diagnostics/
+tmp/
+asset/
+
+*.log
+*.pyc
+__pycache__/
+
+# 资源下载器由 update-server.ps1 从 origin/master 取回
+aria2c.exe
+
+# update-server.ps1 生成的本地改动补丁与本地提交补丁
+local-changes.patch
+local-commits-*/

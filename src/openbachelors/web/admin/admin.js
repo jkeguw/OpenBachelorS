@@ -602,11 +602,34 @@ function enableIdentity(enabled) {
   identityNumber.disabled = !enabled;
   el("save-identity").disabled = !enabled;
   el("skip-tutorial").disabled = !enabled;
+  el("unlock-modules").disabled = !enabled;
   el("graduate-player").disabled = !enabled;
 }
 
 function identityPath(target) {
   return "players/" + encodeURIComponent(target) + "/identity";
+}
+
+function modulePath(target) {
+  return "players/" + encodeURIComponent(target) + "/modules";
+}
+
+function moduleSummary(modules) {
+  return "模组：" + modules.unlocked + " / " + modules.modules + " 已解锁（满级 "
+    + modules.maxed + "），待解锁 " + modules.locked + "。覆盖 " + modules.characters
+    + " 名精英化干员、" + modules.forms + " 个形态。";
+}
+
+async function loadModuleStatus() {
+  const target = identityPlayer.value;
+  note("module-status", target ? "正在读取模组状态…" : "请先选择玩家。");
+  if (!target) return;
+  try {
+    const { modules } = await api(modulePath(target));
+    note("module-status", moduleSummary(modules));
+  } catch (error) {
+    note("module-status", error.message, true);
+  }
 }
 
 function drawRoster() {
@@ -662,6 +685,7 @@ identityPlayer.addEventListener("change", async () => {
   else exportPlayer.removeAttribute("href");
   rosterSearch.value = "";
   loadRoster();
+  loadModuleStatus();
   identityName.value = identityNumber.value = "";
   enableIdentity(false);
   note("identity-status", target ? "正在读取…" : "");
@@ -738,6 +762,34 @@ el("graduate-player").addEventListener("click", async () => {
     loadRoster();
   } catch (error) {
     note("identity-status", error.message, true);
+  } finally {
+    identityPlayer.disabled = false;
+    enableIdentity(true);
+  }
+});
+
+el("unlock-modules").addEventListener("click", async () => {
+  const target = identityPlayer.value;
+  if (!target || identityPlayer.disabled || identityName.disabled) return;
+  const label = identityPlayer.selectedOptions[0].text;
+  if (!window.confirm("为「" + label + "」解锁全部模组？\n\n"
+    + "所有精英化干员的模组会解锁到各自最高等级并装配，模组目标同时标记完成。"
+    + "操作前会备份存档。")) return;
+  identityPlayer.disabled = true;
+  enableIdentity(false);
+  note("module-status", "正在备份并解锁模组…");
+  try {
+    const result = await api(modulePath(target) + "/unlock", "POST", {});
+    const { modules } = await api(modulePath(target));
+    const done = result.backup
+      ? "已解锁 " + result.unlocked + " 个模组，升级 " + result.upgraded + " 个，完成 "
+        + result.missionCount + " 条模组目标，涉及 " + result.changedCharacters + " 名干员。"
+        + "重新进入游戏即可看到。原存档备份 " + result.backup
+      : "所有模组已是最高等级，无需处理。";
+    note("module-status", done + " " + moduleSummary(modules));
+    loadRoster();
+  } catch (error) {
+    note("module-status", error.message, true);
   } finally {
     identityPlayer.disabled = false;
     enableIdentity(true);
