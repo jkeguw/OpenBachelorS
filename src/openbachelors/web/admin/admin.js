@@ -826,8 +826,11 @@ const scheduleDate = new Intl.DateTimeFormat("zh-CN", {
 function drawSchedule() {
   const limited = el("schedule-limited");
   const regular = el("schedule-regular");
+  const profession = el("schedule-profession");
   limited.replaceChildren();
   regular.replaceChildren();
+  profession.replaceChildren();
+  el("schedule-profession-group").hidden = !schedulePools.some((pool) => pool.profession);
   el("pool-schedule-groups").hidden = !schedulePools.length;
   el("pool-schedule-actions").hidden = !schedulePools.length;
   for (const pool of schedulePools) {
@@ -838,19 +841,21 @@ function drawSchedule() {
     const details = [pool.active ? "开放中" : "未开放", ...pool.limited];
     if (desiredMode !== pool.mode) details.push("当前设定：" + scheduleModeLabels[pool.mode]);
     label.append(node("div", details.join(" · "), "hint"));
-    const original = [pool.originalStart, pool.originalEnd].map((time) => scheduleDate.format(time * 1000));
-    label.append(node("div", "原档期 " + original.join(" – "), "hint"));
+    if (!pool.profession) {
+      const original = [pool.originalStart, pool.originalEnd].map((time) => scheduleDate.format(time * 1000));
+      label.append(node("div", "原档期 " + original.join(" – "), "hint"));
+    }
     const mode = node("select");
     mode.setAttribute("aria-label", pool.id + " 的开放档期");
     mode.replaceChildren(
-      new Option("跟随原档期", "default"),
+      new Option(pool.profession ? "默认关闭" : "跟随原档期", "default"),
       new Option("手动开启", "open"),
       new Option("手动关闭", "closed")
     );
     mode.value = desiredMode;
     mode.addEventListener("change", () => saveSchedule(mode.value, pool.id));
     row.append(label, mode);
-    (pool.limited.length ? limited : regular).append(row);
+    (pool.profession ? profession : pool.limited.length ? limited : regular).append(row);
   }
   updateScheduleControls();
 }

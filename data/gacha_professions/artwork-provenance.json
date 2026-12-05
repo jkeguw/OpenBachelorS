@@ -1,0 +1,328 @@
+{
+  "characterResourceVersion": "26-11-27-15-06-12-14016618",
+  "characterArchive": "归档/OpenBachelorG-2.8.01-Android-offline-resources/asset/26-11-27-15-06-12-14016618",
+  "banners": {
+    "vanguard": {
+      "title": "破阵先声",
+      "label": "先锋干员 UP，含限定",
+      "generation": "Built-in ImageGen",
+      "backgroundPrompt": "Use case: stylized-concept. Asset type: 1.95:1 extra-wide landscape game campaign background plate. An angular fortified gateway opening onto high winds and a sweeping dawn valley, crimson fabric streamers attached to the architecture and morning light breaking through copper mist. Deep maroon shadow on the far left, sunrise and amber-copper stone center-right, confident diagonal lines and an open foreground. Restrained cinematic cel-rendered concept illustration with gentle painterly textures. Leftmost 36% is dim low-contrast negative space for four large Chinese characters typeset later. The middle and right midtone landscape has no foreground subject, leave it suitable for existing bright character cutouts to be composited later. Crisp background geometry around edges, dark lower falloff. Original clean scene. No characters, people, humanoids, weapons, type, letters, numbers, logos, brands, UI, frames, or watermarks.",
+      "backgroundSha256": "172d4760e687adbe47d185313d7837493e742cc5884eb66306396353060011d7",
+      "sourcePortraits": [
+        {
+          "character": "焰尾",
+          "characterId": "char_420_flamtl",
+          "transport": "chararts_char_420_flamtl.dat",
+          "transportSha256": "a945b5fa54fbf1685c3b7cac7ecc166c59bfb650c5142175ea052d9aad83518b",
+          "bundle": "chararts/char_420_flamtl.ab",
+          "colorTexture": "char_420_flamtl_1"
+        },
+        {
+          "character": "风笛",
+          "characterId": "char_222_bpipe",
+          "transport": "chararts_char_222_bpipe.dat",
+          "transportSha256": "642f2fb5e03085b12df5db2b11c205f8b15163433944e0eb539850a64190eb76",
+          "bundle": "chararts/char_222_bpipe.ab",
+          "colorTexture": "char_222_bpipe_1",
+          "alphaTexture": "char_222_bpipe_1[alpha]"
+        }
+      ],
+      "banner": "vanguard/banner.webp",
+      "bannerSha256": "0a492c3f9c42cfa3c89e15898d90c761b09451069c852a6b8e9aaa9554b19866",
+      "dimensions": [
+        1184,
+        608
+      ],
+      "mode": "RGB",
+      "sourceBannerPngSha256": "43161a574417eec9f3fcc44844a830104763f43b0d9ef36393b7fa464ce54f71",
+      "runtimeTexture": {
+        "path": "data/gacha_professions/vanguard/banner.astc",
+        "format": "ASTC 5x5 LDR sRGB",
+        "dimensions": [
+          1184,
+          608
+        ],
+        "sha256": "9f68eae98632431d084238bdb88a94cebe85483126c89b790b5ca60c7e82ad1c",
+        "bytes": 462640,
+        "encoderQuality": 85,
+        "psnrDb": 41.03
+      }
+    },
+    "guard": {
+      "title": "锋芒所向",
+      "label": "近卫干员 UP，含限定",
+      "generation": "Built-in ImageGen",
+      "backgroundPrompt": "Use case: stylized-concept. Asset type: 1.95:1 extra-wide landscape game campaign background plate. A broad obsidian and bronze forging chamber carved into a cliff, long diagonal gilded metal inlays lead toward molten light behind a monumental armored doorway, floating embers at the rim. Deep indigo shadow to the left, orange molten rim light and charcoal metals to the right. Restrained cinematic cel-rendered concept illustration with gentle painterly textures. Leftmost 36% is dim low-contrast negative space for four large Chinese characters typeset later. The middle and right midtone landscape has no foreground subject, leave it suitable for existing bright character cutouts to be composited later. Crisp background geometry around edges, dark lower falloff. Original clean scene. No characters, people, humanoids, weapons, type, letters, numbers, logos, brands, UI, frames, or watermarks.",
+      "backgroundSha256": "28c7a2eb6d44cc91180371232213646646501d438b756fd2ae6cf22d9235de4f",
+      "sourcePortraits": [
+        {
+          "character": "棘刺",
+          "characterId": "char_293_thorns",
+          "transport": "chararts_char_293_thorns.dat",
+          "transportSha256": "b73e80ddd86ff47b689c929bcb004d6ad61635c81ec9d8587b10ff15e996ede1",
+          "bundle": "chararts/char_293_thorns.ab",
+          "colorTexture": "char_293_thorns_1"
+        },
+        {
+          "character": "史尔特尔",
+          "characterId": "char_350_surtr",
+          "transport": "chararts_char_350_surtr.dat",
+          "transportSha256": "6d3a75410a45c86c273eecfcf10a24d3928803b62201a2f2fe9873fb094f6244",
+          "bundle": "chararts/char_350_surtr.ab",
+          "colorTexture": "char_350_surtr_1",
+          "alphaTexture": "char_350_surtr_1[alpha]"
+        }
+      ],
+      "banner": "guard/banner.webp",
+      "bannerSha256": "5fe6346bc189ab989c513892b72599a1112f295ff40d062bf26a3d7efa73f95b",
+      "dimensions": [
+        1184,
+        608
+      ],
+      "mode": "RGB",
+      "sourceBannerPngSha256": "c84916950b16005da0a422ba97ae926a6af87a98d0c2843b401d7d4941834835",
+      "runtimeTexture": {
+        "path": "data/gacha_professions/guard/banner.astc",
+        "format": "ASTC 5x5 LDR sRGB",
+        "dimensions": [
+          1184,
+          608
+        ],
+        "sha256": "74981b3369d5c0a6a07cb16c7aa539dcb63d889c1a4638399cd8ff262fdc5825",
+        "bytes": 462640,
+        "encoderQuality": 85,
+        "psnrDb": 42.96
+      }
+    },
+    "sniper": {
+      "title": "远矢破云",
+      "label": "狙击干员 UP，含限定",
+      "generation": "Built-in ImageGen",
+      "backgroundPrompt": "Use case: stylized-concept. Asset type: 1.95:1 extra-wide landscape game campaign background plate. A wind-carved ridge above luminous stratocumulus and distant needle-like observatory towers, late sunset violet shadows, navy and steel-blue with warm peach horizon. Broad clean sky opening from mid-right, subtle drifting white cloud ribbons, dark mountain shade on the left. Restrained cinematic cel-rendered concept illustration with gentle painterly textures. Leftmost 36% is dim low-contrast negative space for four large Chinese characters typeset later. The middle and right midtone landscape has no foreground subject, leave it suitable for existing bright character cutouts to be composited later. Crisp background geometry around edges, dark lower falloff. Original clean scene. No characters, people, humanoids, weapons, type, letters, numbers, logos, brands, UI, frames, or watermarks.",
+      "backgroundSha256": "b1a98523036817bd409ef64f893dfeaf53d02b20c283235fa776f3b49eb15e2d",
+      "sourcePortraits": [
+        {
+          "character": "空弦",
+          "characterId": "char_332_archet",
+          "transport": "chararts_char_332_archet.dat",
+          "transportSha256": "e5bcad7e102a55f4acf8afab8d91444cd6044b91f8d29bac308a792f512062a0",
+          "bundle": "chararts/char_332_archet.ab",
+          "colorTexture": "char_332_archet_1"
+        },
+        {
+          "character": "能天使",
+          "characterId": "char_103_angel",
+          "transport": "chararts_char_103_angel.dat",
+          "transportSha256": "3104a167ca915b2f97f4ff7963f368baac91a1027733e48a57f9a26735869573",
+          "bundle": "chararts/char_103_angel.ab",
+          "colorTexture": "char_103_angel_1"
+        }
+      ],
+      "banner": "sniper/banner.webp",
+      "bannerSha256": "cbf05a96bd5b07e701c36f744632aeca461fcc0c7ef9eb84b8d0792f105bf30f",
+      "dimensions": [
+        1184,
+        608
+      ],
+      "mode": "RGB",
+      "sourceBannerPngSha256": "5aedf0de09e64786877edf7659f5ee035dbc2869e7f91c9b56d5ff599ad2df20",
+      "runtimeTexture": {
+        "path": "data/gacha_professions/sniper/banner.astc",
+        "format": "ASTC 5x5 LDR sRGB",
+        "dimensions": [
+          1184,
+          608
+        ],
+        "sha256": "5a35c6f43f53e148541a8c3b6af1ae05ca76d29782ac4341ff1fd303685e4c17",
+        "bytes": 462640,
+        "encoderQuality": 85,
+        "psnrDb": 42.23
+      }
+    },
+    "caster": {
+      "title": "秘火回响",
+      "label": "术师干员 UP，含限定",
+      "generation": "Built-in ImageGen",
+      "backgroundPrompt": "Use case: stylized-concept. Asset type: 1.95:1 extra-wide landscape game campaign background plate. A still arcane research vault with distant rings of molten energy and stylized luminous mineral seams cut into tall basalt, violet-indigo shadows, desaturated burgundy and rose fire sparks. Dark quiet carved wall to the left; soft purple and crimson light toward the upper right. Restrained cinematic cel-rendered concept illustration with gentle painterly textures. Leftmost 36% is dim low-contrast negative space for four large Chinese characters typeset later. The middle and right midtone landscape has no foreground subject, leave it suitable for existing bright character cutouts to be composited later. Crisp background geometry around edges, dark lower falloff. Original clean scene. No characters, people, humanoids, weapons, type, letters, numbers, logos, brands, UI, frames, or watermarks.",
+      "backgroundSha256": "f9f9edd9a30f48ad8f2b7713697b9abc4951b48fecd6443a009fee4c18a3baa4",
+      "sourcePortraits": [
+        {
+          "character": "刻俄柏",
+          "characterId": "char_2013_cerber",
+          "transport": "chararts_char_2013_cerber.dat",
+          "transportSha256": "7d24ea19d1738c9d309b4b6228029dbc7584c44ba632fcddd0e880ab11113311",
+          "bundle": "chararts/char_2013_cerber.ab",
+          "colorTexture": "char_2013_cerber_1"
+        },
+        {
+          "character": "澄闪",
+          "characterId": "char_377_gdglow",
+          "transport": "chararts_char_377_gdglow.dat",
+          "transportSha256": "a2168cdf5b8854f4a82d38727962f092017ac7c06d038289b16b434a35a7c8a4",
+          "bundle": "chararts/char_377_gdglow.ab",
+          "colorTexture": "char_377_gdglow_1",
+          "alphaTexture": "char_377_gdglow_1[alpha]"
+        }
+      ],
+      "banner": "caster/banner.webp",
+      "bannerSha256": "88bc0829e5b97afd95e5a144c32bd90e1273a880d2a6b6b23ad49346f30f4a0c",
+      "dimensions": [
+        1184,
+        608
+      ],
+      "mode": "RGB",
+      "sourceBannerPngSha256": "93daa89eb9f185feeab2fbf67c61176198be7ccc309e129c9a3dff26f6aa4548",
+      "runtimeTexture": {
+        "path": "data/gacha_professions/caster/banner.astc",
+        "format": "ASTC 5x5 LDR sRGB",
+        "dimensions": [
+          1184,
+          608
+        ],
+        "sha256": "e9ab58210115212175cdc6a4ca0c2222007ccda05e0f39f37b7ac2b680da0a4c",
+        "bytes": 462640,
+        "encoderQuality": 85,
+        "psnrDb": 40.18
+      }
+    },
+    "medic": {
+      "title": "长夜灯火",
+      "label": "医疗干员 UP，含限定",
+      "generation": "Built-in ImageGen",
+      "backgroundPrompt": "Use case: stylized-concept. Asset type: 1.95:1 extra-wide landscape game campaign background plate. A modern mountain infirmary's contemplative courtyard at blue hour, quiet rows of tall frosted windows and a few warm lights glowing against soft midnight teal, with cold rain mist in the distance and cream light breaking over the right. Comforting and humane; subtle golden window reflections, darkest on the left. Restrained cinematic cel-rendered concept illustration with gentle painterly textures. Leftmost 36% is dim low-contrast negative space for four large Chinese characters typeset later. The middle and right midtone landscape has no foreground subject, leave it suitable for existing bright character cutouts to be composited later. Crisp background geometry around edges, dark lower falloff. Original clean scene. No characters, people, humanoids, weapons, type, letters, numbers, logos, brands, UI, frames, or watermarks.",
+      "backgroundSha256": "cb6e6acf1310debd19316b5768e85cb86d169cb4a2b4c2840767d40d30ed2791",
+      "sourcePortraits": [
+        {
+          "character": "闪灵",
+          "characterId": "char_147_shining",
+          "transport": "chararts_char_147_shining.dat",
+          "transportSha256": "5bfd66e8860b43cb56f7d34820076df59077d087b5c8642e1e04ed357c295814",
+          "bundle": "chararts/char_147_shining.ab",
+          "colorTexture": "char_147_shining_1"
+        },
+        {
+          "character": "夜莺",
+          "characterId": "char_179_cgbird",
+          "transport": "chararts_char_179_cgbird.dat",
+          "transportSha256": "62a571376a97aedb1404d275b467f9dd7d52b960b0cf56577b9b65e486b8d6b6",
+          "bundle": "chararts/char_179_cgbird.ab",
+          "colorTexture": "char_179_cgbird_1"
+        }
+      ],
+      "banner": "medic/banner.webp",
+      "bannerSha256": "a1940802be813fd30f49c75790a5d7536114670046a69cdbaf9dbfa470de4b5e",
+      "dimensions": [
+        1184,
+        608
+      ],
+      "mode": "RGB",
+      "sourceBannerPngSha256": "64c600488396abf5e1335d2afe72be52c0113b4963da873b3c011b6b6a3b1c0e",
+      "runtimeTexture": {
+        "path": "data/gacha_professions/medic/banner.astc",
+        "format": "ASTC 5x5 LDR sRGB",
+        "dimensions": [
+          1184,
+          608
+        ],
+        "sha256": "64916a108e13e7109e8432b578dc48aae630feb8c492c70dcf9260b18bd90ebd",
+        "bytes": 462640,
+        "encoderQuality": 85,
+        "psnrDb": 41.87
+      }
+    },
+    "supporter": {
+      "title": "星轨协鸣",
+      "label": "辅助干员 UP，含限定",
+      "generation": "Built-in ImageGen",
+      "backgroundPrompt": "Use case: stylized-concept. Asset type: 1.95:1 extra-wide landscape game campaign background plate. A solitary open-roof celestial observatory, soft emerald and dusky turquoise haze, distant arc-like stone passages and delicate orbital trails with scattered pinpoint stars, quiet midnight green shadow left and gently lit relief center-right, pale gold touches. Grounded sci-fi fantasy architecture. Restrained cinematic cel-rendered concept illustration with gentle painterly textures. Leftmost 36% is dim low-contrast negative space for four large Chinese characters typeset later. The middle and right midtone landscape has no foreground subject, leave it suitable for existing bright character cutouts to be composited later. Crisp background geometry around edges, dark lower falloff. Original clean scene. No characters, people, humanoids, weapons, type, letters, numbers, logos, brands, UI, frames, or watermarks.",
+      "backgroundSha256": "9125879a58bf96ceedc1f33d7f183b5d66c59ba96b95c1ad1ff841356d667668",
+      "sourcePortraits": [
+        {
+          "character": "铃兰",
+          "characterId": "char_358_lisa",
+          "transport": "chararts_char_358_lisa.dat",
+          "transportSha256": "1d7d041a5fc1cc67eb75370737c73c1474dc557e3c041a84ee96a5dd03ecac96",
+          "bundle": "chararts/char_358_lisa.ab",
+          "colorTexture": "char_358_lisa_1"
+        },
+        {
+          "character": "浊心斯卡蒂",
+          "characterId": "char_1012_skadi2",
+          "transport": "chararts_char_1012_skadi2.dat",
+          "transportSha256": "33e2166b5f3d305f0f02409f73155b81dfac80c64e344f0070a98b7e117be091",
+          "bundle": "chararts/char_1012_skadi2.ab",
+          "colorTexture": "char_1012_skadi2_1",
+          "alphaTexture": "char_1012_skadi2_1[alpha]"
+        }
+      ],
+      "banner": "supporter/banner.webp",
+      "bannerSha256": "ee981e3b0b9c9da52c803957d7af6d0942f60923aa810d052d8583d75862289b",
+      "dimensions": [
+        1184,
+        608
+      ],
+      "mode": "RGB",
+      "sourceBannerPngSha256": "28205154f21d751022e30b552842bba58d75f5cb61098696e9629b0824fd67f6",
+      "runtimeTexture": {
+        "path": "data/gacha_professions/supporter/banner.astc",
+        "format": "ASTC 5x5 LDR sRGB",
+        "dimensions": [
+          1184,
+          608
+        ],
+        "sha256": "eda2403e03cb00124cc189a82a7600f63402852d6d109976ff004b2d72cbc433",
+        "bytes": 462640,
+        "encoderQuality": 85,
+        "psnrDb": 40.89
+      }
+    },
+    "specialist": {
+      "title": "奇策开路",
+      "label": "特种干员 UP，含限定",
+      "generation": "Built-in ImageGen",
+      "backgroundPrompt": "Use case: stylized-concept. Asset type: 1.95:1 extra-wide landscape game campaign background plate. An ingenious industrial underpass inside a suspended mechanical city, gray-green control surfaces and pathways diverging across the cliff, dark charcoal shadow left, soft acid-lime accents and warm copper queue of lights center-right. Restrained geometric underpass with depth, no grids or overlays. Restrained cinematic cel-rendered concept illustration with gentle painterly textures. Leftmost 36% is dim low-contrast negative space for four large Chinese characters typeset later. The middle and right midtone landscape has no foreground subject, leave it suitable for existing bright character cutouts to be composited later. Crisp background geometry around edges, dark lower falloff. Original clean scene. No characters, people, humanoids, weapons, type, letters, numbers, logos, brands, UI, frames, or watermarks.",
+      "backgroundSha256": "be7c2be2c4117cc0e41f508be60cae94fe6e1802f233e3d438acf094a76f54b0",
+      "sourcePortraits": [
+        {
+          "character": "水月",
+          "characterId": "char_437_mizuki",
+          "transport": "chararts_char_437_mizuki.dat",
+          "transportSha256": "743698913fb400523393a18849288675c53a34819009f767902b35e997efa07c",
+          "bundle": "chararts/char_437_mizuki.ab",
+          "colorTexture": "char_437_mizuki_1",
+          "alphaTexture": "char_437_mizuki_1[alpha]"
+        },
+        {
+          "character": "傀影",
+          "characterId": "char_250_phatom",
+          "transport": "chararts_char_250_phatom.dat",
+          "transportSha256": "5a3f7f99fad3ade26748925fd66bab1df2cf6545507e701a74bb9f73f204294f",
+          "bundle": "chararts/char_250_phatom.ab",
+          "colorTexture": "char_250_phatom_1",
+          "alphaTexture": "char_250_phatom_1[alpha]"
+        }
+      ],
+      "banner": "specialist/banner.webp",
+      "bannerSha256": "8c0979a43c9fd750c55b67e17e672f2709e19b874b773ecca746a245c9cd8fdf",
+      "dimensions": [
+        1184,
+        608
+      ],
+      "mode": "RGB",
+      "sourceBannerPngSha256": "15722548d6ca6c0041205f802bbed44d21875561803fb295f02f3b49c43605e0",
+      "runtimeTexture": {
+        "path": "data/gacha_professions/specialist/banner.astc",
+        "format": "ASTC 5x5 LDR sRGB",
+        "dimensions": [
+          1184,
+          608
+        ],
+        "sha256": "8dec3eb2aa8a9d09299cae642b353cd90ec3cae96017bf276cc1731e13f90c79",
+        "bytes": 462640,
+        "encoderQuality": 85,
+        "psnrDb": 42.77
+      }
+    }
+  },
+  "webpQuality": 93
+}

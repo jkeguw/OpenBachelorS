@@ -652,6 +652,14 @@
                     "char_4082_qiubai"
                 ],
                 "percent": 0.25
+            },
+            "TIER_5": {
+                "char_id_lst": [
+                    "char_4178_alanna",
+                    "char_4081_warmy",
+                    "char_4191_tippi"
+                ],
+                "percent": 0.16666666666666666
             }
         },
         "LINKAGE_65_0_1": {

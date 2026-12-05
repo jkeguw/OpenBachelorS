@@ -24,6 +24,7 @@ main { padding-block: 32px 52px; }
 
 .mail-layout, .pool-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 .pool-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); }
+#schedule-profession-group { grid-column: 1 / -1; }
 #pool-schedule-groups select { width: auto; flex: 0 0 auto; }
 #pool-schedule-groups .hint { margin: 2px 0 0; }
 .pool-card + .pool-card { margin-top: 16px; }

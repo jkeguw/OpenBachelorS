@@ -14,7 +14,8 @@ from .resource_inputs import AcquiredResource, AssetInput, Digest, InvalidResour
 from .resource_jobs import PreparedInputs, ResourceJobConflict, ResourceJobFailure, ResourceJobRequest, ResourceJobs
 from .resource_patch import ResourcePatchError
 from .resource_patch_crisis import crisis_archive_inputs
-from .resource_patch_gacha import gacha_inputs
+from .gacha_professions import POOLS as PROFESSION_POOLS
+from .resource_patch_gacha import gacha_inputs, supported_profession_pools
 from .resource_patch_rogue import BLACKFLOW_REPAIR, rogue_repair_input
 from .resource_publications import RESOURCE_SETTING_KEYS, ResourcePublicationError, ResourcePublications, ResourceRevisionConflict
 from .resource_runtime_build import build_resource_candidate
@@ -92,6 +93,8 @@ class OpeningResourceRuntime:
                 active, settings = applied, applied.settings
             else:
                 settings = await self._startup_settings(settings)
+                if settings == active.settings:
+                    await self._refresh_profession_choices(active, restored)
         else:
             settings = await self._startup_settings(_legacy_settings(), initial=True)
         if active is None or active.settings != settings:
@@ -108,6 +111,22 @@ class OpeningResourceRuntime:
                 await self.publications.activate(candidate.frozen, candidate.settings, base_revision=revision, job_id=f"startup:{revision}")
         await self.jobs.recover()
         self.ready = True
+
+    async def _refresh_profession_choices(self, active, restored):
+        allowed = active.settings["gachaPoolIds"]
+        if not any(pool.id not in allowed and pool.artwork.is_file() for pool in PROFESSION_POOLS.values()):
+            return
+        try:
+            stock = await self.sources.load_stock(allow_network=False)
+            new_choices = [pool for pool in supported_profession_pools(stock.index) if pool not in allowed]
+            if new_choices:
+                # Adding closed choices changes the admin catalog without changing installed client resources.
+                settings = {**active.settings, "gachaPoolIds": [*allowed, *new_choices]}
+                await self.publications.activate(
+                    restored, settings, base_revision=active.revision, job_id=f"startup-profession-pools:{active.revision}",
+                )
+        except (ResourceUnavailable, InvalidResource, ResourceRevisionConflict, StockError, OSError) as error:
+            logger.warning("Keeping the published pool catalog while profession choices are unavailable: %s", error)
 
     async def _startup_settings(self, settings, *, initial=False):
         if initial or settings.get("gachaPending"):
@@ -167,7 +186,12 @@ class OpeningResourceRuntime:
         if desired:
             online = initial and self.sources.online_bootstrap
             stock = await self.sources.load_stock(allow_network=online)
+            custom_pools = supported_profession_pools(stock.index)
             for pool_id, mode in desired.items():
+                if pool_id in PROFESSION_POOLS and pool_id not in custom_pools:
+                    logger.warning("%s 所需的卡面或角色表未通过当前资源检查。", pool_id)
+                    pending[pool_id] = mode
+                    continue
                 names, histories = gacha_inputs({pool_id: mode}, stock.manifest, stock.index)
                 inputs = [self.sources.input_for_member(stock, name) for name in names]
                 for history in histories:
@@ -233,8 +257,10 @@ class OpeningResourceRuntime:
                 selected = settings["gachaSchedule"].copy()
                 pending = settings.get("gachaPending", {}).copy()
                 if pool_id is None:
-                    selected = dict.fromkeys(allowed, "open") if mode == "open" else {}
-                    pending.clear()
+                    selected = {pool: value for pool, value in selected.items() if pool in PROFESSION_POOLS}
+                    pending = {pool: value for pool, value in pending.items() if pool in PROFESSION_POOLS}
+                    if mode == "open":
+                        selected.update((pool, "open") for pool in allowed if pool not in PROFESSION_POOLS)
                 elif pool_id not in allowed:
                     raise ResourceJobFailure("找不到可调整档期的卡池。", status_code=404, retryable=False)
                 elif mode == "default":
