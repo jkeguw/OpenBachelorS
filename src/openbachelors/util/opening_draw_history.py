@@ -4,6 +4,7 @@ from ..const.filepath import CHARACTER_TABLE, GACHA_TABLE
 from .admin_players import existing_player_path, load_existing_player
 from .const_json_loader import const_json_loader
 from .faketime import faketime
+from .gacha_professions import POOLS as PROFESSION_POOLS
 from .opening_save import get_opening_profile_lock
 
 
@@ -35,6 +36,7 @@ async def list_draw_history(player_id):
         pool["gachaPoolId"]: pool["gachaPoolName"]
         for _, pool in gacha_table["gachaPoolClient"]
     }
+    pool_names.update((pool.id, pool.title) for pool in PROFESSION_POOLS.values())
     for _, pool in gacha_table["newbeeGachaPoolClient"]:
         pool_names[pool["gachaPoolId"]] = "新人特惠寻访"
     characters = const_json_loader[CHARACTER_TABLE]

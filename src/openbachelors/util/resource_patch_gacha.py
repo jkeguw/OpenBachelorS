@@ -3,12 +3,14 @@ from hashlib import sha256
 from struct import unpack_from
 
 from ..const.filepath import GACHA_TABLE
-from . import gacha_bundle, gacha_history, gacha_linkage_asset, gacha_schedule, gacha_shop_bundle, stock_base
+from . import gacha_bundle, gacha_history, gacha_linkage_asset, gacha_professions, gacha_schedule, gacha_shop_bundle, stock_base
 from .const_json_loader import const_json_loader
 from .helper import get_asset_filename
 from .resource_inputs import AssetInput, Digest
-from .resource_patch import AddBundle, AddressEdit, BundleIndexEdit, BundleMetadata, FieldEdit, Patch
+from .resource_patch import AddBundle, AddressEdit, BundleIndexEdit, BundleMetadata, FieldEdit, Patch, ReplaceBundle
+from .resource_patch_fields import field_compilers
 from .resource_patch_index import AssetRoute, BundleRoute
+from .resource_patch_professions import add_pools, banner_edits
 
 
 @dataclass(frozen=True)
@@ -17,8 +19,20 @@ class HistoryInput:
     local_alternative: AssetInput | None = None
 
 
+def supported_profession_pools(index):
+    try:
+        index.by_logical(f"{gacha_professions.DONOR_ADDRESS}.ab")
+    except stock_base.StockError:
+        return ()
+    return tuple(
+        pool.id for pool in gacha_professions.POOLS.values()
+        if pool.artwork.is_file() and all(pool.roster()[3:])
+    )
+
+
 def _selection(schedule, manifest, catalog):
     selected = gacha_schedule.without_retired_pools(schedule)
+    selected = {pool: mode for pool, mode in selected.items() if pool not in gacha_professions.POOLS}
     if not selected:
         return selected, {}, {}, {}
     pools = {row["gachaPoolId"]: row for _, row in const_json_loader[GACHA_TABLE]["gachaPoolClient"]}
@@ -89,9 +103,9 @@ def _dependency_names(histories, index):
 def gacha_inputs(schedule, manifest, index, *, catalog=None):
     """List current logical members and archived inputs for a prepared gacha patch."""
     selected, _, histories, shop = _selection(schedule, manifest, catalog)
-    if not selected:
-        return (), ()
-    names = {index.locate("gacha")}
+    names = {index.locate("gacha")} if selected else set()
+    if any(schedule.get(pool_id) == "open" for pool_id in gacha_professions.POOLS):
+        names.update((index.locate("gacha"), index.by_logical(f"{gacha_professions.DONOR_ADDRESS}.ab")))
     if shop:
         names.add(index.locate("shop"))
     if gacha_schedule.needs_linkage_script_asset(selected):
@@ -207,13 +221,24 @@ def _history_edits(histories, index, read_stock, read_history):
     return edits, inputs
 
 
-def gacha_patch(schedule, manifest, index, read_member, read_history, *, catalog=None):
+def gacha_patch(schedule, manifest, index, read_member, read_history, *, catalog=None, graph=None):
     """Describe the effective schedule using verified source members and no publication writes."""
     selected, pools, histories, shop = _selection(schedule, manifest, catalog)
-    if not selected:
+    custom = [
+        pool for pool in gacha_professions.POOLS.values() if schedule.get(pool.id) == "open"
+    ]
+    if not selected and not (schedule.keys() & gacha_professions.POOLS.keys()):
         return None
-    name = index.locate("gacha")
-    edits = _pool_edits(name, read_member(name), selected, pools, manifest.banners)
+    edits = []
+    if selected or custom:
+        name = index.locate("gacha")
+        original = read_member(name)
+        edits = _pool_edits(name, original, selected, pools, manifest.banners) if selected else []
+        if custom:
+            previous = field_compilers()["gacha-field"].apply(name, original, tuple(edits)) if edits else original
+            edits = [ReplaceBundle(name, sha256(original).hexdigest(), add_pools(name, previous, custom))]
+            for pool in custom:
+                edits.extend(banner_edits(graph, read_member, pool))
     if shop:
         name = index.locate("shop")
         edits.extend(_shop_edits(name, read_member(name), shop))
@@ -222,4 +247,4 @@ def gacha_patch(schedule, manifest, index, read_member, read_history, *, catalog
         edits.extend(_linkage_edits(name, read_member(name)))
     historical_edits, inputs = _history_edits(histories, index, read_member, read_history)
     edits.extend(historical_edits)
-    return Patch("gacha-schedule", tuple(edits), inputs=tuple(inputs), parameters=selected)
+    return Patch("gacha-schedule", tuple(edits), inputs=tuple(inputs), parameters=schedule)

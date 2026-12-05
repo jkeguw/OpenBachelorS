@@ -1,0 +1,111 @@
+{
+  "characterResourceVersion": "26-11-27-15-06-12-14016618",
+  "characterArchive": "归档/OpenBachelorG-2.8.01-Android-offline-resources/asset/26-11-27-15-06-12-14016618",
+  "sourcePortraits": [
+    {
+      "character": "年",
+      "transport": "chararts_char_2014_nian.dat",
+      "transportSha256": "011c661206ca0e790e10d896466130aa701c74d94476bd1174fb897138e8c208",
+      "bundle": "chararts/char_2014_nian.ab",
+      "rgbTexture": "char_2014_nian_1",
+      "alphaTexture": "char_2014_nian_1[alpha]"
+    },
+    {
+      "character": "黍",
+      "transport": "chararts_char_2025_shu.dat",
+      "transportSha256": "5a7c2b85aeff06e872ec7329b2fcb5875dc43b2c1679e139cb5e5fc5d2b44fbb",
+      "bundle": "chararts/char_2025_shu.ab",
+      "rgbaTexture": "char_2025_shu_1"
+    },
+    {
+      "character": "泥岩",
+      "transport": "chararts_char_311_mudrok.dat",
+      "transportSha256": "6ee223d5f8bcc32dee0c9377b5f285b3db89c84858605e4757a65a7fecf20806",
+      "bundle": "chararts/char_311_mudrok.ab",
+      "rgbaTexture": "char_311_mudrok_1"
+    }
+  ],
+  "generation": "Built-in ImageGen",
+  "images": {
+    "hero-background.webp": {
+      "role": "Original fortress backdrop",
+      "prompt": "Use case: stylized-concept. Asset type: wide Chinese sci-fi game event-poster BACKGROUND only, deliberately made for compositing existing colored character cutouts and typeset title afterward. 16:9 landscape. A dramatic vast fortress cut into folded mountain strata, sturdy basalt faces and broad angled buttresses, a long dark slab of charcoal rock on the left, muted gray-green slate and copper oxidation highlights on the right. Restrained cel-rendered cinematic concept illustration, strong geometry and textured brushwork, low saturation, strong atmospheric scale. A minimal dark quiet leftmost 42% entirely reserved for large title; middle and right are midtone and softer reserved for three colorful character cutouts with faceted rock around outer edges. Soft warm raking light from upper right. Ground is hard angular rubble fading into dark bottom. Make this an original unified background. No characters, silhouettes, faces, letters, text, symbols, frames, overlays, star icons, labels or watermark.",
+      "dimensions": [
+        1672,
+        941
+      ],
+      "mode": "RGB",
+      "sha256": "3412ef502c7cd61e1d6827799281d662d5d8a95b3ea537b352bf55ab3018bb20",
+      "sourcePngSha256": "5d644135edc3165233cfed5c118615a38150ff4cd8ad1569ae1707612b43b6a5"
+    },
+    "shield-detail.webp": {
+      "role": "Original shield illustration",
+      "prompt": "Use case: stylized-concept. Asset type: standalone square promotional thumbnail background for an original defense-themed game campaign. One massive original anonymous stone bulwark in the abstract shape of a broad defensive shield, dark gray folded basalt intersecting with muted copper alloy strata, a narrow warm amber mineral seam, composed as monumental architecture with a few suspended fragments and a desaturated misty olive-black background. Read clearly as a centered geometric silhouette at small size, with a calm low-contrast left upper corner. Restrained cinematic cel-rendered concept illustration and textured brushwork. No characters, faces, text, logos, labels, watermarks, or proprietary game symbols.",
+      "dimensions": [
+        1254,
+        1254
+      ],
+      "mode": "RGB",
+      "sha256": "c719f241c584acdf87126bf173467b50b9ba4822c7252f0d394596fe0922493c",
+      "sourcePngSha256": "bda05399c723da2c5b3b9be990f072968a1d1eca21aacdad83cb4641324db6e7"
+    },
+    "bedrock-poster.webp": {
+      "role": "16:9 poster",
+      "derivedFrom": [
+        "hero-background.webp",
+        "sourcePortraits"
+      ],
+      "title": "坚如磐石",
+      "subtitle": "重装干员 UP，含限定",
+      "dimensions": [
+        1776,
+        999
+      ],
+      "mode": "RGB",
+      "sha256": "55d1a0b69da2ac5dea6cad405a8591655dbd20925a15ef5290051bc63c336986",
+      "sourcePngSha256": "ca853a4824a5ea7137dc0522f36b1e5f48bf98686852a84f9d172f8b2e1f1b20"
+    },
+    "bedrock-native.webp": {
+      "role": "Preview of the 1184 x 608 native banner",
+      "derivedFrom": [
+        "hero-background.webp",
+        "sourcePortraits"
+      ],
+      "title": "坚如磐石",
+      "subtitle": "重装干员 UP，含限定",
+      "dimensions": [
+        1184,
+        608
+      ],
+      "mode": "RGB",
+      "sha256": "8b3fece601a2ae370c1c01e4d77f00ffe408433fdfd5f8e52716fdb605b02dfd",
+      "sourcePngSha256": "5f353ca2695ca1515606312322d028f40916e1b03bbc72134b3db3a7ae2bdead"
+    },
+    "bedrock-thumbnail.webp": {
+      "role": "512 x 512 companion thumbnail",
+      "derivedFrom": [
+        "shield-detail.webp"
+      ],
+      "dimensions": [
+        512,
+        512
+      ],
+      "mode": "RGB",
+      "sha256": "d46f9ab331a346c3aee73a8137a063a4d5addb76a1a23b15f99e54428b67775d",
+      "sourcePngSha256": "296d4484aceff71ee2325391f834bf44b9eece67d47b502fea46de9504af59c5"
+    }
+  },
+  "webpQuality": 93,
+  "runtimeTexture": {
+    "path": "data/gacha_bedrock/banner.astc",
+    "format": "ASTC 5x5 LDR sRGB",
+    "dimensions": [
+      1184,
+      608
+    ],
+    "sha256": "8706f1e145a5fb3791ff5d67851fde37e51f44ef1328e3010eafe98053261d35",
+    "bytes": 462640,
+    "encoderQuality": 85,
+    "psnrDb": 40.68
+  }
+}

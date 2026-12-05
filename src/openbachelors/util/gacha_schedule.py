@@ -8,6 +8,7 @@ from tempfile import NamedTemporaryFile
 
 from ..const.filepath import CHARACTER_TABLE, CONFIG_JSON, GACHA_DATA, GACHA_TABLE, RES_EXCEL_DIRPATH
 from ..const.region import GAME_REGION, GameRegion
+from . import gacha_professions
 from .const_json_loader import const_json_loader
 from .faketime import faketime
 from .resource_runtime_state import active_resources
@@ -51,6 +52,8 @@ def is_schedulable(pool_id):
     """A current gacha pool whose banner is in the base or whose banner a history source can restore."""
     if active := active_resources():
         return pool_id in active.settings["gachaPoolIds"]
+    if pool_id in gacha_professions.POOLS:
+        return False
     if pool_id not in table_pool_ids():
         return False
     if pool_id.lower() in base_banners():
@@ -197,11 +200,15 @@ def resource_version(schedule, *, previous=False):
 
 
 def schedule_pools():
-    return {
+    pools = {
         row["gachaPoolId"]: row
         for _, row in const_json_loader[GACHA_TABLE]["gachaPoolClient"]
         if is_schedulable(row["gachaPoolId"])
     }
+    pools.update(
+        (pool.id, pool.schedule_row()) for pool in gacha_professions.POOLS.values() if is_schedulable(pool.id)
+    )
+    return pools
 
 
 def pool_window(pool, mode):
@@ -265,5 +272,6 @@ def list_schedule_pools(schedule, overrides):
             "mode": mode,
             "originalStart": pool["openTime"],
             "originalEnd": pool["endTime"],
+            "profession": gacha_professions.POOLS[pool_id].label if pool_id in gacha_professions.POOLS else None,
         })
     return rows

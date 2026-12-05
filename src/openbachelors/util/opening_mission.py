@@ -41,6 +41,7 @@ MISSION_TABLE = RES_EXCEL_DIRPATH + "mission_table.json"
 ITEM_TABLE = RES_EXCEL_DIRPATH + "item_table.json"
 DAY_SECONDS = 86400
 MISSION_PERIODS = ("DAILY", "WEEKLY")
+MAINLINE_SUB_MISSION_GROUP = "sub_g_20001"
 CREDIT_SHOP_PURCHASE = "BuyShopItem:SOCIAL"
 OPENING_COUNTERS = "opening_mission_progress"
 CHECKIN_DAY = "opening_newcomer_checkin_day"
@@ -374,12 +375,12 @@ def update_opening_missions(player_data, mission, timestamp, counters):
             update_regular_bucket(player_data, main, (rule,), lifetime, stages)
             break
 
-    group = table["missionGroups"]["sub_g_20001"]
+    group = table["missionGroups"][MAINLINE_SUB_MISSION_GROUP]
     if main.get(group["preMissionGroup"], {}).get("state") == 3:
         sub = missions.setdefault("SUB", {})
         rules = (table["missions"][mission_id] for _, mission_id in group["missionIds"])
         update_regular_bucket(player_data, sub, rules, lifetime, stages)
-        mission["missionGroups"]["sub_g_20001"] = int(all(
+        mission["missionGroups"][MAINLINE_SUB_MISSION_GROUP] = int(all(
             sub[mission_id]["state"] == 3 for _, mission_id in group["missionIds"]
         ))
 
@@ -634,13 +635,21 @@ def claim_opening_mission(player_data, mission_id, rule, kind, items):
 def claim_opening_main_missions(player_data):
     refresh_opening_missions(player_data)
     main = player_data["mission"]["missions"]["MAIN"]
+    table = const_json_loader[MISSION_TABLE]
+    rules = table["missions"]
     items = []
     # A claim refreshes and exposes the next main mission in table order.
-    for mission_id, rule in const_json_loader[MISSION_TABLE]["missions"]:
+    for mission_id, rule in rules:
         if rule["type"] != "MAIN" or (mission_id in main and main[mission_id]["state"] == 3):
             continue
         if not claim_opening_mission(player_data, mission_id, rule, "MAIN", items):
             break
+
+    group = table["missionGroups"][MAINLINE_SUB_MISSION_GROUP]
+    prerequisite = group["preMissionGroup"]
+    if prerequisite in main and main[prerequisite]["state"] == 3:
+        for _, mission_id in group["missionIds"]:
+            claim_opening_mission(player_data, mission_id, rules[mission_id], "SUB", items)
     return items
 
 

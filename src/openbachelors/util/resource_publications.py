@@ -12,6 +12,7 @@ from time import sleep
 from types import MappingProxyType
 from typing import Mapping
 
+from .gacha_professions import POOLS as PROFESSION_POOLS
 from .helper import get_asset_filename, is_valid_asset_filename, is_valid_res_version
 from .resource_inputs import (
     AssetInput, Digest, InvalidResource, LocalAsset, ObjectRef, ResourceCache, acquisition_lock, run_file_operation,
@@ -73,7 +74,7 @@ class ActiveResources:
 class ResourceSettingsDraft:
     revision: int
     changes: dict
-    # None means a bulk command replaced the entire pool schedule.
+    # Older drafts used None for a replacement of the entire pool schedule.
     pool_ids: tuple[str, ...] | None = ()
 
 
@@ -352,7 +353,16 @@ class ResourcePublications:
             pool_ids = ()
         elif scope == "pool-schedules":
             if pool_id is None:
-                pool_ids = None
+                current = active.settings
+                stock = set(current.get("gachaPoolIds", ()))
+                for key in POOL_SETTING_KEYS:
+                    stock.update(current.get(key, {}))
+                    stock.update(desired.get(key, {}))
+                custom_edits = {
+                    pool for pool in (pool_ids if pool_ids is not None else PROFESSION_POOLS)
+                    if pool in PROFESSION_POOLS and pool_selection(current, pool) != pool_selection(desired, pool)
+                }
+                pool_ids = tuple(sorted((stock - PROFESSION_POOLS.keys()) | custom_edits))
             elif pool_ids is not None:
                 # An individual edit leaves the rest of the applied schedule free to change.
                 pool_ids = tuple(sorted(pool for pool in {*pool_ids, pool_id}
