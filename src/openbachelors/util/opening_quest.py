@@ -896,6 +896,10 @@ def settle_opening_battle(player_data, summary):
     for linked_stage_id in linked_stage_ids:
         refresh_opening_story_review(player_data, timestamp, stage_id=linked_stage_id)
     refresh_opening_story_review(player_data, timestamp, stage_id=stage_id)
+    # The chapter records of the tough stages ask for a mission of their own.
+    from .opening_chapter_records import sync_opening_record_missions
+
+    sync_opening_record_missions(player_data, stage_id, complete_state, summary)
     return response
 
 

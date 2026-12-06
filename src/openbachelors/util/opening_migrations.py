@@ -346,6 +346,23 @@ def _backfill_operator_form_templates(player_data, _timestamp):
         ensure_form_unlock_stages(player_data, char["charId"])
 
 
+def _restore_opening_record_missions(player_data, _timestamp):
+    """Give the player the chapter record missions of the tough stages."""
+    from .opening_chapter_records import (
+        backfill_opening_record_missions,
+        record_mission_stages,
+    )
+
+    mainline = player_data["mainline"]
+    if "additionalMission" not in mainline:
+        mainline["additionalMission"] = {}
+    progress = mainline["additionalMission"]
+    for stage_id in record_mission_stages():
+        if stage_id not in progress:
+            progress[stage_id] = {"state": 0, "process": {"target": 1, "value": 0}}
+    backfill_opening_record_missions(player_data)
+
+
 # The profile marker is the number of migrations applied. Append new entries.
 OPENING_PROFILE_MIGRATIONS = (
     _backfill_opening_cosmetics,
@@ -365,6 +382,7 @@ OPENING_PROFILE_MIGRATIONS = (
     _backfill_opening_activity_medal_awards,
     _merge_opening_alter_trust,
     _backfill_operator_form_templates,
+    _restore_opening_record_missions,
 )
 
 

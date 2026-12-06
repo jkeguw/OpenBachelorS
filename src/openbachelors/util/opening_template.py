@@ -188,11 +188,18 @@ def build_opening_player_data_template(timestamp):
 
     template["activity"] = {}
     template["checkIn"].update(showCount=0, longTermRecvRecord={})
-    template["mainline"].update(record={}, additionalMission={}, charVoiceRecord={})
+    # The chapter records of the tough stages ask for a mission of their own.
+    from .opening_chapter_records import record_mission_stages
+
+    template["mainline"].update(record={}, charVoiceRecord={})
     template["mainline"]["explore"]["outer"] = {
         "isOpen": False,
         "historyPaths": [],
         "mission": {},
+    }
+    template["mainline"]["additionalMission"] = {
+        stage_id: {"state": 0, "process": {"target": 1, "value": 0}}
+        for stage_id in record_mission_stages()
     }
     template["mainline"]["clue"].update(unlock=False, state={}, reward={})
     template["openServer"]["fullOpen"].update(isAvailable=False, today=False, remain=0)
