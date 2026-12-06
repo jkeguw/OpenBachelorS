@@ -57,7 +57,9 @@ pyproject.toml     poetry.lock
 
 结论：**提交是安全的**，本地 commit 每次更新后都会自动贴回来。
 
-注意：fork 是当初按 GitHub 的「Copy the master branch only」建的，**只有 `master` 分支**；`release/bundle-min` 只存在于官方 `upstream`。所以更新脚本的 `$ref` 必须是 `upstream/release/bundle-min`，`aria2c.exe` 和 poetry 锁文件也从 `upstream/master` 取 —— 改 remote 时这两处要同步改，否则更新脚本会直接拉取失败。
+注意：更新脚本的 `$ref` 必须指向**官方** `upstream/release/bundle-min`，`aria2c.exe` 和 poetry 锁文件也从 `upstream/master` 取 —— 改 remote 时这两处要同步改，否则更新脚本会直接拉取失败。**不要把 `$ref` 指到 `origin`**：自己 fork 上的 `release/bundle-min` 已经被本地定制改写过，拿它当更新基线会让本地提交被当成"上游已有"而丢掉。
+
+自己 fork 的 `release/bundle-min` = 官方 bundle-min + 本地提交。推送用 `git push origin win-bundle:refs/heads/release/bundle-min`；要还原成官方原样就 `git push origin upstream/release/bundle-min:refs/heads/release/bundle-min`。
 
 但有个硬约束：`git diff HEAD` **只采集已跟踪文件**。所以**新增源文件必须先 `git add` 进索引**，否则下次更新会悄悄丢失（新建文件未 `git add` 时连 `git diff HEAD` 都看不到它）。
 
