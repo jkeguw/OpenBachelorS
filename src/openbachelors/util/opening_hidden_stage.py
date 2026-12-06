@@ -321,6 +321,39 @@ def _special_story_source_stages():
 _STORY_IDS = None
 
 
+def _read_story_stage_ids():
+    """Every stage a ``ReadStorySome`` condition asks about."""
+    stages = const_json_loader[STAGE_TABLE]["stages"]
+    wanted = set()
+    for _, config in stages:
+        if config["stageType"] != "SPECIAL_STORY":
+            continue
+        for _, condition in config["extraCondition"] or ():
+            if condition["template"] != "ReadStorySome":
+                continue
+            params = [param for param in _values(condition["unlockParam"])]
+            if params and isinstance(params[0], str):
+                wanted.update(part for part in params[0].split(";") if part)
+    return sorted(wanted)
+
+
+def sync_special_story_flags(player_data):
+    """Commit the story flags the hidden stage conditions read.
+
+    The client checks the ``ReadStorySome`` template itself, so the flags of a
+    story that played before its stage has to be there even when the story can
+    no longer be replayed.
+    """
+    flags = player_data["status"]["flags"]
+    stages = player_data["dungeon"]["stages"]
+    for stage_id in _read_story_stage_ids():
+        if stage_id not in stages or stages[stage_id]["state"] < PASSED:
+            continue
+        for story_id in _story_ids(stage_id):
+            if not (story_id in flags and flags[story_id]):
+                flags[story_id] = 1
+
+
 def _story_ids(stage_id):
     """The story entries that play for one stage."""
     global _STORY_IDS

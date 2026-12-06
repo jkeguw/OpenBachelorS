@@ -15,6 +15,7 @@ from .opening_drops import (
 from .opening_hidden_stage import (
     opening_special_story_ready,
     record_hidden_stage_facts,
+    sync_special_story_flags,
 )
 from .opening_profile_cosmetics import COSMETIC_TYPES
 from .opening_retro import (
@@ -368,6 +369,7 @@ def unlock_opening_stages(
     zone_table = const_json_loader[ZONE_TABLE]
     milestone_gates = opening_milestone_gates(stage_table)
     now = int(faketime())
+    sync_special_story_flags(player_data)
     refresh_opening_six_star_milestones(player_data)
     refresh_side_story_entry(player_data, now)
     unlock_mainline_retro_blocks(player_data)
