@@ -5,8 +5,7 @@ from fastapi.responses import JSONResponse
 from ..const.json_const import true, false, null
 from ..const.filepath import CONFIG_JSON, VERSION_JSON, CHARWORD_TABLE
 from ..util.const_json_loader import const_json_loader
-from ..util.player_data import player_data_decorator, char_id_lst, player_data_template
-from ..util.helper import get_char_num_id
+from ..util.player_data import player_data_decorator
 from ..util.battle_log_logger import log_battle_log_if_necessary
 from ..util.faketime import faketime
 from ..util.opening_archive_battles import finish_opening_paradox, start_opening_paradox
@@ -227,29 +226,45 @@ async def charBuild_changeCharSkin(player_data, request: Request):
 @player_data_decorator
 async def charBuild_batchSetCharVoiceLan(player_data, request: Request):
     request_json = await request.json()
-    target_voice_lan = request_json["voiceLan"]
+    target_voice_lan = request_json.get("voiceLan")
+    if not isinstance(target_voice_lan, str):
+        return {}
 
-    charword_table = const_json_loader[CHARWORD_TABLE]
+    charword_table = const_json_loader[CHARWORD_TABLE]["voiceLangDict"]
+    chars = player_data["troop"]["chars"]
+    entries = list(chars.items()) if isinstance(chars, dict) else list(chars)
 
-    if player_data.is_opening:
-        char_id_set = {char["charId"] for _, char in player_data["troop"]["chars"]}
-    else:
-        char_id_set = set(char_id_lst.copy())
+    # The client sends the operators it wants to change, either as instance ids or
+    # as character ids. An empty list, or a list that covers every owned operator,
+    # is the "all operators" choice.
+    wanted = request_json.get("charList")
+    selected = None
+    if isinstance(wanted, list) and wanted:
+        selected = {str(item) for item in wanted}
 
-    for char_id, voice_lan_obj in charword_table["voiceLangDict"]:
-        if char_id not in char_id_set:
+    def wanted_operator(inst_id, char_id):
+        if selected is None:
+            return True
+        return str(inst_id) in selected or str(char_id) in selected
+
+    applies_to_all = all(wanted_operator(inst_id, char["charId"]) for inst_id, char in entries)
+
+    for inst_id, char in entries:
+        char_id = char["charId"]
+        if not wanted_operator(inst_id, char_id):
             continue
+        if char_id not in charword_table:
+            continue
+        if target_voice_lan not in charword_table[char_id]["dict"]:
+            # The operator has no such voice, so its own setting stays.
+            continue
+        char["voiceLan"] = target_voice_lan
 
-        char_num_id = get_char_num_id(char_id)
-
-        if target_voice_lan in voice_lan_obj["dict"]:
-            voice_lan = target_voice_lan
-        else:
-            voice_lan = player_data_template["troop"]["chars"][str(char_num_id)][
-                "voiceLan"
-            ]
-
-        player_data["troop"]["chars"][str(char_num_id)]["voiceLan"] = voice_lan
+    if applies_to_all:
+        # The operators the account does not own follow the global voice.
+        status = player_data["status"]
+        if "globalVoiceLan" in status:
+            status["globalVoiceLan"] = target_voice_lan
 
     response = {}
     return response
