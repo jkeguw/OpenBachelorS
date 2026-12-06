@@ -10,7 +10,7 @@ import json
 import logging
 import os
 
-from ..const.filepath import STAGE_TABLE, STORY_TABLE
+from ..const.filepath import STAGE_TABLE, STORY_TABLE, TMPL_JSON
 from .const_json_loader import const_json_loader
 from .opening_equipment import opening_battle_stats
 
@@ -466,3 +466,116 @@ def opening_special_story_ready(player_data, config):
         if key_item is not None and not _has_item(player_data, key_item):
             return False
     return True
+
+
+def _special_story_stages():
+    """Every special story stage of the stage table."""
+    stages = const_json_loader[STAGE_TABLE]["stages"]
+    return {
+        stage_id: config
+        for stage_id, config in stages
+        if config["stageType"] == "SPECIAL_STORY"
+    }
+
+
+_OFFICIAL_LEVELS = None
+
+
+def _official_levels():
+    """The records the official template ships for the special story stages."""
+    global _OFFICIAL_LEVELS
+    if _OFFICIAL_LEVELS is None:
+        template = const_json_loader[TMPL_JSON].copy()
+        levels = template.get("dungeon", {}).get("cowLevel") or {}
+        _OFFICIAL_LEVELS = {
+            stage_id: record
+            for stage_id, record in levels.items()
+            if isinstance(record, dict)
+        }
+    return _OFFICIAL_LEVELS
+
+
+def _unmet_value(condition):
+    """The progress of a condition that does not hold yet."""
+    if condition["template"] == "ReadStorySome":
+        params = [param for param in _values(condition["unlockParam"])]
+        target = int(params[1]) if len(params) > 1 else 1
+        return [0, target]
+    return False
+
+
+def special_story_levels_template():
+    """The special story records a fresh account starts out with.
+
+    The client reads the unlock progress of a hidden stage from
+    ``dungeon.cowLevel``. It only shows the stage at all when the record of the
+    stage is there, so every special story stage needs one.
+    """
+    official = _official_levels()
+    levels = {}
+    for stage_id, config in _special_story_stages().items():
+        base = official.get(stage_id) or {}
+        levels[stage_id] = {
+            "id": stage_id,
+            "type": "STAGE",
+            "val": [
+                _unmet_value(condition)
+                for _, condition in config["extraCondition"] or ()
+            ],
+            "fts": base.get("fts", 0),
+            "rts": base.get("rts", 0),
+        }
+    return levels
+
+
+def _condition_progress(player_data, condition):
+    """The progress of one unlock condition, in the shape the client reads.
+
+    A condition that counts something reports ``[value, target]``, every other
+    one reports whether it holds.
+    """
+    template = condition["template"]
+    params = [param for param in _values(condition["unlockParam"])]
+    if template == "ReadStorySome":
+        if len(params) < 2:
+            return False
+        stage_ids = [stage_id for stage_id in params[0].split(";") if stage_id]
+        target = int(params[1])
+        value = sum(1 for stage_id in stage_ids if _story_read(player_data, stage_id))
+        return [min(value, target), target]
+    handler = TEMPLATES.get(template)
+    if handler is None or len(params) < 2:
+        logger.warning("Unknown special story condition %s", template)
+        return False
+    return bool(handler(player_data, params))
+
+
+def sync_special_story_levels(player_data):
+    """Keep the unlock progress of the special story stages up to date.
+
+    The client shows a hidden stage only when ``dungeon.cowLevel`` holds the
+    record of the stage, and it reads how far the unlock conditions came from
+    the same record.
+    """
+    dungeon = player_data["dungeon"]
+    if "cowLevel" not in dungeon:
+        dungeon["cowLevel"] = {}
+    levels = dungeon["cowLevel"]
+    official = _official_levels()
+    for stage_id, config in _special_story_stages().items():
+        if stage_id not in levels:
+            base = official.get(stage_id) or {}
+            levels[stage_id] = {
+                "id": stage_id,
+                "type": "STAGE",
+                "val": [],
+                "fts": base.get("fts", 0),
+                "rts": base.get("rts", 0),
+            }
+        record = levels[stage_id]
+        record["id"] = stage_id
+        record["type"] = "STAGE"
+        record["val"] = [
+            _condition_progress(player_data, condition)
+            for _, condition in config["extraCondition"] or ()
+        ]

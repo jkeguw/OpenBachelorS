@@ -10,6 +10,7 @@ from ..const.filepath import (
 from .const_json_loader import const_json_loader
 from .helper import get_char_num_id
 from .opening_char_forms import build_form_templates, ensure_form_unlock_stages
+from .opening_hidden_stage import special_story_levels_template
 from .opening_mission import initialize_opening_missions
 from .opening_trust import inherited_opening_trust
 
@@ -152,7 +153,9 @@ def build_opening_player_data_template(timestamp):
             "noCostCnt": 0,
         }
     }
-    template["dungeon"]["cowLevel"] = {}
+    # The hidden stages keep their unlock progress in ``dungeon.cowLevel``. The
+    # client only shows a hidden stage when the record of the stage is there.
+    template["dungeon"]["cowLevel"] = special_story_levels_template()
     template["dungeon"]["sixStar"]["stages"] = {}
     for group in template["dungeon"]["sixStar"]["groups"].values():
         group["point"] = 0
