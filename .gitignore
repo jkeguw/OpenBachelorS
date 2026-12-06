@@ -28,3 +28,6 @@ pc-hijack.ps1
 ace-patch.ps1
 pyproject.toml
 poetry.lock
+
+# 本地 AI 助手指令：只在本机使用，不进版本库
+AGENTS.md
