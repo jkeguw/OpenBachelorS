@@ -42,6 +42,10 @@ from .opening_weekly_supply import zone_is_open
 
 
 BATTLE_ATTEMPT_KEY = "opening_battle"
+# A stored attempt only counts as a newer battle when its timestamp is a real
+# time. The client does not always send the time of the battle, and a leftover
+# attempt with a far away timestamp must not block the next battle.
+BATTLE_ATTEMPT_FRESH_SECONDS = 3600
 FAILED = 1
 PASSED = 2
 COMPLETE = 3
@@ -626,6 +630,7 @@ def start_opening_battle(player_data, request_json):
 
     extra = player_data.extra_save.save_obj
     previous = extra.get(BATTLE_ATTEMPT_KEY)
+    timestamp = int(faketime())
     if (
         previous
         and previous["stageId"] == stage_id
@@ -642,10 +647,9 @@ def start_opening_battle(player_data, request_json):
         isinstance(start_ts, int)
         and isinstance(previous_ts, int)
         and start_ts < previous_ts
+        and abs(previous_ts - timestamp) <= BATTLE_ATTEMPT_FRESH_SECONDS
     ):
         return battle_error("A newer battle has already started")
-
-    timestamp = int(faketime())
     activity_id = side_story_stage_activity(stage_id) if isinstance(stage_id, str) else None
     side_story_end = current_side_story_battle_end(activity_id) if activity_id else None
     stage = get_opening_stage(player_data, stage_id, timestamp, side_story_end=side_story_end)
