@@ -190,6 +190,77 @@ def opening_milestone_gates(stage_table):
     }
 
 
+SIX_STAR_MILESTONE_UNLOCK = 0
+SIX_STAR_MILESTONE_FINISH = 1
+SIX_STAR_MILESTONE_CONFIRMED = 2
+
+
+def opening_six_star_milestones(group_id):
+    """The official milestones of one six-star (sandbox simulation) group."""
+    groups = const_json_loader[STAGE_TABLE]["sixStarMilestoneInfo"]
+    return groups[group_id]["milestoneDataList"] if group_id in groups else None
+
+
+def refresh_opening_six_star_milestones(player_data):
+    """Mark the milestones the player already reached as ready to claim.
+
+    The client only offers a milestone once its state says ``FINISH``, so the
+    state has to follow the stored score even when nothing was claimed yet.
+    """
+    groups = player_data["dungeon"]["sixStar"]["groups"]
+    for group_id, group in groups:
+        milestones = opening_six_star_milestones(group_id)
+        if milestones is None:
+            continue
+        point = int(group["point"])
+        rewards = group["rewards"]
+        for _, milestone in milestones:
+            reward_id = milestone["id"]
+            if reward_id not in rewards or point < int(milestone["nodePoint"]):
+                continue
+            entry = rewards[reward_id]
+            state = int(entry["state"]) if "state" in entry else SIX_STAR_MILESTONE_UNLOCK
+            if state < SIX_STAR_MILESTONE_FINISH:
+                entry["state"] = SIX_STAR_MILESTONE_FINISH
+
+
+def confirm_opening_six_star_reward(player_data, group_id, reward_ids):
+    """Pay out the milestones of a six-star group the player already reached.
+
+    Returns ``None`` when the group does not exist, otherwise the granted items.
+    """
+    from .opening_mission import grant_mission_reward
+
+    milestones = opening_six_star_milestones(group_id)
+    if milestones is None:
+        return None
+    groups = player_data["dungeon"]["sixStar"]["groups"]
+    if group_id not in groups:
+        return None
+    group = groups[group_id]
+    rewards = group["rewards"]
+    by_id = {milestone["id"]: milestone for _, milestone in milestones}
+    refresh_opening_six_star_milestones(player_data)
+    items = []
+    for reward_id in reward_ids or ():
+        if reward_id not in by_id or reward_id not in rewards:
+            continue
+        milestone = by_id[reward_id]
+        entry = rewards[reward_id]
+        state = int(entry["state"]) if "state" in entry else SIX_STAR_MILESTONE_UNLOCK
+        if state >= SIX_STAR_MILESTONE_CONFIRMED:
+            continue
+        if int(group["point"]) < int(milestone["nodePoint"]):
+            continue
+        if "rewardList" in milestone:
+            for _, reward in milestone["rewardList"]:
+                grant_mission_reward(player_data, reward, items)
+        entry["state"] = SIX_STAR_MILESTONE_CONFIRMED
+        if milestone["unlockStageId"] is not None:
+            unlock_six_star_stage(player_data, milestone["unlockStageId"])
+    return items
+
+
 def unlock_six_star_stage(player_data, stage_id):
     records = player_data["dungeon"]["sixStar"]["stages"]
     if stage_id not in records:
@@ -226,6 +297,7 @@ def unlock_opening_stages(
     zone_table = const_json_loader[ZONE_TABLE]
     milestone_gates = opening_milestone_gates(stage_table)
     now = int(faketime())
+    refresh_opening_six_star_milestones(player_data)
     refresh_side_story_entry(player_data, now)
     unlock_mainline_retro_blocks(player_data)
     opened_stages = opened_retro_stages(player_data)

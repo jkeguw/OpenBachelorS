@@ -38,6 +38,7 @@ from ..util.opening_quest import (
     BATTLE_ATTEMPT_KEY,
     FAILED,
     battle_error,
+    confirm_opening_six_star_reward,
     edit_opening_stage_runes,
     finish_opening_story_stage,
     settle_opening_battle,
@@ -349,6 +350,24 @@ async def quest_getMainlineRecordRewards(player_data, request: Request):
     if items is None:
         return JSONResponse({"items": [], "playerDataDelta": {"modified": {}, "deleted": {}}})
     return {"items": items}
+
+
+@router.post("/quest/confirmSixStarReward")
+@player_data_decorator
+async def quest_confirmSixStarReward(player_data, request: Request):
+    request_json = await request.json()
+
+    group_id = request_json.get("groupId")
+    reward_ids = request_json.get("rewardIds") or []
+
+    if player_data.is_opening:
+        items = confirm_opening_six_star_reward(player_data, group_id, reward_ids)
+        if items is None:
+            return JSONResponse({"result": 1, "error": "Invalid six star milestone group"})
+        return {"items": items}
+
+    response = {"items": []}
+    return response
 
 
 @router.post("/quest/editStageSixStarTag")
