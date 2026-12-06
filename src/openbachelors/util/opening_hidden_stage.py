@@ -33,6 +33,7 @@ EMPTY_FACT = {
     "aliveEnemies": [],
     "killedEnemies": [],
     "enemyHp": {},
+    "entityIds": [],
 }
 
 
@@ -148,6 +149,32 @@ def _enemy_hp_ratio(stats, enemy_id):
     return None
 
 
+def _battle_entity_ids(stats):
+    """Every character entity the battle reported.
+
+    The operators the player deployed show up in ``charStats``, but an entity
+    that belongs to the map - a scripted character or a trap of the stage - is
+    only reported through the skills it used or through the ``SIMPLE`` counters
+    of ``extraBattleInfo``.
+    """
+    ids = set()
+    triggered = _decoded(stats.get("skillTrigStats"))
+    if isinstance(triggered, list):
+        for row in triggered:
+            key = row.get("Key") if isinstance(row, dict) else None
+            if isinstance(key, dict) and isinstance(key.get("charId"), str):
+                ids.add(key["charId"])
+    info = _decoded(stats.get("extraBattleInfo"))
+    if isinstance(info, dict):
+        for key in info:
+            if not isinstance(key, str) or not key.startswith("SIMPLE,"):
+                continue
+            parts = key.split(",")
+            if len(parts) > 1 and parts[1]:
+                ids.add(parts[1])
+    return ids
+
+
 def _facts(player_data):
     store = player_data.extra_save.save_obj.setdefault(HIDDEN_STAGE_FACTS, {})
     return store if isinstance(store, dict) else {}
@@ -225,6 +252,7 @@ def record_hidden_stage_facts(player_data, stage_id, complete_state, summary):
         if ratio is not None:
             enemy_hp[enemy_id] = ratio
 
+    entity_ids = set(chars) | _battle_entity_ids(stats)
     entry = _fact(player_data, stage_id)
     if complete_state < entry["state"]:
         return
@@ -236,6 +264,7 @@ def record_hidden_stage_facts(player_data, stage_id, complete_state, summary):
         "aliveEnemies": sorted(alive_enemies),
         "killedEnemies": sorted(killed),
         "enemyHp": enemy_hp,
+        "entityIds": sorted(entity_ids),
     }
 
 
@@ -394,7 +423,8 @@ def _pass_stage_with_char_alive(player_data, params):
     """A stage cleared while every listed operator, trap or token survived.
 
     Only a death disproves survival: a trap that is never destroyed is not
-    reported in ``charStats`` at all.
+    reported in ``charStats`` at all. An entity that belongs to the map is not
+    reported there either, but it shows up through the skills it used.
     """
     fact = _fact(player_data, params[1])
     if fact["state"] < int(params[0]):
@@ -402,7 +432,7 @@ def _pass_stage_with_char_alive(player_data, params):
     for entity_id in params[2:]:
         if entity_id in fact["deadChars"]:
             return False
-        if entity_id.startswith("char_") and entity_id not in fact["chars"]:
+        if entity_id not in fact["entityIds"]:
             return False
     return True
 
