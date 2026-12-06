@@ -415,7 +415,7 @@ async def quest_getCowLevelReward(player_data, request: Request):
 
 
 @router.post("/quest/editStageSixStarTag")
-
+@router.post("/quest/editStageSixStarTag6")
 @player_data_decorator
 async def quest_editStageSixStarTag(player_data, request: Request):
     request_json = await request.json()

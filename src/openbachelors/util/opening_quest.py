@@ -258,6 +258,21 @@ def opening_six_star_allowed_runes(stage):
     return allowed
 
 
+def opening_six_star_default_runes(stage):
+    """The runes a cleared six-star stage carries in the official data.
+
+    The official account data holds the first rune of both groups for every
+    stage it cleared, so a stage without a selection of the player falls back
+    to them.
+    """
+    runes = []
+    for field, _ in SIX_STAR_RUNE_FIELDS:
+        values = _opening_six_star_values(stage[field])
+        if values:
+            runes.append(values[0])
+    return runes
+
+
 def refresh_opening_six_star_points(player_data):
     """Recompute every six-star group score from the finished rune levels.
 
@@ -997,19 +1012,64 @@ def settle_opening_six_star(player_data, stage_config, complete_state, attempt):
     before = int(groups[group_id]["point"])
     unlock_six_star_stage(player_data, stage_id)
     record = player_data["dungeon"]["sixStar"]["stages"][stage_id]
+    # Keep the runes of the battle for the stage view, but never drop the
+    # selection of the player because the client sent an empty list.
     runes = attempt.get("sixStarTags")
-    if runes is not None:
-        # Keep the stored selection in step with what the battle actually used.
+    if runes:
         allowed = opening_six_star_allowed_runes(stage_config)
-        record["tagSelected"] = [rune for rune in runes if rune in allowed]
-    else:
-        selected = record["tagSelected"] if "tagSelected" in record else []
-        runes = _opening_six_star_values(selected)
-    level = opening_six_star_rune_level(stage_config, runes)
+        selected = [rune for rune in runes if rune in allowed]
+        if selected:
+            record["tagSelected"] = selected
+    if "tagSelected" not in record or not record["tagSelected"]:
+        record["tagSelected"] = opening_six_star_default_runes(stage_config)
+    # A cleared six-star stage is worth the full score of its group. The
+    # official account data holds two points for every stage it cleared, and
+    # the milestones of the chapters are built on that score.
+    level = SIX_STAR_TAG_FINISH_LEVEL2 if complete_state == COMPLETE else SIX_STAR_TAG_FINISH_LEVEL1
+    level = max(
+        level,
+        opening_six_star_rune_level(stage_config, _opening_six_star_values(record["tagSelected"])),
+    )
     if level > int(record["tagFinish"]):
         record["tagFinish"] = level
     refresh_opening_six_star_points(player_data)
     return {"groupId": group_id, "before": before, "after": int(groups[group_id]["point"])}
+
+
+def backfill_opening_six_star_scores(player_data):
+    """Give the six-star stages the player already cleared their score.
+
+    The score of a six-star stage was never written, so every stage the player
+    had beaten counted as nothing and no milestone of the chapter could be
+    reached.
+    """
+    stages = player_data["dungeon"]["stages"]
+    records = player_data["dungeon"]["sixStar"]["stages"]
+    stage_table = const_json_loader[STAGE_TABLE]["stages"]
+    changed = False
+    for stage_id, record in stages:
+        if stage_id not in stage_table:
+            continue
+        config = stage_table[stage_id]
+        if config["difficulty"] != "SIX_STAR":
+            continue
+        state = int(record["state"]) if "state" in record else 0
+        if state < PASSED:
+            continue
+        if opening_six_star_group_of_stage(stage_id) is None:
+            continue
+        unlock_six_star_stage(player_data, stage_id)
+        six_star = records[stage_id]
+        level = SIX_STAR_TAG_FINISH_LEVEL2 if state >= COMPLETE else SIX_STAR_TAG_FINISH_LEVEL1
+        if int(six_star["tagFinish"]) < level:
+            six_star["tagFinish"] = level
+            changed = True
+        if "tagSelected" not in six_star or not six_star["tagSelected"]:
+            six_star["tagSelected"] = opening_six_star_default_runes(config)
+            changed = True
+    if changed:
+        refresh_opening_six_star_milestones(player_data)
+    return changed
 
 
 def settle_opening_battle(player_data, summary):

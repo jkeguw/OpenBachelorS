@@ -433,6 +433,18 @@ def _fix_mainline_clue_states(player_data, _timestamp):
         state["state"][clue_id] = CLUE_UNLOCKED
 
 
+def _backfill_opening_six_star_scores(player_data, _timestamp):
+    """Score the six-star stages the player cleared before.
+
+    The score of a cleared six-star stage was never written, so the whole
+    score of a chapter stayed at zero and none of its milestones could be
+    reached.
+    """
+    from .opening_quest import backfill_opening_six_star_scores
+
+    backfill_opening_six_star_scores(player_data)
+
+
 # The profile marker is the number of migrations applied. Append new entries.
 OPENING_PROFILE_MIGRATIONS = (
     _backfill_opening_cosmetics,
@@ -456,6 +468,7 @@ OPENING_PROFILE_MIGRATIONS = (
     _restore_opening_mainline_modes,
     _move_mission_archive_to_char_voice_record,
     _fix_mainline_clue_states,
+    _backfill_opening_six_star_scores,
 )
 
 
