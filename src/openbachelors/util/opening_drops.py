@@ -20,6 +20,8 @@ DROP_CHANNELS = {
     "NORMAL": "rewards",
     "ADDITIONAL": "additionalRewards",
     "SPECIAL": "unusualRewards",
+    # The official tables carry no condition for these drops, so they always pay.
+    "CONDITION_DROP": "rewards",
 }
 STATUS_REWARD_FIELDS = {
     "GOLD": "gold",
@@ -54,6 +56,12 @@ def grant_battle_item(player_data, item):
     elif item_type in ("MATERIAL", "CARD_EXP"):
         inventory = player_data["inventory"]
         inventory[item_id] = count + (inventory[item_id] if item_id in inventory else 0)
+    elif item_type == "PLOT_ITEM":
+        # Plot items are one of a kind mementos, so a repeat clear never stacks them.
+        inventory = player_data["inventory"]
+        if inventory[item_id] if item_id in inventory else 0:
+            return False
+        inventory[item_id] = count
     elif item_type == "FURN":
         furniture = player_data["building"]["furniture"]
         if item_id in furniture:

@@ -12,6 +12,10 @@ from .opening_drops import (
     repeatable_battle_drops,
     scaled_drop_count,
 )
+from .opening_hidden_stage import (
+    opening_special_story_ready,
+    record_hidden_stage_facts,
+)
 from .opening_profile_cosmetics import COSMETIC_TYPES
 from .opening_retro import (
     available_retro_stages,
@@ -379,7 +383,16 @@ def unlock_opening_stages(
         side_story = is_side_story_stage(stage_id)
         if side_story and (not side_story_can_enter(player_data) or not side_story_stage_is_open(config, now)):
             continue
-        if stage_id in retro_stages and not side_story:
+        special_story = config["stageType"] == "SPECIAL_STORY"
+        if special_story:
+            # A hidden stage hangs off its source stage and adds its own conditions.
+            conditions = [
+                ((condition["stageId"],), condition["completeState"])
+                for _, condition in config["unlockCondition"]
+            ]
+            if not conditions or not opening_special_story_ready(player_data, config):
+                continue
+        elif stage_id in retro_stages and not side_story:
             config = retro_stages[stage_id]
             conditions = [
                 ((condition["stageId"],), condition["completeState"])
@@ -392,7 +405,8 @@ def unlock_opening_stages(
             if not conditions:
                 continue
         if (
-            stage_id not in milestone_gates
+            not special_story
+            and stage_id not in milestone_gates
             and cleared_stage_id is not None
             and conditions
             and not any(
@@ -1028,6 +1042,8 @@ def settle_opening_battle(player_data, summary):
         netAp=ap_cost * battle_times,
         killCnt=summary.get("killCnt", 0),
     )
+    # The hidden stages of a source stage read what this battle proved.
+    record_hidden_stage_facts(player_data, stage_id, complete_state, summary)
     award_battle_rewards(
         player_data, stage_config, complete_state, response, timestamp, battle_times
     )

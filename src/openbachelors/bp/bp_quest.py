@@ -101,11 +101,11 @@ def opening_battle_finish(player_data, request_json):
         summary = decode_battle_log(player_data, data)
     except ValueError:
         return battle_error("Invalid battle result")
+    if "battleData" not in summary and "battleData" in request_json:
+        summary["battleData"] = request_json["battleData"]
     response = settle_opening_battle(player_data, summary)
     if response["result"] == 0:
         attempt = player_data.extra_save.save_obj[BATTLE_ATTEMPT_KEY]
-        if "battleData" not in summary and "battleData" in request_json:
-            summary["battleData"] = request_json["battleData"]
         if not attempt["practice"]:
             record_opening_enemy_encounters(player_data, attempt["stageId"], summary)
         trust_changed = award_opening_battle_trust(player_data, attempt, summary)

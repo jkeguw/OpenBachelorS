@@ -30,6 +30,7 @@ from ..util.opening_equipment import initialize_opening_equipment, refresh_openi
 from ..util.opening_story_review import refresh_opening_story_review
 from ..util.opening_guide import refresh_opening_guide_progress
 from ..util.opening_handbook import refresh_opening_handbook_medals
+from ..util.opening_hidden_stage import recover_hidden_stage_facts
 from ..util.opening_medals import refresh_opening_medal_progress, set_opening_medal_progress
 from ..util.opening_mission import OPENING_COUNTERS, refresh_opening_missions
 from ..util.opening_profile_cosmetics import grant_opening_cosmetic
@@ -113,6 +114,7 @@ async def account_syncData(request: Request):
         refresh_opening_recal_rune(player_data, t)
         refresh_opening_cash_progress(player_data)
         refresh_contract_wallet(player_data, t)
+        recover_hidden_stage_facts(player_data)
         unlock_opening_stages(player_data)
         sync_opening_linked_stage_clears(player_data, t)
         refresh_opening_story_review(player_data, t)
