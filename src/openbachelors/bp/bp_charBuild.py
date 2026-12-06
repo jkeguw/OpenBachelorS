@@ -185,15 +185,45 @@ async def charBuild_upgradeEquipment(player_data, request: Request):
     return {"result": 0}
 
 
+def resolve_owned_operators(player_data, identifiers):
+    """Find the owned operators a request names.
+
+    The client names an operator either by its instance id or by its character
+    id, and it may name one the account does not own.
+    """
+    chars = player_data["troop"]["chars"]
+    entries = list(chars.items()) if isinstance(chars, dict) else list(chars)
+    by_instance = {}
+    by_character = {}
+    for inst_id, char in entries:
+        by_instance[str(inst_id)] = char
+        if char["charId"] not in by_character:
+            by_character[char["charId"]] = char
+
+    found = []
+    for identifier in identifiers:
+        key = str(identifier)
+        char = by_instance.get(key)
+        if char is None:
+            char = by_character.get(key)
+        if char is not None:
+            found.append(char)
+    return found
+
+
 @router.post("/charBuild/setCharVoiceLan")
 @player_data_decorator
 async def charBuild_setCharVoiceLan(player_data, request: Request):
     request_json = await request.json()
+    voice_lan = request_json.get("voiceLan")
+    if not isinstance(voice_lan, str):
+        return {}
+    char_list = request_json.get("charList")
+    if not isinstance(char_list, list):
+        char_list = []
 
-    for char_num_id in request_json["charList"]:
-        player_data["troop"]["chars"][str(char_num_id)]["voiceLan"] = request_json[
-            "voiceLan"
-        ]
+    for char in resolve_owned_operators(player_data, char_list):
+        char["voiceLan"] = voice_lan
 
     response = {}
     return response
