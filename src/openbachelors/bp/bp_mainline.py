@@ -13,6 +13,7 @@ from ..util.opening_explore import (
     explore_settle_game,
 )
 from ..util.opening_mission_archive import (
+    MISSION_ARCHIVE_TOPIC,
     claim_mission_archive_node,
     enter_mission_archive,
 )
@@ -52,12 +53,13 @@ async def _body(request):
 @router.post("/mainline/enterCharVoiceRecord")
 @player_data_decorator
 async def mainline_enterCharVoiceRecord(player_data, request: Request):
-    await _body(request)
+    payload = await _body(request)
 
-    items = enter_mission_archive(player_data)
+    topic_id = _first(payload, ("topicId", "topic"))
+    items = enter_mission_archive(player_data, topic_id) if isinstance(topic_id, str) else None
     if items is None:
         return {"result": 1, "error": "The archive is not available"}
-    return {"result": 0, **_rewards(items)}
+    return {"result": 0, "topicId": topic_id, **_rewards(items)}
 
 
 @router.post("/mainline/confirmCharVoiceRecordReward")
@@ -65,14 +67,17 @@ async def mainline_enterCharVoiceRecord(player_data, request: Request):
 async def mainline_confirmCharVoiceRecordReward(player_data, request: Request):
     payload = await _body(request)
 
+    topic_id = _first(payload, ("topicId", "topic"))
     node_id = _first(payload, ("nodeId", "id", "node"))
     if not isinstance(node_id, str):
         return {"result": 1, "error": "Unknown archive node"}
+    if not isinstance(topic_id, str):
+        topic_id = MISSION_ARCHIVE_TOPIC
 
-    items = claim_mission_archive_node(player_data, node_id)
+    items = claim_mission_archive_node(player_data, node_id, topic_id)
     if items is None:
         return {"result": 1, "error": "The archive node is still locked"}
-    return {"result": 0, "nodeId": node_id, **_rewards(items)}
+    return {"result": 0, "topicId": topic_id, "nodeId": node_id, **_rewards(items)}
 
 
 @router.post("/explore/selectInitGroup")

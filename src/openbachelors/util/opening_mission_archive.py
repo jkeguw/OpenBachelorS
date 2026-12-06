@@ -30,10 +30,10 @@ STAGE_WATCHED = 2
 _STAGE_CODE_CACHE = {}
 
 
-def mission_archive_table():
-    """The official description of the archive of Episode 14."""
+def mission_archive_table(topic_id=MISSION_ARCHIVE_TOPIC):
+    """The official description of one sealed archive."""
     archives = const_json_loader[ACTIVITY_TABLE]["missionArchives"].copy()
-    return archives.get(MISSION_ARCHIVE_TOPIC)
+    return archives.get(topic_id)
 
 
 def stage_id_by_code(code):
@@ -73,19 +73,19 @@ def archive_entry_stage(table):
     return None
 
 
-def archive_topic(player_data):
+def archive_topic(player_data, topic_id=MISSION_ARCHIVE_TOPIC):
     """The archive state of the player, created when the save misses it."""
     mainline = player_data["mainline"]
     if "missionArchive" not in mainline:
         mainline["missionArchive"] = {}
     archive = mainline["missionArchive"]
-    if MISSION_ARCHIVE_TOPIC not in archive:
-        archive[MISSION_ARCHIVE_TOPIC] = {
+    if topic_id not in archive:
+        archive[topic_id] = {
             "entryOpen": False,
             "entryRewardClaimed": False,
             "nodes": {},
         }
-    topic = archive[MISSION_ARCHIVE_TOPIC]
+    topic = archive[topic_id]
     for key, value in (
         ("entryOpen", False),
         ("entryRewardClaimed", False),
@@ -96,9 +96,9 @@ def archive_topic(player_data):
     return topic
 
 
-def archive_node_state(player_data, node_id):
+def archive_node_state(player_data, node_id, topic_id=MISSION_ARCHIVE_TOPIC):
     """The state of a node of the archive."""
-    nodes = archive_topic(player_data)["nodes"]
+    nodes = archive_topic(player_data, topic_id)["nodes"]
     return nodes[node_id] if node_id in nodes else NODE_LOCKED
 
 
@@ -119,13 +119,13 @@ def _node_unlocked(player_data, node):
     return False
 
 
-def refresh_mission_archive(player_data):
+def refresh_mission_archive(player_data, topic_id=MISSION_ARCHIVE_TOPIC):
     """Unlock the archive nodes whose condition is met."""
-    table = mission_archive_table()
+    table = mission_archive_table(topic_id)
     if table is None:
         return False
 
-    topic = archive_topic(player_data)
+    topic = archive_topic(player_data, topic_id)
     nodes = topic["nodes"]
     for node in table["nodes"]:
         node_id = node["nodeId"]
@@ -140,12 +140,12 @@ def refresh_mission_archive(player_data):
     return True
 
 
-def enter_mission_archive(player_data):
+def enter_mission_archive(player_data, topic_id=MISSION_ARCHIVE_TOPIC):
     """Open the archive and pay out the reward of the first visit."""
-    if not refresh_mission_archive(player_data):
+    if not refresh_mission_archive(player_data, topic_id):
         return None
 
-    topic = archive_topic(player_data)
+    topic = archive_topic(player_data, topic_id)
     if not topic["entryOpen"]:
         return []
 
@@ -166,17 +166,17 @@ def enter_mission_archive(player_data):
     return items
 
 
-def claim_mission_archive_node(player_data, node_id):
+def claim_mission_archive_node(player_data, node_id, topic_id=MISSION_ARCHIVE_TOPIC):
     """Pay out the reward of an unlocked archive node."""
-    table = mission_archive_table()
-    if table is None or not refresh_mission_archive(player_data):
+    table = mission_archive_table(topic_id)
+    if table is None or not refresh_mission_archive(player_data, topic_id):
         return None
     if node_id not in {node["nodeId"] for node in table["nodes"]}:
         return None
 
-    topic = archive_topic(player_data)
+    topic = archive_topic(player_data, topic_id)
     nodes = topic["nodes"]
-    if archive_node_state(player_data, node_id) != NODE_UNLOCKED:
+    if archive_node_state(player_data, node_id, topic_id) != NODE_UNLOCKED:
         return None
 
     items = []
