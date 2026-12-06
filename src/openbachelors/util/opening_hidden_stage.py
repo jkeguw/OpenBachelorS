@@ -29,6 +29,7 @@ EMPTY_FACT = {
     "state": 0,
     "chars": [],
     "aliveChars": [],
+    "deadChars": [],
     "aliveEnemies": [],
     "killedEnemies": [],
     "enemyHp": {},
@@ -118,7 +119,21 @@ def _enemy_snapshots(stats, enemy_id):
 
 
 def _enemy_hp_ratio(stats, enemy_id):
-    """The health ratio an enemy had when the battle was last observed."""
+    """The health ratio an enemy had when the battle ended.
+
+    A real battle reports it through ``extraBattleInfo`` as an
+    ``ATTRIBUTE,<enemyId>,HP_RATIO,<ratio>`` key; the snapshot list of
+    ``enemyAdvancedStats`` is only a fallback for battles that fill it in.
+    """
+    info = _decoded(stats.get("extraBattleInfo"))
+    if isinstance(info, dict):
+        prefix = "ATTRIBUTE,%s,HP_RATIO," % enemy_id
+        reported = [key[len(prefix):] for key in info if isinstance(key, str) and key.startswith(prefix)]
+        for text in reversed(reported):
+            try:
+                return float(text)
+            except ValueError:
+                continue
     snapshots = _enemy_snapshots(stats, enemy_id)
     if not snapshots:
         return None
@@ -183,13 +198,17 @@ def record_hidden_stage_facts(player_data, stage_id, complete_state, summary):
     chars = set(_entity_ids(char_rows, "charId"))
     deployed = _decoded(stats.get("charList"))
     if isinstance(deployed, dict):
-        chars.update(key for key in deployed if isinstance(key, str))
+        # ``charList`` is keyed by instance id, which is a plain number, while
+        # only the entries that already carry an entity id are of any use here.
+        chars.update(key for key in deployed if isinstance(key, str) and "_" in key)
 
-    alive_chars = {
+    # Traps and tokens are counted as characters, and a trap that was never
+    # destroyed is not reported at all, so only a death disproves survival.
+    dead_chars = {
         char_id for char_id in chars
-        if _counter_total(char_rows, "charId", char_id, CHAR_COUNTERS, "SPAWN") > 0
-        and _counter_total(char_rows, "charId", char_id, CHAR_COUNTERS, "DEAD") == 0
+        if _counter_total(char_rows, "charId", char_id, CHAR_COUNTERS, "DEAD") > 0
     }
+    alive_chars = chars - dead_chars
     enemy_ids = _entity_ids(enemy_rows, "enemyId")
     killed = {
         enemy_id for enemy_id in enemy_ids
@@ -201,7 +220,7 @@ def record_hidden_stage_facts(player_data, stage_id, complete_state, summary):
         and enemy_id not in killed
     }
     enemy_hp = {}
-    for enemy_id in alive_enemies:
+    for enemy_id in enemy_ids:
         ratio = _enemy_hp_ratio(stats, enemy_id)
         if ratio is not None:
             enemy_hp[enemy_id] = ratio
@@ -213,6 +232,7 @@ def record_hidden_stage_facts(player_data, stage_id, complete_state, summary):
         "state": complete_state,
         "chars": sorted(chars),
         "aliveChars": sorted(alive_chars),
+        "deadChars": sorted(dead_chars),
         "aliveEnemies": sorted(alive_enemies),
         "killedEnemies": sorted(killed),
         "enemyHp": enemy_hp,
@@ -267,6 +287,7 @@ def recover_hidden_stage_facts(player_data):
             "state": stages[stage_id]["state"],
             "chars": sorted(chars),
             "aliveChars": sorted(chars),
+            "deadChars": [],
             "aliveEnemies": [],
             "killedEnemies": [],
             "enemyHp": {},
@@ -337,15 +358,30 @@ def _pass_stage_with_enemy_alive(player_data, params):
 
 
 def _pass_stage_with_char_alive(player_data, params):
+    """A stage cleared while every listed operator, trap or token survived.
+
+    Only a death disproves survival: a trap that is never destroyed is not
+    reported in ``charStats`` at all.
+    """
     fact = _fact(player_data, params[1])
-    if fact["state"] < int(params[0]) or params[2] not in fact["aliveChars"]:
+    if fact["state"] < int(params[0]):
         return False
-    return all(extra in fact["aliveEnemies"] for extra in params[3:])
+    for entity_id in params[2:]:
+        if entity_id in fact["deadChars"]:
+            return False
+        if entity_id.startswith("char_") and entity_id not in fact["chars"]:
+            return False
+    return True
 
 
 def _pass_stage_with_enemy_hp(player_data, params):
+    """A stage cleared while one enemy still had a health ratio to report.
+
+    The ratio is the only criterion: an enemy can be counted as ``HP_ZERO`` and
+    still carry the ratio the client reports for it, as a scripted death does.
+    """
     fact = _fact(player_data, params[1])
-    if fact["state"] < int(params[0]) or params[2] in fact["killedEnemies"]:
+    if fact["state"] < int(params[0]):
         return False
     ratio = fact["enemyHp"].get(params[2])
     return ratio is not None and ratio >= float(params[3])
