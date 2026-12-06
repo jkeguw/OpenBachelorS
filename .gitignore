@@ -17,3 +17,14 @@ aria2c.exe
 # update-server.ps1 生成的本地改动补丁与本地提交补丁
 local-changes.patch
 local-commits-*/
+# 本地部署脚本：只在本机使用，必须保持未跟踪
+update-server.ps1
+start-all.ps1
+start-pc-client.ps1
+start-server.cmd
+import-save.ps1
+launch-client.ps1
+pc-hijack.ps1
+ace-patch.ps1
+pyproject.toml
+poetry.lock
