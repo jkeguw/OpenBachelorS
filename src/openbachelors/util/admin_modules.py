@@ -54,6 +54,29 @@ def missions_of(definition):
     return [mission_id for _, mission_id in missions]
 
 
+def module_requirement(definition):
+    """The evolve phase and the level an operator needs before a module unlocks."""
+    phase = definition["unlockEvolvePhase"] if "unlockEvolvePhase" in definition else None
+    level = definition["unlockLevel"] if "unlockLevel" in definition else None
+    try:
+        return int(str(phase)[-1]), int(level)
+    except (TypeError, ValueError, IndexError):
+        return None
+
+
+def module_unlockable(char, definition):
+    """Whether the operator reached the phase and the level the module asks for.
+
+    The client only applies the module and its trait once the operator is that
+    far, so unlocking a module below the requirement leaves it without effect.
+    """
+    requirement = module_requirement(definition)
+    if requirement is None:
+        return True
+    have = (int(char.get("evolvePhase", 0) or 0), int(char.get("level", 0) or 0))
+    return have >= requirement
+
+
 def slot_state(slots, equip_id):
     """The stored ``locked``/``level`` of one module slot."""
     if equip_id not in slots:
@@ -75,11 +98,12 @@ def plain_forms(char):
     return [(char_id, char)] if char_id else []
 
 
-def plan_character(char, level=None):
+def plan_character(char, level=None, skipped=None):
     """The module writes one operator needs.
 
     The plan is derived from plain save data, so the merged view only receives
-    the entries that really change.
+    the entries that really change. The ids of the modules the operator is not
+    allowed to unlock yet are appended to ``skipped``.
     """
     definitions = _table()["equipDict"]
     plans = []
@@ -93,6 +117,10 @@ def plan_character(char, level=None):
             if equip_id not in definitions:
                 continue
             definition = definitions[equip_id]
+            if not module_unlockable(char, definition):
+                if skipped is not None:
+                    skipped.append(equip_id)
+                continue
             top = max_level_of(definition)
             locked, previous = slot_state(slots, equip_id)
             if level is None:
@@ -166,6 +194,7 @@ def unlock_profile_modules(profile, level=None):
         "unlocked": 0,
         "upgraded": 0,
         "written": 0,
+        "skipped": 0,
         "missions": {},
     }
     snapshot = profile_view(profile).copy()
@@ -174,11 +203,12 @@ def unlock_profile_modules(profile, level=None):
     chars_view = view["troop"]["chars"]
     definitions = _table()["equipDict"]
     rules = _table()["missionList"]
+    skipped = []
     for inst_id, char in chars.items():
         phase = char.get("evolvePhase", 0)
         if int(phase) < MIN_EVOLVE_PHASE:
             continue
-        plans = plan_character(char, level)
+        plans = plan_character(char, level, skipped)
         if not plans:
             continue
         summary["characters"] += 1
@@ -194,6 +224,7 @@ def unlock_profile_modules(profile, level=None):
             continue
         if apply_character(chars_view[inst_id], char, plans, summary):
             summary["changedCharacters"] += 1
+    summary["skipped"] = len(set(skipped))
     return summary
 
 
@@ -234,6 +265,7 @@ def module_status(profile):
         "unlocked": 0,
         "maxed": 0,
         "locked": 0,
+        "blocked": 0,
     }
     snapshot = profile_view(profile).copy()
     chars = (snapshot.get("troop") or {}).get("chars") or {}
@@ -253,6 +285,8 @@ def module_status(profile):
                 if equip_id not in definitions:
                     continue
                 status["modules"] += 1
+                if not module_unlockable(char, definitions[equip_id]):
+                    status["blocked"] += 1
                 locked, level = slot_state(slots, equip_id)
                 if locked == 0:
                     status["unlocked"] += 1

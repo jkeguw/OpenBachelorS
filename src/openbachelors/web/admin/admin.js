@@ -615,9 +615,11 @@ function modulePath(target) {
 }
 
 function moduleSummary(modules) {
+  const blocked = modules.blocked || 0;
   return "模组：" + modules.unlocked + " / " + modules.modules + " 已解锁（满级 "
     + modules.maxed + "），待解锁 " + modules.locked + "。覆盖 " + modules.characters
-    + " 名精英化干员、" + modules.forms + " 个形态。";
+    + " 名精英化干员、" + modules.forms + " 个形态。"
+    + (blocked ? "其中 " + blocked + " 个未达到解锁所需的等级，不会解锁。" : "");
 }
 
 async function loadModuleStatus() {
@@ -774,6 +776,7 @@ el("unlock-modules").addEventListener("click", async () => {
   const label = identityPlayer.selectedOptions[0].text;
   if (!window.confirm("为「" + label + "」解锁全部模组？\n\n"
     + "所有精英化干员的模组会解锁到各自最高等级并装配，模组目标同时标记完成。"
+    + "干员等级未达到模组要求的模组会被跳过。"
     + "操作前会备份存档。")) return;
   identityPlayer.disabled = true;
   enableIdentity(false);
@@ -781,11 +784,13 @@ el("unlock-modules").addEventListener("click", async () => {
   try {
     const result = await api(modulePath(target) + "/unlock", "POST", {});
     const { modules } = await api(modulePath(target));
+    const skipped = result.skipped
+      ? "跳过 " + result.skipped + " 个未达等级要求的模组。" : "";
     const done = result.backup
       ? "已解锁 " + result.unlocked + " 个模组，升级 " + result.upgraded + " 个，完成 "
         + result.missionCount + " 条模组目标，涉及 " + result.changedCharacters + " 名干员。"
-        + "重新进入游戏即可看到。原存档备份 " + result.backup
-      : "所有模组已是最高等级，无需处理。";
+        + skipped + "重新进入游戏即可看到。原存档备份 " + result.backup
+      : "所有可解锁的模组已是最高等级，无需处理。" + skipped;
     note("module-status", done + " " + moduleSummary(modules));
     loadRoster();
   } catch (error) {
