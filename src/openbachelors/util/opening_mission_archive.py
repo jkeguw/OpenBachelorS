@@ -1,9 +1,13 @@
 """The sealed archive (尘封密室) of Episode 14.
 
 The client keeps the state of the archive inside the player data under
-`mainline.missionArchive`. Every node of the archive is unlocked by a
+`mainline.charVoiceRecord`. Every node of the archive is unlocked by a
 condition of the mainline and pays out the token of the Episode 14 operator.
 The first visit of the archive pays out the operator itself.
+
+The key names are the ones the client reads, not the names of the properties
+of the class it parses them into: the client looks for `charVoiceRecord`,
+`isOpen` and `confirmEnterReward`.
 
 The official table describes the condition of every node in a text, so the
 conditions are read from that text instead of being written down again.
@@ -19,6 +23,12 @@ from .opening_quest import has_cleared_opening_stage
 
 
 MISSION_ARCHIVE_TOPIC = "mission_archive_main_14"
+# The key of the player data the client reads the archive from.
+ARCHIVE_STATE_KEY = "charVoiceRecord"
+# The keys of one archive inside it.
+ARCHIVE_OPEN_KEY = "isOpen"
+ARCHIVE_ENTRY_REWARD_KEY = "confirmEnterReward"
+ARCHIVE_NODES_KEY = "nodes"
 # The operator behind the Episode 14 theme and the token of her promise.
 ARCHIVE_ENTRY_REWARD = {"id": "char_4134_cetsyr", "count": 1, "type": "CHAR"}
 ARCHIVE_NODE_REWARD = {"id": "p_char_4134_cetsyr", "count": 1, "type": "MATERIAL"}
@@ -76,20 +86,20 @@ def archive_entry_stage(table):
 def archive_topic(player_data, topic_id=MISSION_ARCHIVE_TOPIC):
     """The archive state of the player, created when the save misses it."""
     mainline = player_data["mainline"]
-    if "missionArchive" not in mainline:
-        mainline["missionArchive"] = {}
-    archive = mainline["missionArchive"]
+    if ARCHIVE_STATE_KEY not in mainline:
+        mainline[ARCHIVE_STATE_KEY] = {}
+    archive = mainline[ARCHIVE_STATE_KEY]
     if topic_id not in archive:
         archive[topic_id] = {
-            "entryOpen": False,
-            "entryRewardClaimed": False,
-            "nodes": {},
+            ARCHIVE_OPEN_KEY: False,
+            ARCHIVE_ENTRY_REWARD_KEY: False,
+            ARCHIVE_NODES_KEY: {},
         }
     topic = archive[topic_id]
     for key, value in (
-        ("entryOpen", False),
-        ("entryRewardClaimed", False),
-        ("nodes", {}),
+        (ARCHIVE_OPEN_KEY, False),
+        (ARCHIVE_ENTRY_REWARD_KEY, False),
+        (ARCHIVE_NODES_KEY, {}),
     ):
         if key not in topic:
             topic[key] = value
@@ -126,7 +136,7 @@ def refresh_mission_archive(player_data, topic_id=MISSION_ARCHIVE_TOPIC):
         return False
 
     topic = archive_topic(player_data, topic_id)
-    nodes = topic["nodes"]
+    nodes = topic[ARCHIVE_NODES_KEY]
     for node in table["nodes"]:
         node_id = node["nodeId"]
         state = nodes[node_id] if node_id in nodes else NODE_LOCKED
@@ -136,7 +146,7 @@ def refresh_mission_archive(player_data, topic_id=MISSION_ARCHIVE_TOPIC):
 
     entry_stage = archive_entry_stage(table)
     if entry_stage and has_cleared_opening_stage(player_data, entry_stage, STAGE_WATCHED):
-        topic["entryOpen"] = True
+        topic[ARCHIVE_OPEN_KEY] = True
     return True
 
 
@@ -146,11 +156,11 @@ def enter_mission_archive(player_data, topic_id=MISSION_ARCHIVE_TOPIC):
         return None
 
     topic = archive_topic(player_data, topic_id)
-    if not topic["entryOpen"]:
+    if not topic[ARCHIVE_OPEN_KEY]:
         return []
 
     items = []
-    if not topic["entryRewardClaimed"]:
+    if not topic[ARCHIVE_ENTRY_REWARD_KEY]:
         operators = []
         grant_mission_reward(player_data, ARCHIVE_ENTRY_REWARD, operators)
         items.extend(
@@ -162,7 +172,7 @@ def enter_mission_archive(player_data, topic_id=MISSION_ARCHIVE_TOPIC):
             }
             for operator in operators
         )
-        topic["entryRewardClaimed"] = True
+        topic[ARCHIVE_ENTRY_REWARD_KEY] = True
     return items
 
 
@@ -175,7 +185,7 @@ def claim_mission_archive_node(player_data, node_id, topic_id=MISSION_ARCHIVE_TO
         return None
 
     topic = archive_topic(player_data, topic_id)
-    nodes = topic["nodes"]
+    nodes = topic[ARCHIVE_NODES_KEY]
     if archive_node_state(player_data, node_id, topic_id) != NODE_UNLOCKED:
         return None
 

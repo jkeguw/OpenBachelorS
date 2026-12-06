@@ -33,10 +33,11 @@ def _first(payload, names, default=None):
 def _rewards(items):
     """The rewards of a response.
 
-    The client reads them from `GetReward`, the field of the official response
-    class, and the rest of the server reports them as `items`.
+    The client reads them from `GetReward`, the accessor of the field `rewards`
+    of the official response class, and the rest of the server reports them as
+    `items`.
     """
-    return {"items": items, "GetReward": items}
+    return {"items": items, "rewards": items, "GetReward": items}
 
 
 async def _body(request):

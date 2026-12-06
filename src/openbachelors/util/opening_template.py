@@ -199,9 +199,11 @@ def build_opening_player_data_template(timestamp):
         stage_id: {"state": 0, "process": {"target": 1, "value": 0}}
         for stage_id in record_mission_stages()
     }
-    # The client reads the sealed archive of Episode 14 from the player data.
-    template["mainline"].pop("charVoiceRecord", None)
-    template["mainline"]["missionArchive"] = {}
+    # The client reads the sealed archive of Episode 14 from the player data,
+    # under mainline.charVoiceRecord. The official template already holds that
+    # key with the state of a finished account, so it starts empty instead.
+    template["mainline"].pop("missionArchive", None)
+    template["mainline"]["charVoiceRecord"] = {}
     template["mainline"]["explore"] = {
         "game": None,
         "outer": {

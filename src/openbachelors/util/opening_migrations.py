@@ -369,15 +369,48 @@ def _restore_opening_mainline_modes(player_data, _timestamp):
     from .opening_mission_archive import archive_topic, refresh_mission_archive
 
     mainline = player_data["mainline"]
-    if "charVoiceRecord" in mainline:
-        del mainline["charVoiceRecord"]
-    if "missionArchive" not in mainline:
-        mainline["missionArchive"] = {}
     archive_topic(player_data)
     explore_outer(player_data)
     # The mode ships with this client, the old template kept it closed.
     mainline["explore"]["outer"]["isOpen"] = True
     refresh_explore_missions(player_data)
+    refresh_mission_archive(player_data)
+
+
+def _move_mission_archive_to_char_voice_record(player_data, _timestamp):
+    """Move the archive state to the key the client reads.
+
+    The client reads the sealed archive from ``mainline.charVoiceRecord`` and
+    reads ``isOpen`` and ``confirmEnterReward`` inside it. Earlier saves kept
+    the state under ``mainline.missionArchive`` with the names of the C#
+    properties, which the client never looks at.
+    """
+    from .opening_mission_archive import (
+        ARCHIVE_ENTRY_REWARD_KEY,
+        ARCHIVE_NODES_KEY,
+        ARCHIVE_OPEN_KEY,
+        ARCHIVE_STATE_KEY,
+        archive_topic,
+        refresh_mission_archive,
+    )
+
+    mainline = player_data["mainline"]
+    if "missionArchive" in mainline:
+        archive = mainline[ARCHIVE_STATE_KEY] if ARCHIVE_STATE_KEY in mainline else {}
+        for topic_id, state in mainline["missionArchive"]:
+            if topic_id in archive:
+                continue
+            nodes = {}
+            for node_id, node_state in state[ARCHIVE_NODES_KEY]:
+                nodes[node_id] = node_state
+            archive[topic_id] = {
+                ARCHIVE_OPEN_KEY: bool(state["entryOpen"]),
+                ARCHIVE_ENTRY_REWARD_KEY: bool(state["entryRewardClaimed"]),
+                ARCHIVE_NODES_KEY: nodes,
+            }
+        mainline[ARCHIVE_STATE_KEY] = archive
+        del mainline["missionArchive"]
+    archive_topic(player_data)
     refresh_mission_archive(player_data)
 
 
@@ -402,6 +435,7 @@ OPENING_PROFILE_MIGRATIONS = (
     _backfill_operator_form_templates,
     _restore_opening_record_missions,
     _restore_opening_mainline_modes,
+    _move_mission_archive_to_char_voice_record,
 )
 
 
