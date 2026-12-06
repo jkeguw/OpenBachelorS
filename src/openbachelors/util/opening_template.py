@@ -9,6 +9,7 @@ from ..const.filepath import (
 )
 from .const_json_loader import const_json_loader
 from .helper import get_char_num_id
+from .opening_char_forms import build_form_templates, ensure_form_unlock_stages
 from .opening_mission import initialize_opening_missions
 from .opening_trust import inherited_opening_trust
 
@@ -88,15 +89,7 @@ def add_opening_operator(player_data, char_id, gain_time):
             defaultSkillIndex=-1,
             skills=[],
             currentTmpl=char_id,
-            tmpl={
-                char_id: {
-                    "skinId": skin_id,
-                    "defaultSkillIndex": default_skill_idx,
-                    "skills": skills,
-                    "currentEquip": None,
-                    "equip": {},
-                }
-            },
+            tmpl=build_form_templates(char_id),
         )
 
     troop["chars"][inst_id] = char_obj
@@ -172,6 +165,8 @@ def build_opening_player_data_template(timestamp):
     for idx, char_id in enumerate(OPENING_CHAR_IDS):
         char_inst_id = add_opening_operator(template, char_id, timestamp)
         slots[idx] = {"charInstId": char_inst_id, "skillIndex": 0 if idx == 0 else -1}
+    for char_id in OPENING_CHAR_IDS:
+        ensure_form_unlock_stages(template, char_id)
     avatar_id = template["status"]["avatar"]["id"]
     template["avatar"]["avatar_icon"][avatar_id] = {"ts": timestamp, "src": "initial"}
 
