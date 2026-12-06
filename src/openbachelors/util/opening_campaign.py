@@ -6,7 +6,12 @@ from .const_json_loader import const_json_loader
 from .opening_drops import load_stage_drop_multiplier, scaled_drop_count
 from .opening_equipment import add_opening_squad_trust, remember_opening_battle_squad
 from .opening_medals import award_opening_medal
-from .opening_quest import add_battle_exp, has_cleared_opening_stage, refresh_player_opening_ap
+from .opening_quest import (
+    BATTLE_ATTEMPT_KEY,
+    add_battle_exp,
+    has_cleared_opening_stage,
+    refresh_player_opening_ap,
+)
 from .opening_sweep import campaign_week_start
 
 
@@ -130,6 +135,23 @@ def opening_campaign_kind(campaign, stage_id):
     return None
 
 
+def opening_replay_attempt(player_data, battle_id):
+    """Find the battle attempt an uploaded replay belongs to.
+
+    An annihilation run keeps its attempt under its own key and never records
+    a current stage, so a replay that the client uploads after such a run has
+    to be matched there instead of the ordinary battle attempt.
+    """
+    if not isinstance(battle_id, str):
+        return None
+    extra = player_data.extra_save.save_obj
+    for key in (BATTLE_ATTEMPT_KEY, CAMPAIGN_ATTEMPT):
+        attempt = extra.get(key)
+        if attempt and attempt.get("battleId") == battle_id:
+            return attempt
+    return None
+
+
 def opening_campaign_start(player_data, payload, timestamp):
     stage_id = payload["stageId"]
     start_ts = payload.get("startTs")
@@ -174,6 +196,7 @@ def opening_campaign_start(player_data, payload, timestamp):
         "startTs": start_ts,
         "kind": kind,
         "cost": cost,
+        "practice": False,
         "usedAssist": payload.get("assistFriend") is not None,
         "settled": False,
     }
@@ -345,6 +368,11 @@ def settle_opening_campaign(player_data, battle_data, timestamp):
         record_opening_campaign_missions(campaign, config, kills)
     award_opening_campaign_medal(player_data, stage_id, instance, config["breakLadders"], timestamp)
     prior["settled"] = True
+    # An annihilation run has no star rating, so the client only reports how
+    # the run ended. Keep it next to the attempt: a replay upload that
+    # arrives after the run has to be able to tell a cleared run from a lost
+    # one.
+    prior["completeState"] = complete_state if complete_state is not None else 3
     prior_stages = campaign["open"]["permanent"].copy()
     refresh_opening_campaign(player_data, timestamp)
     return {

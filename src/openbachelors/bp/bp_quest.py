@@ -21,6 +21,7 @@ from ..util.assist_ext import (
     profession_assist_lst_dict,
 )
 from ..util.opening_activity_battle_medals import record_opening_activity_battle_medals
+from ..util.opening_campaign import opening_replay_attempt
 from ..util.opening_chapter_records import claim_opening_chapter_records
 from ..util.opening_enemy_archive import record_opening_enemy_encounters
 from ..util.opening_mission import (
@@ -279,6 +280,18 @@ async def quest_getAssistList(player_data, request: Request):
     return response
 
 
+def replay_battle_cleared(attempt):
+    """Tell whether the battle behind a replay upload was a cleared run.
+
+    An ordinary stage only keeps the replay of a three star clear. An
+    annihilation run has no star rating at all, so the recording of the run
+    the client just played is always worth keeping.
+    """
+    if attempt.get("kind") in ("PERMANENT", "ROTATE", "TRAINING"):
+        return True
+    return attempt.get("completeState") == 3
+
+
 @router.post("/quest/saveBattleReplay")
 @player_data_decorator
 async def quest_saveBattleReplay(player_data, request: Request):
@@ -286,24 +299,26 @@ async def quest_saveBattleReplay(player_data, request: Request):
 
     response = {}
 
-    if player_data.extra_save.save_obj.get("cur_stage_id", None) is None:
-        return response
-
-    stage_id = player_data.extra_save.save_obj["cur_stage_id"]
-
     battle_replay = request_json["battleReplay"]
+    attempt = None
     if player_data.is_opening:
-        attempt = player_data.extra_save.save_obj.get(BATTLE_ATTEMPT_KEY)
-        if (
-            not attempt or attempt["stageId"] != stage_id or attempt["battleId"] != request_json.get("battleId")
-            or attempt["practice"] or attempt.get("completeState") != 3 or attempt.get("moduleReplayRecorded")
-        ):
+        attempt = opening_replay_attempt(player_data, request_json.get("battleId"))
+        if attempt is None or attempt.get("practice"):
+            return response
+        stage_id = attempt["stageId"]
+        if not replay_battle_cleared(attempt):
+            return response
+    else:
+        stage_id = player_data.extra_save.save_obj.get("cur_stage_id", None)
+        if stage_id is None:
             return response
 
     await player_data.battle_replay_manager.save_battle_replay(stage_id, battle_replay)
 
-    player_data["dungeon"]["stages"][stage_id]["hasBattleReplay"] = 1
-    if player_data.is_opening:
+    stages = player_data["dungeon"]["stages"]
+    if stage_id in stages:
+        stages[stage_id]["hasBattleReplay"] = 1
+    if player_data.is_opening and not attempt.get("moduleReplayRecorded"):
         record_opening_module_replay(player_data, attempt, decode_battle_replay(battle_replay))
 
     return response
@@ -400,6 +415,7 @@ async def quest_getCowLevelReward(player_data, request: Request):
 
 
 @router.post("/quest/editStageSixStarTag")
+
 @player_data_decorator
 async def quest_editStageSixStarTag(player_data, request: Request):
     request_json = await request.json()
