@@ -613,6 +613,17 @@ def start_opening_battle(player_data, request_json):
         if battle_times > 1 and (practice or not request_json.get("isReplay")):
             return battle_error("Multiple rewards require auto-deploy")
 
+    # A hidden stage is a story only battle. The client starts it through the
+    # same route as an ordinary battle, but it plays a story instead of a fight,
+    # so the answer carries the result of the stage. It never holds a battle
+    # attempt, so it must not reuse one either.
+    stage = get_opening_stage(player_data, stage_id)
+    if stage is not None and stage["isStoryOnly"]:
+        response = settle_story_only_battle(player_data, stage_id)
+        if response is None:
+            return battle_error("Stage is unavailable for battle")
+        return response
+
     extra = player_data.extra_save.save_obj
     previous = extra.get(BATTLE_ATTEMPT_KEY)
     if (
@@ -638,9 +649,6 @@ def start_opening_battle(player_data, request_json):
     activity_id = side_story_stage_activity(stage_id) if isinstance(stage_id, str) else None
     side_story_end = current_side_story_battle_end(activity_id) if activity_id else None
     stage = get_opening_stage(player_data, stage_id, timestamp, side_story_end=side_story_end)
-    # A hidden stage is a story only battle. The client starts it through the
-    # same route as an ordinary battle, it costs no sanity and it drops
-    # nothing, so it needs no special handling here.
     if stage is None:
         return battle_error("Stage is unavailable for battle")
     stage_record = player_data["dungeon"]["stages"][stage_id]
@@ -740,6 +748,35 @@ def finish_response():
         "itemReturn": [],
         "extra": {},
     }
+
+
+def settle_story_only_battle(player_data, stage_id):
+    """Clear a hidden stage.
+
+    A hidden stage is a story only battle: the client plays its story and
+    reports it with the battle start request, so the answer carries the result
+    of the stage instead of the data of a battle.
+    """
+    timestamp = int(faketime())
+    stage = get_opening_stage(player_data, stage_id, timestamp)
+    if stage is None or not stage["isStoryOnly"]:
+        return None
+    stages = player_data["dungeon"]["stages"]
+    if stage_id not in stages:
+        return None
+
+    record = stages[stage_id]
+    response = finish_response()
+    first_clear = record["state"] < COMPLETE
+    if first_clear:
+        record["state"] = COMPLETE
+        record["completeTimes"] += 1
+        record["noCostCnt"] += 1
+    response["unlockStages"] = unlock_opening_stages(
+        player_data, stage_id, first_clear=first_clear
+    )
+    refresh_opening_story_review(player_data, timestamp, stage_id=stage_id)
+    return response
 
 
 def add_battle_exp(status, gain, timestamp):
