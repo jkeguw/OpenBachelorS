@@ -99,8 +99,6 @@ def _plan_build(sources, stock, settings, window):
         names.add(stock.index.locate("stage"))
     if window is not None:
         names.update(history_patch_members(window, stock.manifest_bytes, stock.raw_index))
-    if settings["crisis"] and not opening_crisis_assets.active_season():
-        raise ResourceJobFailure("当前客户端没有受支持的危机合约赛季。", status_code=409, retryable=False)
     crisis = crisis_archive_inputs() if settings["crisis"] else {}
     if crisis:
         names.update(crisis_member_names(stock.index))
@@ -254,6 +252,12 @@ def _build_identity(stock, patches, members, compilers):
 async def build_resource_candidate(publications, sources, settings, *, allow_network=False, progress=None) -> ApplyResources:
     """Prepare a verified candidate and its derived settings without changing the active publication."""
     requested, window = _requested_settings(settings)
+    if requested["crisis"] and not opening_crisis_assets.active_season():
+        # The client has no supported crisis season, so that patch cannot be
+        # built.  Skipping it keeps the rest of the settings, the gacha pool
+        # schedule in particular, publishable.
+        requested["crisis"] = False
+        requested["crisisReason"] = "当前客户端没有受支持的危机合约赛季，已跳过危机合约补丁。"
     if progress is not None:
         progress.phase("checking")
     callback = progress.resource if progress is not None else None
