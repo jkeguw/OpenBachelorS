@@ -638,7 +638,10 @@ def start_opening_battle(player_data, request_json):
     activity_id = side_story_stage_activity(stage_id) if isinstance(stage_id, str) else None
     side_story_end = current_side_story_battle_end(activity_id) if activity_id else None
     stage = get_opening_stage(player_data, stage_id, timestamp, side_story_end=side_story_end)
-    if stage is None or stage["isStoryOnly"]:
+    # A hidden stage is a story only battle. The client starts it through the
+    # same route as an ordinary battle, it costs no sanity and it drops
+    # nothing, so it needs no special handling here.
+    if stage is None:
         return battle_error("Stage is unavailable for battle")
     stage_record = player_data["dungeon"]["stages"][stage_id]
     if battle_times > 1 and (
