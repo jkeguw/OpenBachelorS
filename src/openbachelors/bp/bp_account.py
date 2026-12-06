@@ -33,6 +33,7 @@ from ..util.opening_handbook import refresh_opening_handbook_medals
 from ..util.opening_hidden_stage import recover_hidden_stage_facts
 from ..util.opening_medals import refresh_opening_medal_progress, set_opening_medal_progress
 from ..util.opening_mission import OPENING_COUNTERS, refresh_opening_missions
+from ..util.opening_mainline_clue import refresh_mainline_clues
 from ..util.opening_profile_cosmetics import grant_opening_cosmetic
 from ..util.opening_quest import (
     refresh_player_opening_ap,
@@ -116,6 +117,7 @@ async def account_syncData(request: Request):
         refresh_contract_wallet(player_data, t)
         recover_hidden_stage_facts(player_data)
         unlock_opening_stages(player_data)
+        refresh_mainline_clues(player_data)
         sync_opening_linked_stage_clears(player_data, t)
         refresh_opening_story_review(player_data, t)
         module_missions = player_data["equipment"]["missions"]

@@ -35,6 +35,7 @@ from ..util.opening_equipment import (
     remember_opening_battle_squad,
 )
 from ..util.opening_hidden_stage import claim_special_story_reward
+from ..util.opening_mainline_clue import refresh_mainline_clues
 from ..util.opening_quest import (
     BATTLE_ATTEMPT_KEY,
     FAILED,
@@ -115,6 +116,8 @@ def opening_battle_finish(player_data, request_json):
         if trust_changed and attempt["completeState"] == FAILED:
             refresh_opening_missions(player_data)
         record_opening_activity_battle_medals(player_data, attempt, summary)
+        # A stage of Episode 17 can unlock a clue of the mainline.
+        refresh_mainline_clues(player_data)
     return response
 
 
