@@ -12,7 +12,8 @@
 - 提交前先 `git status` 确认范围，**只 `git add` 本次真正改动的源文件**（用显式路径，不要 `git add -A`）。
 - 提交信息用英文祈使句，主题行 ≤ 72 字符，风格看 `git log`（例：`Fix annihilation kill count being rejected above the reward ladder`）。
 - 一个任务里若有多个互相独立的修复，**拆成多个提交**，不要糊成一个。
-- **不要 push。** `origin` 永远指上游 `nyaoouo/OpenBachelorS`，推上去等于给官方仓库发 PR。自有 fork 必须配第二个 remote（当前 `mine` 未配置）。
+- **远端分工**：`origin` = 自有 fork `https://github.com/jkeguw/OpenBachelorS`（推送目标）；`upstream` = 官方 `https://github.com/nyaoouo/OpenBachelorS`（**只读**，更新脚本从这里拉 `release/bundle-min`）。
+- **永远不要往 `upstream` push**，那等于给官方仓库发 PR。推自己的 fork 前先确认分支和改动范围。
 - 提交后要在汇报里贴出 commit 短 hash 和改动的文件清单。
 
 ---
@@ -49,12 +50,14 @@ pyproject.toml     poetry.lock
 
 ## 3. `update-server.ps1` 的本地改动保全机制
 
-更新上游时靠两套并行机制保住本地内容：
+更新上游（remote `upstream`）时靠两套并行机制保住本地内容：
 
 - **未提交的 tracked 改动** → 存成 `local-changes.patch`，`git reset --hard` 后用 `git apply --3way` 贴回。
 - **本地提交**（上游没有的 commit）→ `git format-patch` 导出，更新后用 `git am -3` 贴回。
 
 结论：**提交是安全的**，本地 commit 每次更新后都会自动贴回来。
+
+注意：fork 是当初按 GitHub 的「Copy the master branch only」建的，**只有 `master` 分支**；`release/bundle-min` 只存在于官方 `upstream`。所以更新脚本的 `$ref` 必须是 `upstream/release/bundle-min`，`aria2c.exe` 和 poetry 锁文件也从 `upstream/master` 取 —— 改 remote 时这两处要同步改，否则更新脚本会直接拉取失败。
 
 但有个硬约束：`git diff HEAD` **只采集已跟踪文件**。所以**新增源文件必须先 `git add` 进索引**，否则下次更新会悄悄丢失（新建文件未 `git add` 时连 `git diff HEAD` 都看不到它）。
 
