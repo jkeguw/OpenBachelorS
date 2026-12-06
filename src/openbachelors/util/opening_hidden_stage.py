@@ -8,6 +8,7 @@ relevant facts are remembered per source stage and replayed on later checks.
 
 import json
 import logging
+import os
 
 from ..const.filepath import STAGE_TABLE, STORY_TABLE
 from .const_json_loader import const_json_loader
@@ -137,16 +138,23 @@ def _facts(player_data):
     return store if isinstance(store, dict) else {}
 
 
-STATS_DUMP_PATH = "diagnostics/last-hidden-stage-stats.json"
+STATS_DUMP_DIR = "diagnostics/hidden-stage-stats"
 
 
 def _dump_stats(stage_id, stats):
-    """Keep the raw statistics of a hidden stage source battle for verification."""
+    """Keep the raw statistics of a hidden stage source battle for verification.
+
+    One file per stage, so that replaying several source stages keeps every
+    sample instead of only the most recent one.
+    """
+    name = "".join(char if char.isalnum() or char in "-_." else "_" for char in stage_id)
+    path = os.path.join(STATS_DUMP_DIR, name + ".json")
     try:
-        with open(STATS_DUMP_PATH, "w", encoding="utf-8") as handle:
+        os.makedirs(STATS_DUMP_DIR, exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
             json.dump({"stageId": stage_id, "stats": stats}, handle, ensure_ascii=False)
     except OSError:
-        logger.warning("Could not write %s", STATS_DUMP_PATH)
+        logger.warning("Could not write %s", path)
 
 
 def _fact(player_data, stage_id):
