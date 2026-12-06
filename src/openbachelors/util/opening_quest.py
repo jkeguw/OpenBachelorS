@@ -194,11 +194,76 @@ SIX_STAR_MILESTONE_UNLOCK = 0
 SIX_STAR_MILESTONE_FINISH = 1
 SIX_STAR_MILESTONE_CONFIRMED = 2
 
+# ``PlayerSixStarTagFinishState``. The client derives both rune groups from this
+# single value, so a finished second group also counts as a finished first one.
+SIX_STAR_TAG_FINISH_NONE = 0
+SIX_STAR_TAG_FINISH_LEVEL1 = 1
+SIX_STAR_TAG_FINISH_LEVEL2 = 2
+
+# ``advancedRuneIdList1`` / ``advancedRuneIdList2`` of a six-star stage.
+SIX_STAR_RUNE_FIELDS = (
+    ("advancedRuneIdList1", SIX_STAR_TAG_FINISH_LEVEL1),
+    ("advancedRuneIdList2", SIX_STAR_TAG_FINISH_LEVEL2),
+)
+
+
+def _opening_six_star_values(node):
+    """Plain values of a list that may be a plain list or a const/overlay view."""
+    if isinstance(node, list):
+        return list(node)
+    return [value for _, value in node]
+
 
 def opening_six_star_milestones(group_id):
     """The official milestones of one six-star (sandbox simulation) group."""
     groups = const_json_loader[STAGE_TABLE]["sixStarMilestoneInfo"]
     return groups[group_id]["milestoneDataList"] if group_id in groups else None
+
+
+def opening_six_star_group_of_stage(stage_id):
+    """The milestone group a six-star stage scores into, if it belongs to one."""
+    groups = const_json_loader[STAGE_TABLE]["sixStarMilestoneInfo"]
+    for group_id, group in groups:
+        for member in _opening_six_star_values(group["stageIdList"]):
+            if member == stage_id:
+                return group_id
+    return None
+
+
+def opening_six_star_rune_level(stage, runes):
+    """The highest rune level a selection asks a six-star stage for."""
+    level = SIX_STAR_TAG_FINISH_NONE
+    for field, value in SIX_STAR_RUNE_FIELDS:
+        allowed = set(_opening_six_star_values(stage[field]))
+        if any(rune in allowed for rune in runes):
+            level = max(level, value)
+    return level
+
+
+def opening_six_star_allowed_runes(stage):
+    """Every rune id a six-star stage offers."""
+    allowed = set()
+    for field, _ in SIX_STAR_RUNE_FIELDS:
+        allowed.update(_opening_six_star_values(stage[field]))
+    return allowed
+
+
+def refresh_opening_six_star_points(player_data):
+    """Recompute every six-star group score from the finished rune levels.
+
+    The official tables carry no score per stage, so the group score is the sum
+    of the finished rune levels over the stages the group lists.
+    """
+    groups = player_data["dungeon"]["sixStar"]["groups"]
+    records = player_data["dungeon"]["sixStar"]["stages"]
+    for group_id, group in const_json_loader[STAGE_TABLE]["sixStarMilestoneInfo"]:
+        if group_id not in groups:
+            continue
+        point = 0
+        for stage_id in _opening_six_star_values(group["stageIdList"]):
+            if stage_id in records:
+                point += int(records[stage_id]["tagFinish"])
+        groups[group_id]["point"] = point
 
 
 def refresh_opening_six_star_milestones(player_data):
@@ -207,6 +272,7 @@ def refresh_opening_six_star_milestones(player_data):
     The client only offers a milestone once its state says ``FINISH``, so the
     state has to follow the stored score even when nothing was claimed yet.
     """
+    refresh_opening_six_star_points(player_data)
     groups = player_data["dungeon"]["sixStar"]["groups"]
     for group_id, group in groups:
         milestones = opening_six_star_milestones(group_id)
@@ -257,7 +323,8 @@ def confirm_opening_six_star_reward(player_data, group_id, reward_ids):
                 grant_mission_reward(player_data, reward, items)
         entry["state"] = SIX_STAR_MILESTONE_CONFIRMED
         if milestone["unlockStageId"] is not None:
-            unlock_six_star_stage(player_data, milestone["unlockStageId"])
+            # The unlocked stage is a normal record gated by the score, not a rune stage.
+            unlock_opening_stages(player_data, advance_main_progress=False)
     return items
 
 
@@ -325,7 +392,8 @@ def unlock_opening_stages(
             if not conditions:
                 continue
         if (
-            cleared_stage_id is not None
+            stage_id not in milestone_gates
+            and cleared_stage_id is not None
             and conditions
             and not any(
                 cleared_stage_ids.intersection(predecessors) for predecessors, _ in conditions
@@ -485,6 +553,16 @@ def battle_error(message):
     return {"result": 1, "error": message}
 
 
+def opening_six_star_request_tags(request_json):
+    """The rune ids the client sends along with a battle start, if it sends any."""
+    extra = request_json.get("extra") if isinstance(request_json, dict) else None
+    six_star = extra.get("sixStar") if isinstance(extra, dict) else None
+    tags = six_star.get("tags") if isinstance(six_star, dict) else None
+    if not isinstance(tags, list):
+        return None
+    return [tag for tag in tags if isinstance(tag, str)]
+
+
 def start_response(attempt):
     refund = attempt["apFailReturn"]
     if attempt.get("battleTimes", 1) > 1 and "singleApFailReturn" in attempt:
@@ -611,6 +689,9 @@ def start_opening_battle(player_data, request_json):
     }
     if compatibility_stage_id is not None:
         attempt["compatibilityStageId"] = compatibility_stage_id
+    six_star_tags = opening_six_star_request_tags(request_json)
+    if six_star_tags is not None:
+        attempt["sixStarTags"] = six_star_tags
     if side_story_end is not None:
         # Preserve the authorized battle window when its administrator changes it during a run.
         attempt["sideStoryBattleEnd"] = side_story_end
@@ -837,6 +918,38 @@ def _single_battle_failure_refund(player_data, attempt, ap_cost):
     return min(ap_cost, stage["apFailReturn"]) if stage is not None else ap_cost
 
 
+def settle_opening_six_star(player_data, stage_config, complete_state, attempt):
+    """Score a cleared six-star stage and report the group total it changed.
+
+    Returns ``None`` when the stage does not score into a six-star group.
+    """
+    if stage_config["difficulty"] != "SIX_STAR" or complete_state == FAILED:
+        return None
+    stage_id = stage_config["stageId"]
+    group_id = opening_six_star_group_of_stage(stage_id)
+    if group_id is None:
+        return None
+    groups = player_data["dungeon"]["sixStar"]["groups"]
+    if group_id not in groups:
+        return None
+    before = int(groups[group_id]["point"])
+    unlock_six_star_stage(player_data, stage_id)
+    record = player_data["dungeon"]["sixStar"]["stages"][stage_id]
+    runes = attempt.get("sixStarTags")
+    if runes is not None:
+        # Keep the stored selection in step with what the battle actually used.
+        allowed = opening_six_star_allowed_runes(stage_config)
+        record["tagSelected"] = [rune for rune in runes if rune in allowed]
+    else:
+        selected = record["tagSelected"] if "tagSelected" in record else []
+        runes = _opening_six_star_values(selected)
+    level = opening_six_star_rune_level(stage_config, runes)
+    if level > int(record["tagFinish"]):
+        record["tagFinish"] = level
+    refresh_opening_six_star_points(player_data)
+    return {"groupId": group_id, "before": before, "after": int(groups[group_id]["point"])}
+
+
 def settle_opening_battle(player_data, summary):
     attempt = player_data.extra_save.save_obj.get(BATTLE_ATTEMPT_KEY)
     if not isinstance(summary, dict) or summary.get("completeState") not in (
@@ -928,6 +1041,11 @@ def settle_opening_battle(player_data, summary):
         collect_moon_cards(player_data, battle_times)
 
     linked_stage_ids = []
+    six_star_extra = settle_opening_six_star(
+        player_data, stage_config, complete_state, attempt
+    )
+    if six_star_extra is not None:
+        response["extra"]["sixStar"] = six_star_extra
     normal_stage, easy_stage = _opening_lower_difficulty_stages(stage_config)
     # Clearing a harder variant clears its normal counterpart with three stars,
     # which is what the merged rewards of the official mode expect.
