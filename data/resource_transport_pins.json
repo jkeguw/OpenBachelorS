@@ -399,7 +399,8 @@
     },
     "anon_a9c48aeaa4801d9aaa7cf195c9941d55.dat": {
       "sha256": "d048ae067bf06409caa98cb2b3dbe41112f7e6e73afa570745cd00f4e61d1bce",
-      "size": 1121697
+      "size": 1121697,
+      "cdnSha256": "0fc1f90fbaeb180ade8a1a5d0d235cec31f58a206d1f229be8969581a6e4b934"
     },
     "anon_ab1248983288c88c7561d257e4af3ad8.dat": {
       "sha256": "da7d163e88ef1f476ce1521fe9945b591a83268f93ca1004d4486f807ae8949b",
