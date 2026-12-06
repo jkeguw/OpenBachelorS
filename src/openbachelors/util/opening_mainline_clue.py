@@ -15,9 +15,11 @@ from .opening_mission_archive import stage_id_by_code
 from .opening_quest import COMPLETE, PASSED, has_cleared_opening_stage
 
 
-CLUE_LOCKED = 0
-CLUE_UNLOCKED = 1
-CLUE_READ = 2
+CLUE_LOCKED = 1
+CLUE_UNLOCKED = 2
+# The client only shows a clue whose state is greater than one and the official
+# account data holds two for every clue it unlocked, so two is the state of an
+# unlocked clue. There is no separate state for a clue that was read.
 
 
 def clue_table():
@@ -119,14 +121,17 @@ def unlock_mainline_clue(player_data, clue_id):
 
 
 def read_mainline_clue(player_data, clue_id):
-    """Mark one clue as read."""
+    """Accept the report that the player read a clue.
+
+    Reading does not change the state of a clue: the official data holds the
+    same state for a clue that was read and one that was only unlocked.
+    """
     if clue_id not in clue_data():
         return None
     state = clue_state(player_data)
     current = state["state"][clue_id] if clue_id in state["state"] else CLUE_LOCKED
     if current < CLUE_UNLOCKED:
         return None
-    state["state"][clue_id] = CLUE_READ
     return True
 
 

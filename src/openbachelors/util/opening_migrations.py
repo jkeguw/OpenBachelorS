@@ -414,6 +414,25 @@ def _move_mission_archive_to_char_voice_record(player_data, _timestamp):
     refresh_mission_archive(player_data)
 
 
+def _fix_mainline_clue_states(player_data, _timestamp):
+    """Write the clue states the way the client reads them.
+
+    The client only shows a clue whose state is greater than one and the
+    official account data holds two for every clue it unlocked. Earlier saves
+    held one for an unlocked clue and two for a clue that was read, so the
+    client showed every clue as locked.
+    """
+    from .opening_mainline_clue import CLUE_UNLOCKED, clue_state
+
+    state = clue_state(player_data)
+    unlocked = []
+    for clue_id, value in state["state"]:
+        if int(value) == 1:
+            unlocked.append(clue_id)
+    for clue_id in unlocked:
+        state["state"][clue_id] = CLUE_UNLOCKED
+
+
 # The profile marker is the number of migrations applied. Append new entries.
 OPENING_PROFILE_MIGRATIONS = (
     _backfill_opening_cosmetics,
@@ -436,6 +455,7 @@ OPENING_PROFILE_MIGRATIONS = (
     _restore_opening_record_missions,
     _restore_opening_mainline_modes,
     _move_mission_archive_to_char_voice_record,
+    _fix_mainline_clue_states,
 )
 
 
