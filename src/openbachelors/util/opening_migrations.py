@@ -363,6 +363,24 @@ def _restore_opening_record_missions(player_data, _timestamp):
     backfill_opening_record_missions(player_data)
 
 
+def _restore_opening_mainline_modes(player_data, _timestamp):
+    """Give the player the sealed archive and the hidden front of Episode 14."""
+    from .opening_explore import explore_outer, refresh_explore_missions
+    from .opening_mission_archive import archive_topic, refresh_mission_archive
+
+    mainline = player_data["mainline"]
+    if "charVoiceRecord" in mainline:
+        del mainline["charVoiceRecord"]
+    if "missionArchive" not in mainline:
+        mainline["missionArchive"] = {}
+    archive_topic(player_data)
+    explore_outer(player_data)
+    # The mode ships with this client, the old template kept it closed.
+    mainline["explore"]["outer"]["isOpen"] = True
+    refresh_explore_missions(player_data)
+    refresh_mission_archive(player_data)
+
+
 # The profile marker is the number of migrations applied. Append new entries.
 OPENING_PROFILE_MIGRATIONS = (
     _backfill_opening_cosmetics,
@@ -383,6 +401,7 @@ OPENING_PROFILE_MIGRATIONS = (
     _merge_opening_alter_trust,
     _backfill_operator_form_templates,
     _restore_opening_record_missions,
+    _restore_opening_mainline_modes,
 )
 
 

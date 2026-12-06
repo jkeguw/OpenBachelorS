@@ -191,16 +191,30 @@ def build_opening_player_data_template(timestamp):
     # The chapter records of the tough stages ask for a mission of their own.
     from .opening_chapter_records import record_mission_stages
 
-    template["mainline"].update(record={}, charVoiceRecord={})
-    template["mainline"]["explore"]["outer"] = {
-        "isOpen": False,
-        "historyPaths": [],
-        "mission": {},
-    }
+    template["mainline"].update(record={})
     template["mainline"]["additionalMission"] = {
         stage_id: {"state": 0, "process": {"target": 1, "value": 0}}
         for stage_id in record_mission_stages()
     }
+    # The client reads the sealed archive of Episode 14 from the player data.
+    template["mainline"].pop("charVoiceRecord", None)
+    template["mainline"]["missionArchive"] = {}
+    template["mainline"]["explore"] = {
+        "game": None,
+        "outer": {
+            "isOpen": True,
+            "lastGameResult": None,
+            "historyPaths": [],
+            "mission": {},
+        },
+    }
+    # The archive and the missions of the hidden front start out in a state
+    # the client can read, so the pages are not empty on the first login.
+    from .opening_explore import refresh_explore_missions
+    from .opening_mission_archive import archive_topic
+
+    archive_topic(template)
+    refresh_explore_missions(template)
     template["mainline"]["clue"].update(unlock=False, state={}, reward={})
     template["openServer"]["fullOpen"].update(isAvailable=False, today=False, remain=0)
     template["campaignsV2"].update(

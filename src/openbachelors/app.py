@@ -39,6 +39,7 @@ from .bp import (
     bp_general,
     bp_launcher,
     bp_mail,
+    bp_mainline,
     bp_mission,
     bp_openServerV3,
     bp_pay,
@@ -161,6 +162,7 @@ app.include_router(bp_gacha.router)
 app.include_router(bp_general.router)
 app.include_router(bp_launcher.router)
 app.include_router(bp_mail.router)
+app.include_router(bp_mainline.router)
 app.include_router(bp_mission.router)
 app.include_router(bp_openServerV3.router)
 app.include_router(bp_pay.router)

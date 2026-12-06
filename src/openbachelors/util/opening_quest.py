@@ -923,4 +923,8 @@ def finish_opening_story_stage(player_data, stage_id):
             player_data, stage_id, first_clear=first_clear
         )
         refresh_opening_story_review(player_data, timestamp, stage_id=stage_id)
+    # A story stage can open the sealed archive of Episode 14.
+    from .opening_mission_archive import refresh_mission_archive
+
+    refresh_mission_archive(player_data)
     return response
