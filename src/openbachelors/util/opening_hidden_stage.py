@@ -13,11 +13,13 @@ import os
 from ..const.filepath import STAGE_TABLE, STORY_TABLE, TMPL_JSON
 from .const_json_loader import const_json_loader
 from .opening_equipment import opening_battle_stats
+from .opening_mission import grant_mission_reward
 
 
 logger = logging.getLogger(__name__)
 
 HIDDEN_STAGE_FACTS = "opening_hidden_stage_facts"
+HIDDEN_STAGE_REWARDS = "opening_hidden_stage_rewards"
 PASSED = 2
 
 # ``Torappu.Battle.CounterType`` for enemies and for characters. The request
@@ -496,6 +498,41 @@ def opening_special_story_ready(player_data, config):
         if key_item is not None and not _has_item(player_data, key_item):
             return False
     return True
+
+
+def special_story_rewards(stage_id):
+    """The reward a hidden stage pays out, read from the official table."""
+    config = _special_story_stages().get(stage_id)
+    if config is None:
+        return None
+    rewards = []
+    for _, info in config["extraInfo"] or ():
+        for _, reward in info["rewards"] or ():
+            rewards.append(reward.copy())
+    return rewards
+
+
+def claim_special_story_reward(player_data, stage_id):
+    """Pay out the reward of a hidden stage.
+
+    The client asks for it once the stage has been played, and the official
+    table marks the reward as payable a single time.
+    """
+    rewards = special_story_rewards(stage_id)
+    if rewards is None:
+        return None
+    stages = player_data["dungeon"]["stages"]
+    if stage_id not in stages or stages[stage_id]["state"] < PASSED:
+        return None
+
+    claimed = player_data.extra_save.save_obj.setdefault(HIDDEN_STAGE_REWARDS, {})
+    if stage_id in claimed:
+        return []
+    items = []
+    for reward in rewards:
+        grant_mission_reward(player_data, reward, items)
+    claimed[stage_id] = 1
+    return items
 
 
 def _special_story_stages():
