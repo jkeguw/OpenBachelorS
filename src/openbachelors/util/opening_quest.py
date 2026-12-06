@@ -78,13 +78,35 @@ def has_cleared_opening_stage(player_data, stage_id, min_state=PASSED):
     return stage_id in stages and stages[stage_id]["state"] >= min_state
 
 
+def _opening_six_star_compatible(stage):
+    """The official compatible record of a six-star stage, if it has one.
+
+    A six-star variant covers its normal stage: the record keeps that stage
+    free of charge and pays its rewards out on a complete clear only.
+    """
+    if stage["difficulty"] != "SIX_STAR":
+        return None
+    stage_id = stage["stageId"]
+    base_id = stage_id[:-2] if stage_id.endswith("#s") else stage_id
+    compatible = const_json_loader[STAGE_TABLE]["sixStarCompatibleInfo"]
+    if base_id not in compatible:
+        return None
+    return compatible[base_id]
+
+
 def _opening_lower_difficulty_stages(stage):
     difficulty = stage["diffGroup"]
-    if difficulty not in ("NORMAL", "TOUGH"):
-        return None, None
     stage_table = const_json_loader[STAGE_TABLE]
     configs = stage_table["stages"]
     stage_id = stage["stageId"]
+    if stage["difficulty"] == "SIX_STAR":
+        compatible = _opening_six_star_compatible(stage)
+        if compatible is None:
+            return None, None
+        normal_id = compatible["stageId"]
+        return (configs[normal_id] if normal_id in configs else None), None
+    if difficulty not in ("NORMAL", "TOUGH"):
+        return None, None
     group_key = "toughId" if difficulty == "TOUGH" else "normalId"
     for _, group in stage_table["diffGroupTable"]:
         if group[group_key] == stage_id:
@@ -476,10 +498,13 @@ def start_opening_battle(player_data, request_json):
         if normal_stage is not None and not has_cleared_opening_stage(
             player_data, normal_stage["stageId"], COMPLETE
         ):
-            compatibility_stage_id = normal_stage["stageId"]
-            normal_ap_cost = max(0, normal_stage["apCost"])
-            ap_cost += normal_ap_cost
-            single_ap_fail_return += min(normal_ap_cost, normal_stage["apFailReturn"])
+            if _opening_six_star_compatible(stage) is None:
+                # The merged battle pays for the normal stage as well.
+                compatibility_stage_id = normal_stage["stageId"]
+                normal_ap_cost = max(0, normal_stage["apCost"])
+                ap_cost += normal_ap_cost
+                single_ap_fail_return += min(normal_ap_cost, normal_stage["apFailReturn"])
+            # A six-star compatible stage is free: only the harder stage costs sanity.
 
     cost = ap_cost * battle_times
     ap = status["ap"]
@@ -696,9 +721,9 @@ def sync_opening_linked_stage_clears(player_data, timestamp):
         tough_state = stages[tough_id]["state"] if tough_id is not None and tough_id in stages else 0
         if (
             tough_state >= PASSED and normal_id is not None and normal_id in configs
-            and not has_cleared_opening_stage(player_data, normal_id, tough_state)
+            and not has_cleared_opening_stage(player_data, normal_id, COMPLETE)
         ):
-            _credit_opening_linked_clear(player_data, configs[normal_id], tough_state, response, timestamp)
+            _credit_opening_linked_clear(player_data, configs[normal_id], COMPLETE, response, timestamp)
             updated = True
         if (
             easy_id is not None and easy_id in configs
@@ -707,9 +732,23 @@ def sync_opening_linked_stage_clears(player_data, timestamp):
         ):
             _credit_opening_linked_clear(player_data, configs[easy_id], COMPLETE, response, timestamp)
             updated = True
+    # A six-star variant covers its normal stage, so repair that link as well.
+    for _, compatible in stage_table["sixStarCompatibleInfo"]:
+        normal_id = compatible["stageId"]
+        six_star_id = f"{normal_id}#s"
+        if normal_id not in configs or six_star_id not in configs:
+            continue
+        six_star_state = stages[six_star_id]["state"] if six_star_id in stages else 0
+        if (
+            six_star_state >= PASSED
+            and not has_cleared_opening_stage(player_data, normal_id, COMPLETE)
+        ):
+            _credit_opening_linked_clear(player_data, configs[normal_id], COMPLETE, response, timestamp)
+            updated = True
     if updated:
         # Repairing earlier stages can open their next nodes after the player has progressed elsewhere.
         unlock_opening_stages(player_data, advance_main_progress=False)
+    return response
 
 
 def _single_battle_failure_refund(player_data, attempt, ap_cost):
@@ -818,7 +857,9 @@ def settle_opening_battle(player_data, summary):
 
     linked_stage_ids = []
     normal_stage, easy_stage = _opening_lower_difficulty_stages(stage_config)
-    for linked_stage, linked_state in ((normal_stage, stage["state"]), (easy_stage, complete_state)):
+    # Clearing a harder variant clears its normal counterpart with three stars,
+    # which is what the merged rewards of the official mode expect.
+    for linked_stage, linked_state in ((normal_stage, COMPLETE), (easy_stage, COMPLETE)):
         if linked_stage is None or (linked_stage is easy_stage and complete_state != COMPLETE):
             continue
         linked_stage_id = linked_stage["stageId"]
@@ -846,7 +887,7 @@ def settle_opening_battle(player_data, summary):
             first_pass = linked_first_pass
         if paid_for_stage:
             award_battle_rewards(
-                player_data, linked_stage, complete_state, linked_rewards, timestamp, 1
+                player_data, linked_stage, linked_state, linked_rewards, timestamp, 1
             )
         response["pryResult"].append(linked_rewards)
     response["unlockStages"] = unlock_opening_stages(
