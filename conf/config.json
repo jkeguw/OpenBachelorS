@@ -9,6 +9,7 @@
     "redirect_asset":  true,
     "debug":  false,
     "request_diagnostics":  true,
+    "request_diagnostics_body_prefixes":  ["/charBuild/", "/quest/", "/mainline/", "/mainlineClue/"],
     "mod":  false,
     "assist_ext":  true,
     "faketime":  -1,
