@@ -14,6 +14,7 @@ const kinds = {
 const mailForm = el("mail-form");
 const player = el("player");
 const identityPlayer = el("identity-player");
+const operatorsPlayer = el("operators-player");
 const identityName = el("identity-name");
 const identityNumber = el("identity-number");
 const rosterSearch = el("roster-search");
@@ -581,17 +582,19 @@ mailForm.addEventListener("submit", async (event) => {
 async function loadPlayers() {
   try {
     const { players } = await api("players");
-    for (const select of [player, identityPlayer, bundlePlayer, gachaHistoryPlayer]) {
+    for (const select of [player, identityPlayer, operatorsPlayer, bundlePlayer, gachaHistoryPlayer]) {
       select.replaceChildren(new Option(players.length ? "请选择玩家" : "暂无开荒存档", ""));
       for (const entry of players) select.append(new Option(playerLabel(entry), entry.id));
     }
   } catch (error) {
     player.replaceChildren(new Option("读取玩家失败", ""));
     identityPlayer.replaceChildren(new Option("读取玩家失败", ""));
+    operatorsPlayer.replaceChildren(new Option("读取玩家失败", ""));
     bundlePlayer.replaceChildren(new Option("读取玩家失败", ""));
     gachaHistoryPlayer.replaceChildren(new Option("读取玩家失败", ""));
     note("mail-status", error.message, true);
     note("identity-status", error.message, true);
+    note("operators-status", error.message, true);
     note("bundle-status", error.message, true);
     note("gacha-history-status", error.message, true);
   }
@@ -602,8 +605,13 @@ function enableIdentity(enabled) {
   identityNumber.disabled = !enabled;
   el("save-identity").disabled = !enabled;
   el("skip-tutorial").disabled = !enabled;
-  el("unlock-modules").disabled = !enabled;
   el("graduate-player").disabled = !enabled;
+}
+
+function enableOperators(enabled) {
+  for (const id of ["unlock-modules", "max-favor", "max-potential", "max-skills", "max-training"]) {
+    el(id).disabled = !enabled;
+  }
 }
 
 function identityPath(target) {
@@ -623,7 +631,7 @@ function moduleSummary(modules) {
 }
 
 async function loadModuleStatus() {
-  const target = identityPlayer.value;
+  const target = operatorsPlayer.value;
   note("module-status", target ? "正在读取模组状态…" : "请先选择玩家。");
   if (!target) return;
   try {
@@ -687,7 +695,6 @@ identityPlayer.addEventListener("change", async () => {
   else exportPlayer.removeAttribute("href");
   rosterSearch.value = "";
   loadRoster();
-  loadModuleStatus();
   identityName.value = identityNumber.value = "";
   enableIdentity(false);
   note("identity-status", target ? "正在读取…" : "");
@@ -770,16 +777,67 @@ el("graduate-player").addEventListener("click", async () => {
   }
 });
 
+operatorsPlayer.addEventListener("change", () => {
+  enableOperators(Boolean(operatorsPlayer.value));
+  note("operators-status", "");
+  loadModuleStatus();
+});
+
+function operatorMaxPath(target, kind) {
+  return "players/" + encodeURIComponent(target) + "/operators/max/" + kind;
+}
+
+const OPERATOR_ACTIONS = [
+  ["max-favor", "favor", "一键全满信赖", "所有已拥有干员的信赖提升到满值。"],
+  ["max-potential", "potential", "一键全满干员潜能", "所有已拥有干员的潜能提升到各自上限。"],
+  ["max-skills", "skills", "一键全满干员技能", "所有已拥有干员的技能提升到 7 级并专精三。"],
+  ["max-training", "training", "一键全满干员练度",
+    "所有已拥有干员的信赖、潜能、等级、精英化、技能等级提升到上限，并解锁全部模组。"],
+];
+
+for (const [id, kind, title, detail] of OPERATOR_ACTIONS) {
+  el(id).addEventListener("click", async () => {
+    const target = operatorsPlayer.value;
+    if (!target || operatorsPlayer.disabled) return;
+    const label = operatorsPlayer.selectedOptions[0].text;
+    if (!window.confirm("为「" + label + "」" + title + "？\n\n" + detail + "操作前会备份存档。")) return;
+    operatorsPlayer.disabled = true;
+    enableOperators(false);
+    note("operators-status", "正在备份并" + title + "…");
+    try {
+      const result = await api(operatorMaxPath(target, kind), "POST", {});
+      const parts = ["涉及 " + result.changedCharacters + " / " + result.characters + " 名干员"];
+      if (result.skills) parts.push("专精 " + result.skills + " 个技能");
+      if (result.modules) {
+        parts.push("解锁模组 " + result.modules.unlocked + " 个，升级 " + result.modules.upgraded + " 个");
+        if (result.modules.skipped) {
+          parts.push("跳过 " + result.modules.skipped + " 个未达等级要求的模组");
+        }
+      }
+      note("operators-status", result.backup
+        ? title + "完成：" + parts.join("，") + "。重新进入游戏即可看到。原存档备份 " + result.backup
+        : "所有干员已是满值，无需处理。");
+      loadModuleStatus();
+      loadRoster();
+    } catch (error) {
+      note("operators-status", error.message, true);
+    } finally {
+      operatorsPlayer.disabled = false;
+      enableOperators(true);
+    }
+  });
+}
+
 el("unlock-modules").addEventListener("click", async () => {
-  const target = identityPlayer.value;
-  if (!target || identityPlayer.disabled || identityName.disabled) return;
-  const label = identityPlayer.selectedOptions[0].text;
+  const target = operatorsPlayer.value;
+  if (!target || operatorsPlayer.disabled) return;
+  const label = operatorsPlayer.selectedOptions[0].text;
   if (!window.confirm("为「" + label + "」解锁全部模组？\n\n"
     + "所有精英化干员的模组会解锁到各自最高等级并装配，模组目标同时标记完成。"
     + "干员等级未达到模组要求的模组会被跳过。"
     + "操作前会备份存档。")) return;
-  identityPlayer.disabled = true;
-  enableIdentity(false);
+  operatorsPlayer.disabled = true;
+  enableOperators(false);
   note("module-status", "正在备份并解锁模组…");
   try {
     const result = await api(modulePath(target) + "/unlock", "POST", {});
@@ -796,8 +854,8 @@ el("unlock-modules").addEventListener("click", async () => {
   } catch (error) {
     note("module-status", error.message, true);
   } finally {
-    identityPlayer.disabled = false;
-    enableIdentity(true);
+    operatorsPlayer.disabled = false;
+    enableOperators(true);
   }
 });
 

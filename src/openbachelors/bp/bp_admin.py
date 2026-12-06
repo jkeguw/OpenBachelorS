@@ -18,7 +18,7 @@ from pydantic import (
 )
 
 from ..const.filepath import CHARACTER_TABLE, CONFIG_JSON
-from ..util import admin_backup, admin_gacha, admin_graduation, admin_mail, admin_modules, admin_players, admin_shop_bundles
+from ..util import admin_backup, admin_gacha, admin_graduation, admin_mail, admin_modules, admin_operators, admin_players, admin_shop_bundles
 from ..util import gacha_bundle, gacha_history, gacha_linkage_asset, gacha_schedule, gacha_shop_bundle
 from ..util import opening_assist, opening_weekly_supply, runtime_assets, stock_base
 from ..util.faketime import faketime
@@ -500,6 +500,19 @@ async def unlock_player_modules(player_id: str, draft: ModuleUnlockDraft | None 
     except OSError as error:
         logger.warning("Could not unlock the operator modules: %s", error)
         raise HTTPException(status_code=500, detail="解锁模组失败。") from error
+
+
+@router.post("/api/players/{player_id}/operators/max/{kind}")
+async def max_player_operators(player_id: str, kind: Literal["favor", "potential", "skills", "training"]):
+    try:
+        return await admin_operators.max_player_operators(player_id, kind)
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=404, detail="找不到此玩家的开荒存档。") from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except OSError as error:
+        logger.warning("Could not raise the operators to their maximum: %s", error)
+        raise HTTPException(status_code=500, detail="一键全满失败。") from error
 
 
 @router.post("/api/players/{player_id}/skip-tutorial")
