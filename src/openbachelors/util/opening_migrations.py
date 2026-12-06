@@ -333,6 +333,19 @@ def _merge_opening_alter_trust(player_data, _timestamp):
     merge_opening_alter_trust(player_data["troop"])
 
 
+def _backfill_operator_form_templates(player_data, _timestamp):
+    """Give every patch operator the form entries the client needs to switch."""
+    from .opening_char_forms import ensure_form_templates, ensure_form_unlock_stages
+    from .opening_equipment import initialize_opening_equipment
+
+    for _, char in player_data["troop"]["chars"]:
+        if ensure_form_templates(char):
+            initialize_opening_equipment(
+                char, missions=player_data["equipment"]["missions"]
+            )
+        ensure_form_unlock_stages(player_data, char["charId"])
+
+
 # The profile marker is the number of migrations applied. Append new entries.
 OPENING_PROFILE_MIGRATIONS = (
     _backfill_opening_cosmetics,
@@ -351,6 +364,7 @@ OPENING_PROFILE_MIGRATIONS = (
     _backfill_opening_archive_unlocks,
     _backfill_opening_activity_medal_awards,
     _merge_opening_alter_trust,
+    _backfill_operator_form_templates,
 )
 
 

@@ -35,9 +35,13 @@ def collect_material_cost(items):
     return material_cost
 
 
-def meets_phase_level(char, condition):
+def meets_phase_and_level(phase, level, condition):
     required_phase = int(condition["phase"][-1])
-    return (char["evolvePhase"], char["level"]) >= (required_phase, condition["level"])
+    return (phase, level) >= (required_phase, condition["level"])
+
+
+def meets_phase_level(char, condition):
+    return meets_phase_and_level(char["evolvePhase"], char["level"], condition)
 
 
 def update_operator_skills_and_skin(char, old_phase=None, *, module_missions=None):
