@@ -353,14 +353,6 @@ async def download_windows_stock(res_version, asset_filename):
 
 async def prepare_windows_publication(src_res_version, schedule):
     """Publish the local gacha schedule for the PC client."""
-    # The pools that the stock data cannot carry are dropped first, the same way
-    # the mobile publication keeps them out of its own patch.
-    try:
-        schedule = await asyncio.to_thread(stock_base.effective_schedule, schedule)
-    except stock_base.StockError:
-        return None
-    if not schedule:
-        return None
     manifest_bytes = await download_windows_stock(src_res_version, HOT_UPDATE_LIST_JSON)
     if manifest_bytes is None:
         logger.warning("PC 卡池发布失败：读不到 PC 热更新清单。")
@@ -370,7 +362,11 @@ async def prepare_windows_publication(src_res_version, schedule):
     except ValueError:
         logger.warning("PC 卡池发布失败：PC 热更新清单无法解析。")
         return None
-    filename = gacha_windows.asset_filename(manifest)
+    try:
+        filename = gacha_windows.asset_filename(manifest)
+    except stock_base.StockError as error:
+        logger.warning("PC 卡池发布失败：%s", error)
+        return None
     if filename is None:
         logger.warning("PC 卡池发布失败：PC 热更新清单里没有卡池数据资源。")
         return None
@@ -378,12 +374,27 @@ async def prepare_windows_publication(src_res_version, schedule):
     if source is None:
         logger.warning("PC 卡池发布失败：读不到 PC 卡池数据资源。")
         return None
+    # The pools that the PC resources cannot carry are dropped first; the PC
+    # assets are the ones that are checked, not the mobile ones.
     try:
-        published, asset = gacha_windows.publish(manifest_bytes, source, schedule)
+        name = gacha_windows.entry_name(manifest)
+        banners = gacha_windows.base_banners(manifest)
+        database = gacha_windows.database(source, name)
+        schedule = await asyncio.to_thread(
+            gacha_windows.effective_schedule, schedule, database, banners,
+        )
+    except (KeyError, ValueError, stock_base.StockError) as error:
+        logger.warning("PC 卡池发布失败：%s", error)
+        return None
+    if not schedule:
+        logger.warning("PC 卡池发布失败：当前 PC 资源没有可发布的卡池。")
+        return None
+    try:
+        published, asset, member = gacha_windows.publish(manifest, source, schedule, banners)
     except (ValueError, stock_base.StockError) as error:
         logger.warning("PC 卡池发布失败：%s", error)
         return None
-    version = gacha_windows.published_version(schedule)
+    version = gacha_windows.published_version(member)
     published["versionId"] = version
     manifest_path = gacha_windows.manifest_path(version)
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
