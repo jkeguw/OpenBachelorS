@@ -295,8 +295,7 @@ def mainline_outfit_mission_groups():
         if not group_id.startswith("permanent_main_") or group["type"] != "RETRO":
             continue
         rules = [missions[mission_id] for _, mission_id in group["missionIds"]]
-        if any(reward["type"] == "CHAR_SKIN" for rule in rules for _, reward in rule["rewards"]):
-            yield group_id, rules
+        yield group_id, rules
 
 
 def side_story_mission_rules(timestamp, activity_id=ACTIVITY_ID):
