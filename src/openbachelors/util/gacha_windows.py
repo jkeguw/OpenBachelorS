@@ -17,7 +17,7 @@ from zipfile import ZipFile
 
 from ..const.filepath import GACHA_TABLE, VERSION_WINDOWS_JSON
 from .const_json_loader import const_json_loader
-from . import gacha_bundle, gacha_schedule, stock_base
+from . import gacha_bundle, gacha_professions, gacha_schedule, stock_base
 from .helper import get_asset_filename
 from .runtime_assets import generated_path
 
@@ -88,10 +88,14 @@ def effective_schedule(schedule, db, banners):
 
     A pool needs its own row in the PC gacha data and a banner the PC client
     can load.  The pools the mobile publication restores from its history
-    have no such banner, so the PC client never learns about them.
+    have no such banner, so the PC client never learns about them.  The local
+    profession pools are published with their own prefabs, so they are not
+    part of this schedule.
     """
     effective = {}
     for pool_id, mode in sorted(schedule.items()):
+        if pool_id in gacha_professions.POOLS:
+            continue
         if pool_id.lower() not in banners:
             stock_base.log_off(f"gacha-pool:{pool_id}", "当前 PC 资源里没有此卡池的卡面。")
             continue
