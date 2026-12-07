@@ -13,6 +13,8 @@ from .resource_patch_fields import _pack_member
 ASTC_HEADER_SIZE = 16
 ASTC_BLOCK_SIZE = 5
 ASTC_5X5 = 49  # The donor uses this format for both opaque and alpha textures.
+BC7_BLOCK_SIZE = 4
+BC7_FORMAT = 25  # The PC client stores its textures as BC7.
 RGBA32 = 4
 DOUBLE_COUNTER_RULE = 9  # Client GachaRuleType.DOUBLE enables the donor's count panel.
 MAX_TEXTURE_SIDE = 2048
@@ -173,14 +175,36 @@ def _artwork_geometry(path):
     return geometry
 
 
-def _pool_artwork(pool):
-    artwork = {name: path.read_bytes() for name, path in pool.artwork_layers.items()}
+def bc7_pixels(artwork, width, height):
+    """The BC7 blocks of a card art layer, for the clients that store BC7."""
+    size = (
+        ((width + BC7_BLOCK_SIZE - 1) // BC7_BLOCK_SIZE)
+        * ((height + BC7_BLOCK_SIZE - 1) // BC7_BLOCK_SIZE) * 16
+    )
+    if len(artwork) != size:
+        raise stock.StockError("职业池的 BC7 卡面与原生纹理尺寸不匹配。")
+    return memoryview(artwork)
+
+
+def artwork_files(pool, suffix=".astc"):
+    """The artwork files of a pool for one storage format."""
+    geometry = _artwork_geometry(pool.artwork_geometry)
+    files = {name: path.with_suffix(suffix) for name, path in pool.artwork_layers.items()}
+    if geometry and "up" in geometry:
+        files["up"] = pool.title_artwork.with_suffix(suffix)
+    return files
+
+
+def _pool_artwork(pool, suffix=".astc"):
+    artwork = {
+        name: path.with_suffix(suffix).read_bytes() for name, path in pool.artwork_layers.items()
+    }
     geometry = _artwork_geometry(pool.artwork_geometry)
     if geometry and "up" in geometry:
         try:
-            artwork["up"] = pool.title_artwork.read_bytes()
+            artwork["up"] = pool.title_artwork.with_suffix(suffix).read_bytes()
         except FileNotFoundError as error:
-            raise stock.StockError("职业池声明了标题层，但缺少 title.astc。") from error
+            raise stock.StockError(f"职业池声明了标题层，但缺少 title{suffix}。") from error
     return artwork, geometry
 
 
@@ -306,7 +330,7 @@ def _place_portraits(cabinet, texture_ids, geometry=None):
     cabinet[children:children + 24] = cabinet[children + 12:children + 24] + cabinet[children:children + 12]
 
 
-def _paint(member, artwork, pool, geometry=None):
+def _paint(member, artwork, pool, geometry=None, decode=_astc_pixels, texture_format=ASTC_5X5):
     if artwork.keys() != {"BK", "char1", "char2"} | ({"up"} if geometry and "up" in geometry else set()):
         raise stock.StockError("职业池的卡面图层与布局不符。")
     header, directory, data = gacha_bundle.read_bundle(member)
@@ -341,14 +365,14 @@ def _paint(member, artwork, pool, geometry=None):
                     _, _, width, height, scale = geometry[name] if geometry else (0, 0, 1184, 608, 1)
                     width, height = width * scale, height * scale
                     pack_into("<ii", cabinet, fields + 8, width, height)
-                pixels = _astc_pixels(artwork[name], width, height)
-                texture_format = ASTC_5X5
+                pixels = decode(artwork[name], width, height)
+                pixels_format = texture_format
                 texture_ids[name], = unpack_from("<q", cabinet, row)
             else:
                 pixels = bytes(width * height * 4)
-                texture_format = RGBA32
+                pixels_format = RGBA32
             pack_into("<i", cabinet, fields + 16, len(pixels))
-            pack_into("<i", cabinet, fields + 24, texture_format)
+            pack_into("<i", cabinet, fields + 24, pixels_format)
             changed.add(name)
         pack_into("<QI", cabinet, path - 16, len(stream), len(pixels))
         stream.extend(pixels)
@@ -367,15 +391,17 @@ def _paint(member, artwork, pool, geometry=None):
     return _pack_member(pool.banner_name, header, directory.replace(first_name, new_cab), cabinet + stream)
 
 
-def banner_edits(graph, read_member, pool):
+def banner_edits(graph, read_member, pool, suffix=".astc", decode=_astc_pixels, texture_format=ASTC_5X5):
     donor = graph.addresses[professions.DONOR_ADDRESS]
     route = graph.bundles[donor.bundle]
     donor_address = professions.DONOR_ADDRESS
     if (donor.asset, donor.path) != (donor_address.rsplit("/", 1)[1], f"dyn/{donor_address}.prefab"):
         raise stock.StockError("坚如磐石所用的卡面模板地址与预期不符。")
-    artwork, geometry = _pool_artwork(pool)
+    artwork, geometry = _pool_artwork(pool, suffix)
     return [
-        AddBundle(pool.banner_name, _paint(read_member(donor.bundle), artwork, pool, geometry)),
+        AddBundle(pool.banner_name, _paint(
+            read_member(donor.bundle), artwork, pool, geometry, decode, texture_format,
+        )),
         BundleIndexEdit(pool.banner_name, None, replace(route, name=pool.banner_name, scc=None)),
         AddressEdit(pool.banner_address, None, replace(
             donor, address=pool.banner_address, bundle=pool.banner_name,

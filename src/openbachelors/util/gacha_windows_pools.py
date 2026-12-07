@@ -17,7 +17,18 @@ from . import gacha_bundle, gacha_professions as professions, stock_base
 from .helper import get_asset_filename
 from .resource_patch import AddBundle, AddressEdit, BundleIndexEdit
 from .resource_patch_index import read_resource_index, write_resource_index
-from .resource_patch_professions import add_pools, banner_edits
+from .resource_patch_professions import (
+    BC7_FORMAT, add_pools, artwork_files, banner_edits, bc7_pixels,
+)
+
+
+def artwork_ready(pool):
+    """Whether the card art of a pool is present in the storage format of the PC client."""
+    try:
+        files = artwork_files(pool, ".bc7")
+    except stock_base.StockError:
+        return False
+    return all(path.is_file() for path in files.values())
 
 
 def selected(schedule):
@@ -26,7 +37,7 @@ def selected(schedule):
     for pool in professions.POOLS.values():
         if schedule.get(pool.id) != "open":
             continue
-        if not all(path.is_file() for path in pool.artwork_layers.values()):
+        if not artwork_ready(pool):
             continue
         if not all(pool.roster()[3:]):
             continue
@@ -59,7 +70,9 @@ def build(index_raw, table_name, table_member, donor_member, pools):
     addresses = dict(index.addresses)
     members = {}
     for pool in pools:
-        for edit in banner_edits(index, lambda name: donor_member, pool):
+        # The PC client stores its textures as BC7, so the card art is repainted
+        # from the BC7 copy of the artwork instead of the ASTC one.
+        for edit in banner_edits(index, lambda name: donor_member, pool, ".bc7", bc7_pixels, BC7_FORMAT):
             if isinstance(edit, AddBundle):
                 members[edit.name] = edit.member
             elif isinstance(edit, BundleIndexEdit):
