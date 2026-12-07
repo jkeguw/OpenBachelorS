@@ -277,6 +277,925 @@
             "tab": [
                 "Tab_permPackage_24"
             ]
+        },
+        {
+            "goodId": "GP_freeL_10",
+            "giftPackageId": "freeL_10",
+            "playerLevel": 10,
+            "displayName": "Lv10强化包",
+            "priority": 20,
+            "currencyUnit": "DIAMOND",
+            "currencyAvailableList": [
+                "DIAMOND"
+            ],
+            "price": 0,
+            "originPrice": 0,
+            "availCount": 1,
+            "discount": 0,
+            "items": [
+                {
+                    "id": "4001",
+                    "count": 4000,
+                    "type": "GOLD"
+                },
+                {
+                    "id": "2001",
+                    "count": 20,
+                    "type": "CARD_EXP"
+                },
+                {
+                    "id": "3301",
+                    "count": 6,
+                    "type": "MATERIAL"
+                }
+            ],
+            "specialItemInfos": {},
+            "tab": [
+                "Tab_permPackage_24"
+            ]
+        },
+        {
+            "goodId": "GP_L_10",
+            "giftPackageId": "L_10",
+            "playerLevel": 10,
+            "displayName": "Lv10专业强化包",
+            "priority": 21,
+            "currencyUnit": "DIAMOND",
+            "currencyAvailableList": [
+                "DIAMOND"
+            ],
+            "price": 2,
+            "originPrice": 2,
+            "availCount": 1,
+            "discount": 0,
+            "items": [
+                {
+                    "id": "4003",
+                    "count": 360,
+                    "type": "DIAMOND_SHD"
+                },
+                {
+                    "id": "4001",
+                    "count": 8000,
+                    "type": "GOLD"
+                },
+                {
+                    "id": "2001",
+                    "count": 20,
+                    "type": "CARD_EXP"
+                },
+                {
+                    "id": "3401",
+                    "count": 100,
+                    "type": "MATERIAL"
+                }
+            ],
+            "specialItemInfos": {},
+            "tab": [
+                "Tab_permPackage_24"
+            ]
+        },
+        {
+            "goodId": "GP_freeL_15",
+            "giftPackageId": "freeL_15",
+            "playerLevel": 15,
+            "displayName": "Lv15强化包",
+            "priority": 20,
+            "currencyUnit": "DIAMOND",
+            "currencyAvailableList": [
+                "DIAMOND"
+            ],
+            "price": 0,
+            "originPrice": 0,
+            "availCount": 1,
+            "discount": 0,
+            "items": [
+                {
+                    "id": "4001",
+                    "count": 6000,
+                    "type": "GOLD"
+                },
+                {
+                    "id": "2001",
+                    "count": 30,
+                    "type": "CARD_EXP"
+                },
+                {
+                    "id": "3301",
+                    "count": 9,
+                    "type": "MATERIAL"
+                }
+            ],
+            "specialItemInfos": {},
+            "tab": [
+                "Tab_permPackage_24"
+            ]
+        },
+        {
+            "goodId": "GP_L_15",
+            "giftPackageId": "L_15",
+            "playerLevel": 15,
+            "displayName": "Lv15专业强化包",
+            "priority": 21,
+            "currencyUnit": "DIAMOND",
+            "currencyAvailableList": [
+                "DIAMOND"
+            ],
+            "price": 3,
+            "originPrice": 3,
+            "availCount": 1,
+            "discount": 0,
+            "items": [
+                {
+                    "id": "4003",
+                    "count": 540,
+                    "type": "DIAMOND_SHD"
+                },
+                {
+                    "id": "4001",
+                    "count": 12000,
+                    "type": "GOLD"
+                },
+                {
+                    "id": "2001",
+                    "count": 30,
+                    "type": "CARD_EXP"
+                },
+                {
+                    "id": "3401",
+                    "count": 150,
+                    "type": "MATERIAL"
+                }
+            ],
+            "specialItemInfos": {},
+            "tab": [
+                "Tab_permPackage_24"
+            ]
+        },
+        {
+            "goodId": "GP_freeL_20",
+            "giftPackageId": "freeL_20",
+            "playerLevel": 20,
+            "displayName": "Lv20强化包",
+            "priority": 20,
+            "currencyUnit": "DIAMOND",
+            "currencyAvailableList": [
+                "DIAMOND"
+            ],
+            "price": 0,
+            "originPrice": 0,
+            "availCount": 1,
+            "discount": 0,
+            "items": [
+                {
+                    "id": "4001",
+                    "count": 8000,
+                    "type": "GOLD"
+                },
+                {
+                    "id": "2001",
+                    "count": 40,
+                    "type": "CARD_EXP"
+                },
+                {
+                    "id": "3301",
+                    "count": 12,
+                    "type": "MATERIAL"
+                }
+            ],
+            "specialItemInfos": {},
+            "tab": [
+                "Tab_permPackage_24"
+            ]
+        },
+        {
+            "goodId": "GP_L_20",
+            "giftPackageId": "L_20",
+            "playerLevel": 20,
+            "displayName": "Lv20专业强化包",
+            "priority": 21,
+            "currencyUnit": "DIAMOND",
+            "currencyAvailableList": [
+                "DIAMOND"
+            ],
+            "price": 4,
+            "originPrice": 4,
+            "availCount": 1,
+            "discount": 0,
+            "items": [
+                {
+                    "id": "4003",
+                    "count": 720,
+                    "type": "DIAMOND_SHD"
+                },
+                {
+                    "id": "4001",
+                    "count": 16000,
+                    "type": "GOLD"
+                },
+                {
+                    "id": "2001",
+                    "count": 40,
+                    "type": "CARD_EXP"
+                },
+                {
+                    "id": "3401",
+                    "count": 200,
+                    "type": "MATERIAL"
+                }
+            ],
+            "specialItemInfos": {},
+            "tab": [
+                "Tab_permPackage_24"
+            ]
+        },
+        {
+            "goodId": "GP_freeL_25",
+            "giftPackageId": "freeL_25",
+            "playerLevel": 25,
+            "displayName": "Lv25强化包",
+            "priority": 20,
+            "currencyUnit": "DIAMOND",
+            "currencyAvailableList": [
+                "DIAMOND"
+            ],
+            "price": 0,
+            "originPrice": 0,
+            "availCount": 1,
+            "discount": 0,
+            "items": [
+                {
+                    "id": "4001",
+                    "count": 10000,
+                    "type": "GOLD"
+                },
+                {
+                    "id": "2001",
+                    "count": 50,
+                    "type": "CARD_EXP"
+                },
+                {
+                    "id": "3301",
+                    "count": 15,
+                    "type": "MATERIAL"
+                }
+            ],
+            "specialItemInfos": {},
+            "tab": [
+                "Tab_permPackage_24"
+            ]
+        },
+        {
+            "goodId": "GP_L_25",
+            "giftPackageId": "L_25",
+            "playerLevel": 25,
+            "displayName": "Lv25专业强化包",
+            "priority": 21,
+            "currencyUnit": "DIAMOND",
+            "currencyAvailableList": [
+                "DIAMOND"
+            ],
+            "price": 5,
+            "originPrice": 5,
+            "availCount": 1,
+            "discount": 0,
+            "items": [
+                {
+                    "id": "4003",
+                    "count": 900,
+                    "type": "DIAMOND_SHD"
+                },
+                {
+                    "id": "4001",
+                    "count": 20000,
+                    "type": "GOLD"
+                },
+                {
+                    "id": "2001",
+                    "count": 50,
+                    "type": "CARD_EXP"
+                },
+                {
+                    "id": "3401",
+                    "count": 250,
+                    "type": "MATERIAL"
+                }
+            ],
+            "specialItemInfos": {},
+            "tab": [
+                "Tab_permPackage_24"
+            ]
+        },
+        {
+            "goodId": "GP_freeL_30",
+            "giftPackageId": "freeL_30",
+            "playerLevel": 30,
+            "displayName": "Lv30强化包",
+            "priority": 20,
+            "currencyUnit": "DIAMOND",
+            "currencyAvailableList": [
+                "DIAMOND"
+            ],
+            "price": 0,
+            "originPrice": 0,
+            "availCount": 1,
+            "discount": 0,
+            "items": [
+                {
+                    "id": "4001",
+                    "count": 12000,
+                    "type": "GOLD"
+                },
+                {
+                    "id": "2001",
+                    "count": 60,
+                    "type": "CARD_EXP"
+                },
+                {
+                    "id": "3301",
+                    "count": 18,
+                    "type": "MATERIAL"
+                }
+            ],
+            "specialItemInfos": {},
+            "tab": [
+                "Tab_permPackage_24"
+            ]
+        },
+        {
+            "goodId": "GP_L_30",
+            "giftPackageId": "L_30",
+            "playerLevel": 30,
+            "displayName": "Lv30专业强化包",
+            "priority": 21,
+            "currencyUnit": "DIAMOND",
+            "currencyAvailableList": [
+                "DIAMOND"
+            ],
+            "price": 6,
+            "originPrice": 6,
+            "availCount": 1,
+            "discount": 0,
+            "items": [
+                {
+                    "id": "4003",
+                    "count": 1080,
+                    "type": "DIAMOND_SHD"
+                },
+                {
+                    "id": "4001",
+                    "count": 24000,
+                    "type": "GOLD"
+                },
+                {
+                    "id": "2001",
+                    "count": 60,
+                    "type": "CARD_EXP"
+                },
+                {
+                    "id": "3401",
+                    "count": 300,
+                    "type": "MATERIAL"
+                }
+            ],
+            "specialItemInfos": {},
+            "tab": [
+                "Tab_permPackage_24"
+            ]
+        },
+        {
+            "goodId": "GP_freeL_35",
+            "giftPackageId": "freeL_35",
+            "playerLevel": 35,
+            "displayName": "Lv35强化包",
+            "priority": 20,
+            "currencyUnit": "DIAMOND",
+            "currencyAvailableList": [
+                "DIAMOND"
+            ],
+            "price": 0,
+            "originPrice": 0,
+            "availCount": 1,
+            "discount": 0,
+            "items": [
+                {
+                    "id": "4001",
+                    "count": 14000,
+                    "type": "GOLD"
+                },
+                {
+                    "id": "2001",
+                    "count": 70,
+                    "type": "CARD_EXP"
+                },
+                {
+                    "id": "3301",
+                    "count": 21,
+                    "type": "MATERIAL"
+                }
+            ],
+            "specialItemInfos": {},
+            "tab": [
+                "Tab_permPackage_24"
+            ]
+        },
+        {
+            "goodId": "GP_L_35",
+            "giftPackageId": "L_35",
+            "playerLevel": 35,
+            "displayName": "Lv35专业强化包",
+            "priority": 21,
+            "currencyUnit": "DIAMOND",
+            "currencyAvailableList": [
+                "DIAMOND"
+            ],
+            "price": 7,
+            "originPrice": 7,
+            "availCount": 1,
+            "discount": 0,
+            "items": [
+                {
+                    "id": "4003",
+                    "count": 1260,
+                    "type": "DIAMOND_SHD"
+                },
+                {
+                    "id": "4001",
+                    "count": 28000,
+                    "type": "GOLD"
+                },
+                {
+                    "id": "2001",
+                    "count": 70,
+                    "type": "CARD_EXP"
+                },
+                {
+                    "id": "3401",
+                    "count": 350,
+                    "type": "MATERIAL"
+                }
+            ],
+            "specialItemInfos": {},
+            "tab": [
+                "Tab_permPackage_24"
+            ]
+        },
+        {
+            "goodId": "GP_freeL_40",
+            "giftPackageId": "freeL_40",
+            "playerLevel": 40,
+            "displayName": "Lv40强化包",
+            "priority": 20,
+            "currencyUnit": "DIAMOND",
+            "currencyAvailableList": [
+                "DIAMOND"
+            ],
+            "price": 0,
+            "originPrice": 0,
+            "availCount": 1,
+            "discount": 0,
+            "items": [
+                {
+                    "id": "4001",
+                    "count": 16000,
+                    "type": "GOLD"
+                },
+                {
+                    "id": "2001",
+                    "count": 80,
+                    "type": "CARD_EXP"
+                },
+                {
+                    "id": "3301",
+                    "count": 24,
+                    "type": "MATERIAL"
+                }
+            ],
+            "specialItemInfos": {},
+            "tab": [
+                "Tab_permPackage_24"
+            ]
+        },
+        {
+            "goodId": "GP_L_40",
+            "giftPackageId": "L_40",
+            "playerLevel": 40,
+            "displayName": "Lv40专业强化包",
+            "priority": 21,
+            "currencyUnit": "DIAMOND",
+            "currencyAvailableList": [
+                "DIAMOND"
+            ],
+            "price": 8,
+            "originPrice": 8,
+            "availCount": 1,
+            "discount": 0,
+            "items": [
+                {
+                    "id": "4003",
+                    "count": 1440,
+                    "type": "DIAMOND_SHD"
+                },
+                {
+                    "id": "4001",
+                    "count": 32000,
+                    "type": "GOLD"
+                },
+                {
+                    "id": "2001",
+                    "count": 80,
+                    "type": "CARD_EXP"
+                },
+                {
+                    "id": "3401",
+                    "count": 400,
+                    "type": "MATERIAL"
+                }
+            ],
+            "specialItemInfos": {},
+            "tab": [
+                "Tab_permPackage_24"
+            ]
+        },
+        {
+            "goodId": "GP_freeL_45",
+            "giftPackageId": "freeL_45",
+            "playerLevel": 45,
+            "displayName": "Lv45强化包",
+            "priority": 20,
+            "currencyUnit": "DIAMOND",
+            "currencyAvailableList": [
+                "DIAMOND"
+            ],
+            "price": 0,
+            "originPrice": 0,
+            "availCount": 1,
+            "discount": 0,
+            "items": [
+                {
+                    "id": "4001",
+                    "count": 18000,
+                    "type": "GOLD"
+                },
+                {
+                    "id": "2001",
+                    "count": 90,
+                    "type": "CARD_EXP"
+                },
+                {
+                    "id": "3301",
+                    "count": 27,
+                    "type": "MATERIAL"
+                }
+            ],
+            "specialItemInfos": {},
+            "tab": [
+                "Tab_permPackage_24"
+            ]
+        },
+        {
+            "goodId": "GP_freeL_50",
+            "giftPackageId": "freeL_50",
+            "playerLevel": 50,
+            "displayName": "Lv50强化包",
+            "priority": 20,
+            "currencyUnit": "DIAMOND",
+            "currencyAvailableList": [
+                "DIAMOND"
+            ],
+            "price": 0,
+            "originPrice": 0,
+            "availCount": 1,
+            "discount": 0,
+            "items": [
+                {
+                    "id": "4001",
+                    "count": 20000,
+                    "type": "GOLD"
+                },
+                {
+                    "id": "2001",
+                    "count": 100,
+                    "type": "CARD_EXP"
+                },
+                {
+                    "id": "3301",
+                    "count": 30,
+                    "type": "MATERIAL"
+                }
+            ],
+            "specialItemInfos": {},
+            "tab": [
+                "Tab_permPackage_24"
+            ]
+        },
+        {
+            "goodId": "GP_L_50",
+            "giftPackageId": "L_50",
+            "playerLevel": 50,
+            "displayName": "Lv50专业强化包",
+            "priority": 21,
+            "currencyUnit": "DIAMOND",
+            "currencyAvailableList": [
+                "DIAMOND"
+            ],
+            "price": 10,
+            "originPrice": 10,
+            "availCount": 1,
+            "discount": 0,
+            "items": [
+                {
+                    "id": "4003",
+                    "count": 1800,
+                    "type": "DIAMOND_SHD"
+                },
+                {
+                    "id": "4001",
+                    "count": 40000,
+                    "type": "GOLD"
+                },
+                {
+                    "id": "2001",
+                    "count": 100,
+                    "type": "CARD_EXP"
+                },
+                {
+                    "id": "3401",
+                    "count": 500,
+                    "type": "MATERIAL"
+                }
+            ],
+            "specialItemInfos": {},
+            "tab": [
+                "Tab_permPackage_24"
+            ]
+        },
+        {
+            "goodId": "GP_freeL_55",
+            "giftPackageId": "freeL_55",
+            "playerLevel": 55,
+            "displayName": "Lv55强化包",
+            "priority": 20,
+            "currencyUnit": "DIAMOND",
+            "currencyAvailableList": [
+                "DIAMOND"
+            ],
+            "price": 0,
+            "originPrice": 0,
+            "availCount": 1,
+            "discount": 0,
+            "items": [
+                {
+                    "id": "4001",
+                    "count": 22000,
+                    "type": "GOLD"
+                },
+                {
+                    "id": "2001",
+                    "count": 110,
+                    "type": "CARD_EXP"
+                },
+                {
+                    "id": "3301",
+                    "count": 33,
+                    "type": "MATERIAL"
+                }
+            ],
+            "specialItemInfos": {},
+            "tab": [
+                "Tab_permPackage_24"
+            ]
+        },
+        {
+            "goodId": "GP_freeL_60",
+            "giftPackageId": "freeL_60",
+            "playerLevel": 60,
+            "displayName": "Lv60强化包",
+            "priority": 20,
+            "currencyUnit": "DIAMOND",
+            "currencyAvailableList": [
+                "DIAMOND"
+            ],
+            "price": 0,
+            "originPrice": 0,
+            "availCount": 1,
+            "discount": 0,
+            "items": [
+                {
+                    "id": "4001",
+                    "count": 24000,
+                    "type": "GOLD"
+                },
+                {
+                    "id": "2001",
+                    "count": 120,
+                    "type": "CARD_EXP"
+                },
+                {
+                    "id": "3301",
+                    "count": 36,
+                    "type": "MATERIAL"
+                }
+            ],
+            "specialItemInfos": {},
+            "tab": [
+                "Tab_permPackage_24"
+            ]
+        },
+        {
+            "goodId": "GP_L_60",
+            "giftPackageId": "L_60",
+            "playerLevel": 60,
+            "displayName": "Lv60专业强化包",
+            "priority": 21,
+            "currencyUnit": "DIAMOND",
+            "currencyAvailableList": [
+                "DIAMOND"
+            ],
+            "price": 12,
+            "originPrice": 12,
+            "availCount": 1,
+            "discount": 0,
+            "items": [
+                {
+                    "id": "4003",
+                    "count": 2160,
+                    "type": "DIAMOND_SHD"
+                },
+                {
+                    "id": "4001",
+                    "count": 48000,
+                    "type": "GOLD"
+                },
+                {
+                    "id": "2001",
+                    "count": 120,
+                    "type": "CARD_EXP"
+                },
+                {
+                    "id": "3401",
+                    "count": 600,
+                    "type": "MATERIAL"
+                }
+            ],
+            "specialItemInfos": {},
+            "tab": [
+                "Tab_permPackage_24"
+            ]
+        },
+        {
+            "goodId": "GP_freeL_65",
+            "giftPackageId": "freeL_65",
+            "playerLevel": 65,
+            "displayName": "Lv65强化包",
+            "priority": 20,
+            "currencyUnit": "DIAMOND",
+            "currencyAvailableList": [
+                "DIAMOND"
+            ],
+            "price": 0,
+            "originPrice": 0,
+            "availCount": 1,
+            "discount": 0,
+            "items": [
+                {
+                    "id": "4001",
+                    "count": 26000,
+                    "type": "GOLD"
+                },
+                {
+                    "id": "2001",
+                    "count": 130,
+                    "type": "CARD_EXP"
+                },
+                {
+                    "id": "3301",
+                    "count": 39,
+                    "type": "MATERIAL"
+                }
+            ],
+            "specialItemInfos": {},
+            "tab": [
+                "Tab_permPackage_24"
+            ]
+        },
+        {
+            "goodId": "GP_L_65",
+            "giftPackageId": "L_65",
+            "playerLevel": 65,
+            "displayName": "Lv65专业强化包",
+            "priority": 21,
+            "currencyUnit": "DIAMOND",
+            "currencyAvailableList": [
+                "DIAMOND"
+            ],
+            "price": 13,
+            "originPrice": 13,
+            "availCount": 1,
+            "discount": 0,
+            "items": [
+                {
+                    "id": "4003",
+                    "count": 2340,
+                    "type": "DIAMOND_SHD"
+                },
+                {
+                    "id": "4001",
+                    "count": 52000,
+                    "type": "GOLD"
+                },
+                {
+                    "id": "2001",
+                    "count": 130,
+                    "type": "CARD_EXP"
+                },
+                {
+                    "id": "3401",
+                    "count": 650,
+                    "type": "MATERIAL"
+                }
+            ],
+            "specialItemInfos": {},
+            "tab": [
+                "Tab_permPackage_24"
+            ]
+        },
+        {
+            "goodId": "GP_freeL_70",
+            "giftPackageId": "freeL_70",
+            "playerLevel": 70,
+            "displayName": "Lv70强化包",
+            "priority": 20,
+            "currencyUnit": "DIAMOND",
+            "currencyAvailableList": [
+                "DIAMOND"
+            ],
+            "price": 0,
+            "originPrice": 0,
+            "availCount": 1,
+            "discount": 0,
+            "items": [
+                {
+                    "id": "4001",
+                    "count": 28000,
+                    "type": "GOLD"
+                },
+                {
+                    "id": "2001",
+                    "count": 140,
+                    "type": "CARD_EXP"
+                },
+                {
+                    "id": "3301",
+                    "count": 42,
+                    "type": "MATERIAL"
+                }
+            ],
+            "specialItemInfos": {},
+            "tab": [
+                "Tab_permPackage_24"
+            ]
+        },
+        {
+            "goodId": "GP_L_70",
+            "giftPackageId": "L_70",
+            "playerLevel": 70,
+            "displayName": "Lv70专业强化包",
+            "priority": 21,
+            "currencyUnit": "DIAMOND",
+            "currencyAvailableList": [
+                "DIAMOND"
+            ],
+            "price": 14,
+            "originPrice": 14,
+            "availCount": 1,
+            "discount": 0,
+            "items": [
+                {
+                    "id": "4003",
+                    "count": 2520,
+                    "type": "DIAMOND_SHD"
+                },
+                {
+                    "id": "4001",
+                    "count": 56000,
+                    "type": "GOLD"
+                },
+                {
+                    "id": "2001",
+                    "count": 140,
+                    "type": "CARD_EXP"
+                },
+                {
+                    "id": "3401",
+                    "count": 700,
+                    "type": "MATERIAL"
+                }
+            ],
+            "specialItemInfos": {},
+            "tab": [
+                "Tab_permPackage_24"
+            ]
         }
     ],
     "oneTimeGP": [
