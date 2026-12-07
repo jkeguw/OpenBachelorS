@@ -9,6 +9,7 @@ import orjson
 
 from ..const.json_const import true, false, null
 from ..const.filepath import CONFIG_JSON, VERSION_JSON, TMP_DIRPATH
+from ..util.client_shop import client_shop
 from ..util.const_json_loader import const_json_loader
 from ..util.player_data import (
     PlayerData,
@@ -149,6 +150,8 @@ async def account_syncData(request: Request):
     await player_data.save()
 
     player_data_json_obj = player_data.copy()
+    # The client reads the shops of the player under its own names.
+    player_data_json_obj["shop"] = client_shop(player_data_json_obj.get("shop"))
 
     if IS_DEBUG:
         os.makedirs(TMP_DIRPATH, exist_ok=True)

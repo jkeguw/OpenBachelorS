@@ -212,6 +212,14 @@ def opening_classic_catalog(player_data, timestamp):
     progress_id = ticket["progressGoodId"]
     state = classic_progress(player_data, progress_id)
     ticket["availCount"] = int(state["order"] <= len(tiers))
+    # The good shows the stage that is on sale, the same stage the client
+    # picks out of the ladder with the order of the player.
+    if state["order"] <= len(tiers):
+        tier = tiers[state["order"] - 1]
+        ticket["displayName"] = tier["displayName"]
+        ticket["item"] = tier["item"]
+        ticket["price"] = tier["price"]
+        ticket["originPrice"] = tier["price"]
     return {"goodList": [*goods, ticket], "progressGoodList": {progress_id: tiers}, "newFlag": []}
 
 

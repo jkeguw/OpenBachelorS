@@ -147,6 +147,19 @@ def opening_high_catalog(player_data, timestamp):
         _progress(shop, progress_id)
     for good in goods:
         good["availCount"] = _remaining(player_data, shop, good, ladders)
+        # The good of a ladder shows the stage that is on sale, the same stage
+        # the client picks out of the ladder with the order of the player.
+        progress_id = good["progressGoodId"]
+        if progress_id is None:
+            continue
+        order = _order(shop, progress_id)
+        if order > len(ladders[progress_id]):
+            continue
+        tier = ladders[progress_id][order - 1]
+        good["displayName"] = tier["displayName"]
+        good["item"] = tier["item"]
+        good["price"] = tier["price"]
+        good["originPrice"] = tier["price"]
     return {"goodList": goods, "progressGoodList": ladders, "newFlag": []}
 
 
