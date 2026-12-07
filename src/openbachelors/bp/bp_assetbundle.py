@@ -1,5 +1,6 @@
 import os
 import json
+import logging
 from typing import Any
 from dataclasses import dataclass
 from collections import defaultdict
@@ -24,7 +25,7 @@ from ..const.filepath import (
 from ..util.const_json_loader import const_json_loader
 from ..util import (
     gacha_bundle, gacha_history, gacha_linkage_asset, gacha_schedule, gacha_shop_bundle,
-    opening_crisis_assets, opening_weekly_supply, runtime_assets, stock_base,
+    gacha_windows, opening_crisis_assets, opening_weekly_supply, runtime_assets, stock_base,
 )
 from ..util.mod_loader import mod_loader, mod_windows_loader
 from ..util.opening_side_story_frozen import frozen_snapshot_for_version
@@ -45,6 +46,7 @@ from ..util.log_helper import IS_DEBUG
 from ..const.region import GAME_REGION, GameRegion
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 HOT_UPDATE_LIST_JSON = runtime_assets.MANIFEST_NAME
@@ -337,6 +339,76 @@ async def download_asset(res_version, asset_filename, platform_name, *, force_lo
     )
 
 
+async def download_windows_stock(res_version, asset_filename):
+    """The stock PC asset, downloaded once into the shared cache."""
+    result = await download_stock_asset(
+        res_version, asset_filename, "Windows", force_local=True, local_only=False,
+    )
+    match result:
+        case DownloadAssetResult.SendFile(file_path=file_path):
+            return Path(file_path).read_bytes()
+        case _:
+            return None
+
+
+async def prepare_windows_publication(src_res_version, schedule):
+    """Publish the local gacha schedule for the PC client."""
+    # The pools that the stock data cannot carry are dropped first, the same way
+    # the mobile publication keeps them out of its own patch.
+    try:
+        schedule = await asyncio.to_thread(stock_base.effective_schedule, schedule)
+    except stock_base.StockError:
+        return None
+    if not schedule:
+        return None
+    manifest_bytes = await download_windows_stock(src_res_version, HOT_UPDATE_LIST_JSON)
+    if manifest_bytes is None:
+        logger.warning("PC 卡池发布失败：读不到 PC 热更新清单。")
+        return None
+    try:
+        manifest = json.loads(manifest_bytes)
+    except ValueError:
+        logger.warning("PC 卡池发布失败：PC 热更新清单无法解析。")
+        return None
+    filename = gacha_windows.asset_filename(manifest)
+    if filename is None:
+        logger.warning("PC 卡池发布失败：PC 热更新清单里没有卡池数据资源。")
+        return None
+    source = await download_windows_stock(src_res_version, filename)
+    if source is None:
+        logger.warning("PC 卡池发布失败：读不到 PC 卡池数据资源。")
+        return None
+    try:
+        published, asset = gacha_windows.publish(manifest_bytes, source, schedule)
+    except (ValueError, stock_base.StockError) as error:
+        logger.warning("PC 卡池发布失败：%s", error)
+        return None
+    version = gacha_windows.published_version(schedule)
+    published["versionId"] = version
+    manifest_path = gacha_windows.manifest_path(version)
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    manifest_path.write_bytes(json.dumps(published, ensure_ascii=False, separators=(",", ":")).encode())
+    gacha_windows.asset_path(version, filename).write_bytes(asset)
+    logger.warning("PC 卡池发布完成：%s", version)
+    return version
+
+
+async def serve_windows_publication(res_version, asset_filename):
+    """The published PC manifest and the patched gacha data of the local schedule."""
+    manifest_path = gacha_windows.manifest_path(res_version)
+    if not manifest_path.is_file():
+        return None
+    manifest = json.loads(manifest_path.read_bytes())
+    if asset_filename == HOT_UPDATE_LIST_JSON:
+        return DownloadAssetResult.Response(response=manifest)
+    filename = gacha_windows.asset_filename(manifest)
+    if filename is not None and asset_filename == filename:
+        path = gacha_windows.asset_path(res_version, filename)
+        if path.is_file():
+            return DownloadAssetResult.SendFile(file_path=str(path))
+    return None
+
+
 async def download_asset_overlay(res_version, asset_filename, platform_name, *, force_local, local_only, prepare):
     match platform_name:
         case "Android":
@@ -356,6 +428,11 @@ async def download_asset_overlay(res_version, asset_filename, platform_name, *, 
             src_res_version = const_json_loader[VERSION_WINDOWS_JSON]["version"][
                 "resVersion"
             ]
+
+    if platform_name == "Windows":
+        served = await serve_windows_publication(res_version, asset_filename)
+        if served is not None:
+            return served
 
     local_gacha = platform_name == "Android" and gacha_schedule.schedule_supported()
     published = local_gacha and gacha_bundle.is_published_version(res_version)
