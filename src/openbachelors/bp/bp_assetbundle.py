@@ -25,7 +25,7 @@ from ..const.filepath import (
 from ..util.const_json_loader import const_json_loader
 from ..util import (
     gacha_bundle, gacha_history, gacha_linkage_asset, gacha_schedule, gacha_shop_bundle,
-    gacha_windows, opening_crisis_assets, opening_weekly_supply, runtime_assets, stock_base,
+    gacha_windows, gacha_windows_pools, opening_crisis_assets, opening_weekly_supply, runtime_assets, stock_base,
 )
 from ..util.mod_loader import mod_loader, mod_windows_loader
 from ..util.opening_side_story_frozen import frozen_snapshot_for_version
@@ -353,6 +353,7 @@ async def download_windows_stock(res_version, asset_filename):
 
 async def prepare_windows_publication(src_res_version, schedule):
     """Publish the local gacha schedule for the PC client."""
+    requested = schedule
     manifest_bytes = await download_windows_stock(src_res_version, HOT_UPDATE_LIST_JSON)
     if manifest_bytes is None:
         logger.warning("PC 卡池发布失败：读不到 PC 热更新清单。")
@@ -381,12 +382,15 @@ async def prepare_windows_publication(src_res_version, schedule):
         banners = gacha_windows.base_banners(manifest)
         database = gacha_windows.database(source, name)
         schedule = await asyncio.to_thread(
-            gacha_windows.effective_schedule, schedule, database, banners,
+            gacha_windows.effective_schedule, requested, database, banners,
         )
     except (KeyError, ValueError, stock_base.StockError) as error:
         logger.warning("PC 卡池发布失败：%s", error)
         return None
-    if not schedule:
+    # The local profession pools are not part of the official table; they come
+    # with their own prefabs, so they are published apart from the schedule.
+    pools = gacha_windows_pools.selected(requested)
+    if not schedule and not pools:
         logger.warning("PC 卡池发布失败：当前 PC 资源没有可发布的卡池。")
         return None
     try:
@@ -394,29 +398,56 @@ async def prepare_windows_publication(src_res_version, schedule):
     except (ValueError, stock_base.StockError) as error:
         logger.warning("PC 卡池发布失败：%s", error)
         return None
-    version = gacha_windows.published_version(member)
+    files = {filename: asset}
+    if pools:
+        donor = gacha_windows_pools.donor_name(manifest)
+        if donor is None:
+            logger.warning("PC 职业卡池发布失败：PC 热更新清单里没有卡面模板。")
+            return None
+        index_archive = await download_windows_stock(
+            src_res_version, get_asset_filename(manifest["manifestName"]),
+        )
+        donor_archive = await download_windows_stock(
+            src_res_version, get_asset_filename(donor),
+        )
+        if index_archive is None or donor_archive is None:
+            logger.warning("PC 职业卡池发布失败：读不到 PC 资产索引或卡面模板。")
+            return None
+        try:
+            index_raw = gacha_windows_pools.transport_member(index_archive)
+            donor_member = gacha_windows_pools.transport_member(donor_archive)
+            published, extra = await asyncio.to_thread(
+                gacha_windows_pools.publish, published, index_raw, name, member, donor_member, pools,
+            )
+        except (KeyError, ValueError, stock_base.StockError) as error:
+            logger.warning("PC 职业卡池发布失败：%s", error)
+            return None
+        files.update(extra)
+    version = gacha_windows.published_version(member, [files[key] for key in sorted(files)])
     published["versionId"] = version
+    index_entry = next((entry for entry in published["abInfos"] if entry["name"] == published["manifestName"]), None)
+    if index_entry is not None:
+        index_entry["hash"] = version
     manifest_path = gacha_windows.manifest_path(version)
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
     manifest_path.write_bytes(json.dumps(published, ensure_ascii=False, separators=(",", ":")).encode())
-    gacha_windows.asset_path(version, filename).write_bytes(asset)
+    for key, data in files.items():
+        gacha_windows.asset_path(version, key).write_bytes(data)
+    gacha_windows.asset_path(version, "files.json").write_bytes(json.dumps(sorted(files)).encode())
     logger.warning("PC 卡池发布完成：%s", version)
     return version
 
 
 async def serve_windows_publication(res_version, asset_filename):
-    """The published PC manifest and the patched gacha data of the local schedule."""
+    """The published PC manifest and the published bundles of the local schedule."""
     manifest_path = gacha_windows.manifest_path(res_version)
     if not manifest_path.is_file():
         return None
-    manifest = json.loads(manifest_path.read_bytes())
     if asset_filename == HOT_UPDATE_LIST_JSON:
-        return DownloadAssetResult.Response(response=manifest)
-    filename = gacha_windows.asset_filename(manifest)
-    if filename is not None and asset_filename == filename:
-        path = gacha_windows.asset_path(res_version, filename)
-        if path.is_file():
-            return DownloadAssetResult.SendFile(file_path=str(path))
+        return DownloadAssetResult.Response(response=json.loads(manifest_path.read_bytes()))
+    path = gacha_windows.published_path(res_version, asset_filename)
+    if path is not None:
+        return DownloadAssetResult.SendFile(file_path=str(path))
     return None
 
 

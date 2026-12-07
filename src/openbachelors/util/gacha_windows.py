@@ -11,6 +11,7 @@ pools the PC client cannot draw are left out of it.
 """
 from hashlib import md5
 from io import BytesIO
+import json
 from struct import pack_into
 from zipfile import ZipFile
 
@@ -26,10 +27,13 @@ def base_version():
     return const_json_loader[VERSION_WINDOWS_JSON]["version"]["resVersion"]
 
 
-def published_version(member):
-    """Version id of the PC publication; it follows the published bundle."""
-    digest = md5(member).hexdigest()
-    return f"{base_version().rsplit('-', 1)[0]}-b{digest[:7]}"
+def published_version(member, extra=()):
+    """Version id of the PC publication; it follows the published bundles."""
+    digest = md5()
+    digest.update(member)
+    for part in extra:
+        digest.update(part)
+    return f"{base_version().rsplit('-', 1)[0]}-b{digest.hexdigest()[:7]}"
 
 
 def entry_name(manifest):
@@ -142,3 +146,16 @@ def manifest_path(version):
 
 def asset_path(version, filename):
     return generated_path(version, filename)
+
+
+def published_path(version, filename):
+    """The path of a published file, when the publication carries it."""
+    record = asset_path(version, "files.json")
+    try:
+        names = json.loads(record.read_bytes())
+    except (FileNotFoundError, ValueError):
+        names = None
+    if names is not None and filename not in names:
+        return None
+    path = asset_path(version, filename)
+    return path if path.is_file() else None
