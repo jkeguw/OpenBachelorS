@@ -159,7 +159,13 @@ async def mission_confirmMultiGroupMissionList(player_data, request: Request):
     mission_ids = payload.get("missionIds") if isinstance(payload, dict) else None
     if not isinstance(mission_ids, list):
         return {"items": []}
-    return {"items": claim_opening_side_story_missions(player_data, active_side_story_id(), mission_ids)}
+    # The client claims the checklists of the permanent chapters with this route,
+    # so the missions are looked up by their own table and not by the side story.
+    items = claim_opening_missions(player_data, mission_ids)
+    items.extend(
+        claim_opening_side_story_missions(player_data, active_side_story_id(), mission_ids)
+    )
+    return {"items": items}
 
 
 @router.post("/mission/confirmMission")
