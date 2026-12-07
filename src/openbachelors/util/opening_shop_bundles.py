@@ -143,10 +143,34 @@ def client_bundle(good, timestamp=None):
     return _normalize_permanent_bundle_tab(good, timestamp)
 
 
+def bundle_still_available(shop, group, good):
+    """Whether the player can still buy the bundle of the group.
+
+    A bundle that is sold once leaves the list of the shop once it is bought,
+    so the client does not offer it again and the player cannot buy a bundle
+    that is already owned.
+    """
+    if shop is None:
+        return True
+    return opening_good_remaining(shop[group], good) != 0
+
+
+def _bundle_row(good, shop, group, timestamp):
+    """The bundle as the client sees it, with the times left to buy it."""
+    row = client_bundle(good, timestamp)
+    if shop is not None:
+        # The client counts what is left to buy, like every other shop.
+        row["availCount"] = opening_good_remaining(shop[group], good)
+    return row
+
+
 def opening_bundle_catalog(timestamp, player_data=None):
     catalog = bundle_catalog()
     start = opening_shop_month(timestamp)
     daily = opening_monthly_card_daily_group(timestamp)
+    shop = None
+    if player_data is not None:
+        shop = refresh_bundle_shop(player_data, player_data.extra_save.save_obj, timestamp)
     return {
         "weeklyGroup": {},
         "monthlyGroup": {
@@ -154,7 +178,7 @@ def opening_bundle_catalog(timestamp, player_data=None):
             "startDateTime": start,
             "endDateTime": opening_shop_month(start + MONTHLY_RESET_OFFSET + 32 * 86400) - 1,
             "packages": {
-                good_id: client_bundle(good, timestamp)
+                good_id: _bundle_row(good, shop, "monthly", timestamp)
                 for good_id, good in catalog["monthlyGroup"]["packages"].items()
             },
         },
@@ -167,11 +191,15 @@ def opening_bundle_catalog(timestamp, player_data=None):
             }, timestamp)
             for good in catalog["monthlySub"]
         ],
-        "levelGP": [_normalize_permanent_bundle_tab(good, timestamp) for good in catalog["levelGP"]],
+        "levelGP": [
+            _bundle_row(good, shop, "level", timestamp)
+            for good in catalog["levelGP"]
+            if bundle_still_available(shop, "level", good)
+        ],
         "oneTimeGP": [
-            client_bundle(good, timestamp)
+            _bundle_row(good, shop, "oneTime", timestamp)
             for good in catalog["oneTimeGP"]
-            if bundle_on_sale(good, timestamp)
+            if bundle_on_sale(good, timestamp) and bundle_still_available(shop, "oneTime", good)
         ] + (
             [_normalize_permanent_bundle_tab(good, timestamp) for good in _available_home_bundles(player_data)]
             if player_data is not None else []
