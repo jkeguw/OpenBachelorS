@@ -12,7 +12,7 @@
     "request_diagnostics_body_prefixes":  ["/charBuild/", "/quest/", "/mainline/", "/mainlineClue/"],
     "mod":  false,
     "assist_ext":  true,
-    "faketime":  -1,
+    "faketime":  1795161600,
     "multiplayer_addr":  "0.0.0.0:8543",
     "icebreaker_addr":  "0.0.0.0:8544",
     "admin_lan_access":  true
