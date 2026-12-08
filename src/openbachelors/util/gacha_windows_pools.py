@@ -71,8 +71,11 @@ def build(index_raw, table_name, table_member, donor_member, pools):
     members = {}
     for pool in pools:
         # The PC client stores its textures as BC7, so the card art is repainted
-        # from the BC7 copy of the artwork instead of the ASTC one.
-        for edit in banner_edits(index, lambda name: donor_member, pool, ".bc7", bc7_pixels, BC7_FORMAT):
+        # from the BC7 copy of the artwork instead of the ASTC one.  Its BC7
+        # blocks only work with a texture size that is a multiple of four.
+        for edit in banner_edits(
+            index, lambda name: donor_member, pool, ".bc7", bc7_pixels, BC7_FORMAT, 4,
+        ):
             if isinstance(edit, AddBundle):
                 members[edit.name] = edit.member
             elif isinstance(edit, BundleIndexEdit):

@@ -330,7 +330,7 @@ def _place_portraits(cabinet, texture_ids, geometry=None):
     cabinet[children:children + 24] = cabinet[children + 12:children + 24] + cabinet[children:children + 12]
 
 
-def _paint(member, artwork, pool, geometry=None, decode=_astc_pixels, texture_format=ASTC_5X5):
+def _paint(member, artwork, pool, geometry=None, decode=_astc_pixels, texture_format=ASTC_5X5, align=1):
     if artwork.keys() != {"BK", "char1", "char2"} | ({"up"} if geometry and "up" in geometry else set()):
         raise stock.StockError("职业池的卡面图层与布局不符。")
     header, directory, data = gacha_bundle.read_bundle(member)
@@ -364,6 +364,10 @@ def _paint(member, artwork, pool, geometry=None, decode=_astc_pixels, texture_fo
                 if name != "BK":
                     _, _, width, height, scale = geometry[name] if geometry else (0, 0, 1184, 608, 1)
                     width, height = width * scale, height * scale
+                    if align > 1:
+                        # The BC7 blocks of the client need a multiple of four.
+                        width = -(-width // align) * align
+                        height = -(-height // align) * align
                     pack_into("<ii", cabinet, fields + 8, width, height)
                 pixels = decode(artwork[name], width, height)
                 pixels_format = texture_format
@@ -391,7 +395,7 @@ def _paint(member, artwork, pool, geometry=None, decode=_astc_pixels, texture_fo
     return _pack_member(pool.banner_name, header, directory.replace(first_name, new_cab), cabinet + stream)
 
 
-def banner_edits(graph, read_member, pool, suffix=".astc", decode=_astc_pixels, texture_format=ASTC_5X5):
+def banner_edits(graph, read_member, pool, suffix=".astc", decode=_astc_pixels, texture_format=ASTC_5X5, align=1):
     donor = graph.addresses[professions.DONOR_ADDRESS]
     route = graph.bundles[donor.bundle]
     donor_address = professions.DONOR_ADDRESS
@@ -400,7 +404,7 @@ def banner_edits(graph, read_member, pool, suffix=".astc", decode=_astc_pixels, 
     artwork, geometry = _pool_artwork(pool, suffix)
     return [
         AddBundle(pool.banner_name, _paint(
-            read_member(donor.bundle), artwork, pool, geometry, decode, texture_format,
+            read_member(donor.bundle), artwork, pool, geometry, decode, texture_format, align,
         )),
         BundleIndexEdit(pool.banner_name, None, replace(route, name=pool.banner_name, scc=None)),
         AddressEdit(pool.banner_address, None, replace(
