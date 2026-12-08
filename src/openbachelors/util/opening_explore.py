@@ -14,6 +14,11 @@ from .stock_base import log_off
 # Torappu.PlayerMainlineExplore.GameState and DecisionNodeType (re/explore.md § A).
 NONE, WIN, FINISH_NODE, BLOCKING, WAIT_CONFIRM, FAIL = 0, 1, 2, 3, 4, 5
 CHECK, EVENT = 1, 2
+# The node of the run is read into Torappu.PlayerExploreGameContextNode, whose
+# members are `type` and `nodeEvent`.  The member is named `nodeEvent`, so the
+# payload of the node has to carry that name: a payload that calls it `event`
+# is ignored by the client, which then reads a node without an event.
+NODE_EVENT = "nodeEvent"
 # Torappu.MissionHoldingState: IN_EFFECT, CONFIRMED (done), FINISHED (claimed).
 IN_EFFECT, CONFIRMED, FINISHED = 1, 2, 3
 RANDOM = random.SystemRandom()
@@ -147,7 +152,14 @@ def _refresh_structure(explore):
     held = _plain(mission)
     limits = _mission_limits()
     for mission_id, limit in limits.items():
+        entry = held.get(mission_id)
         if mission_id not in held or not _entry_ok(held[mission_id]):
+            mission[mission_id] = {"state": IN_EFFECT, "progress": [0, limit]}
+            changed = True
+        elif held[mission_id]["state"] != IN_EFFECT and held[mission_id]["progress"][0] < limit:
+            # A mission that is done carries the progress of its limit, so a
+            # mission that is done with a progress below its limit was written
+            # by an older build that meant another state by the same number.
             mission[mission_id] = {"state": IN_EFFECT, "progress": [0, limit]}
             changed = True
     for mission_id in held:
@@ -196,6 +208,12 @@ def sync_explore(player_data, timestamp: int) -> bool:
         return False
     changed = _refresh_structure(explore)
     changed = _refresh_unlocks(player_data, explore, None) or changed
+    game = _plain(_get(explore, "game"))
+    if game and not _game_ok(game):
+        # A run of an older build does not fit the shape the client reads, and
+        # the client refuses a member that does not fit, so the run is dropped.
+        explore["game"] = None
+        changed = True
     if _get(explore, "game") is None and "run" in _store(player_data):
         del _store(player_data)["run"]
         changed = True
@@ -412,7 +430,7 @@ def _draw_node(rules, run, game):
                 "eventId": event_id, "choiceId": choice_id, "abilitiesDelta": delta, "abilitiesCondition": condition,
                 "successRate": _rate(state["abilities"], condition, rules["successRate"]),
             })
-    game["node"] = {"type": EVENT, "event": {"events": events, "choices": choices}}
+    game["node"] = {"type": EVENT, "nodeEvent": {"events": events, "choices": choices}}
 
 
 def _broadcasts(game):
@@ -453,7 +471,7 @@ def _game_ok(game):
     if not (isinstance(state, dict) and isinstance(node, dict) and isinstance(log, dict) and isinstance(game.get("map"), dict)):
         return False
     abilities = state.get("abilities")
-    event = node.get("event")
+    event = node.get("nodeEvent")
     return (
         isinstance(abilities, dict) and all(type(abilities.get(key)) is int for key in _keys())
         and all(isinstance(state.get(key), str) for key in ("groupId", "stageId", "nextStageId", "blockStageId"))
@@ -505,7 +523,7 @@ def _write_game(explore, game):
 
 def _enter_check(game):
     state = game["state"]
-    game["node"] = {"type": CHECK, "event": {"events": [], "choices": []}}
+    game["node"] = {"type": CHECK, "nodeEvent": {"events": [], "choices": []}}
     state["state"] = FINISH_NODE if any(_enabled(game, t) for t in state["targets"]) else FAIL
 
 
@@ -546,7 +564,7 @@ def select_init_group(player_data, group_id, heritage) -> None:
             "targets": _crisis_targets(None), "stageId": "stage_0", "nextStageId": table["exploreStageData"]["stage_0"]["nextStageId"] or "",
             "stageNodeIndex": 0, "blockStageId": "", "broadCast": [], "startTs": int(faketime()),
         },
-        "node": {"type": EVENT, "event": {"events": [], "choices": []}},
+        "node": {"type": EVENT, "nodeEvent": {"events": [], "choices": []}},
         "map": {"display": {
             "nodeSeed": RANDOM.randrange(1, 2**31), "pathSeed": RANDOM.randrange(1, 2**31),
             "controlPoints": [{"stageId": stage_id, "pos": {"x": x, "y": y}} for (_, stage_id), (x, y) in zip(stages, MAP_POINTS)],
@@ -567,7 +585,7 @@ def select_event_choice(player_data, index) -> dict:
     explore, game = _running(player_data, (NONE, FINISH_NODE))
     if game["node"]["type"] != EVENT:
         raise ValueError("The run is not at an event")
-    choices = game["node"]["event"]["choices"]
+    choices = game["node"]["nodeEvent"]["choices"]
     if type(index) is not int or not 0 <= index < len(choices):
         raise ValueError("Invalid option index")
     rules, run = _run_context(player_data)
