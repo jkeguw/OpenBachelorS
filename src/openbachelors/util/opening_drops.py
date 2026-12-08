@@ -38,7 +38,7 @@ STATUS_REWARD_FIELDS = {
 }
 
 
-def grant_battle_item(player_data, item):
+def grant_battle_item(player_data, item, enforce_furniture_cap=True):
     item_type, item_id, count = item["type"], item["id"], item["count"]
     if item_type == "ACTIVITY_ITEM":
         return grant_side_story_token(player_data, item_id, count)
@@ -63,11 +63,16 @@ def grant_battle_item(player_data, item):
             return False
         inventory[item_id] = count
     elif item_type == "FURN":
+        from .opening_building import add_opening_furniture
+
         furniture = player_data["building"]["furniture"]
-        if item_id in furniture:
-            furniture[item_id]["count"] += count
-        else:
-            furniture[item_id] = {"count": count, "inUse": 0}
+        if not enforce_furniture_cap:
+            if item_id in furniture:
+                furniture[item_id]["count"] += count
+            else:
+                furniture[item_id] = {"count": count, "inUse": 0}
+        elif not add_opening_furniture(furniture, item_id, count):
+            return False
     else:
         return False
     return True

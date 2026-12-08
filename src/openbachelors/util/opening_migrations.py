@@ -338,17 +338,11 @@ def _merge_opening_alter_trust(player_data, _timestamp):
     merge_opening_alter_trust(player_data["troop"])
 
 
-def _backfill_operator_form_templates(player_data, _timestamp):
+def _backfill_operator_form_templates(player_data, timestamp):
     """Give every patch operator the form entries the client needs to switch."""
-    from .opening_char_forms import ensure_form_templates, ensure_form_unlock_stages
-    from .opening_equipment import initialize_opening_equipment
+    from .opening_char_forms import repair_unlocked_patch_forms
 
-    for _, char in player_data["troop"]["chars"]:
-        if ensure_form_templates(char):
-            initialize_opening_equipment(
-                char, missions=player_data["equipment"]["missions"]
-            )
-        ensure_form_unlock_stages(player_data, char["charId"])
+    repair_unlocked_patch_forms(player_data, timestamp)
 
 
 def _restore_opening_record_missions(player_data, _timestamp):
@@ -368,21 +362,18 @@ def _restore_opening_record_missions(player_data, _timestamp):
     backfill_opening_record_missions(player_data)
 
 
-def _restore_opening_mainline_modes(player_data, _timestamp):
+def _restore_opening_mainline_modes(player_data, timestamp):
     """Give the player the sealed archive and the hidden front of Episode 14."""
-    from .opening_explore import explore_outer, refresh_explore_missions
-    from .opening_mission_archive import archive_topic, refresh_mission_archive
+    from .opening_content_progress import sync_opening_content
 
+    sync_opening_content(player_data, timestamp)
     mainline = player_data["mainline"]
-    archive_topic(player_data)
-    explore_outer(player_data)
-    # The mode ships with this client, the old template kept it closed.
-    mainline["explore"]["outer"]["isOpen"] = True
-    refresh_explore_missions(player_data)
-    refresh_mission_archive(player_data)
+    if "explore" in mainline and "outer" in mainline["explore"]:
+        # The mode ships with this client, the old template kept it closed.
+        mainline["explore"]["outer"]["isOpen"] = True
 
 
-def _move_mission_archive_to_char_voice_record(player_data, _timestamp):
+def _move_mission_archive_to_char_voice_record(player_data, timestamp):
     """Move the archive state to the key the client reads.
 
     The client reads the sealed archive from ``mainline.charVoiceRecord`` and
@@ -390,36 +381,28 @@ def _move_mission_archive_to_char_voice_record(player_data, _timestamp):
     the state under ``mainline.missionArchive`` with the names of the C#
     properties, which the client never looks at.
     """
-    from .opening_mission_archive import (
-        ARCHIVE_ENTRY_REWARD_KEY,
-        ARCHIVE_NODES_KEY,
-        ARCHIVE_OPEN_KEY,
-        ARCHIVE_STATE_KEY,
-        archive_topic,
-        refresh_mission_archive,
-    )
+    from .opening_mission_archive import sync_mission_archive
 
     mainline = player_data["mainline"]
     if "missionArchive" in mainline:
-        archive = mainline[ARCHIVE_STATE_KEY] if ARCHIVE_STATE_KEY in mainline else {}
+        archive = mainline["charVoiceRecord"] if "charVoiceRecord" in mainline else {}
         for topic_id, state in mainline["missionArchive"]:
             if topic_id in archive:
                 continue
             nodes = {}
-            for node_id, node_state in state[ARCHIVE_NODES_KEY]:
+            for node_id, node_state in state["nodes"]:
                 nodes[node_id] = node_state
             archive[topic_id] = {
-                ARCHIVE_OPEN_KEY: bool(state["entryOpen"]),
-                ARCHIVE_ENTRY_REWARD_KEY: bool(state["entryRewardClaimed"]),
-                ARCHIVE_NODES_KEY: nodes,
+                "isOpen": bool(state["entryOpen"]),
+                "confirmEnterReward": bool(state["entryRewardClaimed"]),
+                "nodes": nodes,
             }
-        mainline[ARCHIVE_STATE_KEY] = archive
+        mainline["charVoiceRecord"] = archive
         del mainline["missionArchive"]
-    archive_topic(player_data)
-    refresh_mission_archive(player_data)
+    sync_mission_archive(player_data, timestamp)
 
 
-def _fix_mainline_clue_states(player_data, _timestamp):
+def _fix_mainline_clue_states(player_data, timestamp):
     """Write the clue states the way the client reads them.
 
     The client only shows a clue whose state is greater than one and the
@@ -427,15 +410,9 @@ def _fix_mainline_clue_states(player_data, _timestamp):
     held one for an unlocked clue and two for a clue that was read, so the
     client showed every clue as locked.
     """
-    from .opening_mainline_clue import CLUE_UNLOCKED, clue_state
+    from .opening_mainline_clue import sync_mainline_clue
 
-    state = clue_state(player_data)
-    unlocked = []
-    for clue_id, value in state["state"]:
-        if int(value) == 1:
-            unlocked.append(clue_id)
-    for clue_id in unlocked:
-        state["state"][clue_id] = CLUE_UNLOCKED
+    sync_mainline_clue(player_data, timestamp)
 
 
 def _backfill_opening_six_star_scores(player_data, _timestamp):
@@ -450,7 +427,7 @@ def _backfill_opening_six_star_scores(player_data, _timestamp):
     backfill_opening_six_star_scores(player_data)
 
 
-def _rewrite_explore_run_shape(player_data, _timestamp):
+def _rewrite_explore_run_shape(player_data, timestamp):
     """Write the run of the hidden front the way the client reads it.
 
     The client reads the run into its own classes and refuses a member that
@@ -458,13 +435,12 @@ def _rewrite_explore_run_shape(player_data, _timestamp):
     and the record of a run as a set of names the client never looks at, so
     the client could not load the save at all.
 
-    A save that was migrated before this migration was written already holds
-    its name in the list of the migrations it has seen, so the repair of the
-    run runs on every load instead (see `repair_opening_player_data`).
+    The sync of the explore drops a run that does not fit the shape the
+    client reads, and it runs on every load (see `sync_opening_content`).
     """
-    from .opening_explore import explore_migrate_legacy_run
+    from .opening_explore import sync_explore
 
-    explore_migrate_legacy_run(player_data)
+    sync_explore(player_data, timestamp)
 
 
 # The profile marker is the number of migrations applied. Append new entries.

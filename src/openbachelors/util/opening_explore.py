@@ -1,966 +1,690 @@
-"""The hidden front (隐秘战线) of Episode 14.
-
-The official tables describe the squads, the stages, the events, the choices,
-the checkpoints and the missions of the mode. The official server decides the
-outcome of every decision and the layout of the map, and neither of them is
-part of the shipped data, so this implementation derives the outcome of a
-decision from the choice itself and keeps the official tables as the source of
-the texts, of the goals and of the shape of a run.
-
-The client keeps the state of the mode inside the player data, below
-`mainline.explore`: the run that is going on is `mainline.explore.game` and
-everything that outlives a run is `mainline.explore.outer`.
-
-The run follows the model of the client, because the client reads the save
-into these classes and refuses a member that does not fit: the game holds the
-state of the squad, the node that waits for a decision, the map of the run and
-the log of the run, and the state of the squad holds its abilities, the
-squad itself, the state of the run, the targets of the node, the stage of the
-run and the moment the run started.
-
-What the runs gathered is kept in the extra save of the player, because the
-client reads the path of a run and not what it gathered.
-"""
-
+import copy
 import random
-import re
-import time
+from collections.abc import Iterable
 
-from ..const.filepath import ACTIVITY_TABLE
-from .const_json_loader import const_json_loader
+from ..const.filepath import ACTIVITY_TABLE, STAGE_TABLE
+from .const_json_loader import ConstJson, ConstJsonLike, const_json_loader
+from .faketime import faketime
+from .helper import client_bool
+from .opening_explore_rules import active_explore_rule_set_id, load_explore_rule_set
 from .opening_mission import grant_mission_reward
-from .opening_quest import has_cleared_opening_stage
+from .opening_quest import PASSED, has_cleared_opening_stage
+from .stock_base import log_off
 
-
-VALUE_TYPES = ("TEAMVALUE_1", "TEAMVALUE_2", "TEAMVALUE_3")
-# The kinds of node the client knows: an event to decide and a checkpoint to
-# pass.
-NODE_NONE = "NONE"
-NODE_CHECK = "CHECK"
-NODE_EVENT = "EVENT"
-# The kind of a checkpoint that ends the run. The client knows no other kind
-# of checkpoint, it reads the ending from the target of the checkpoint.
-NODE_END = "END"
-# The states of a run the client knows.
-STATE_NONE = "NONE"
-STATE_WIN = "WIN"
-STATE_FINISH_NODE = "FINISH_NODE"
-STATE_BLOCKING = "BLOCKING"
-STATE_WAIT_CONFIRM = "WAIT_CONFIRM"
-STATE_FAIL = "FAIL"
-# The state of a mission of the hidden front, as the official template keeps
-# it: an open mission carries its progress, a claimed one is done.
-MISSION_ACTIVE = 2
-MISSION_CLAIMED = 3
-# The suffix the official template puts behind the code of a squad.
-GROUP_CODE_SUFFIX = "-001"
-# The result of a run that is over.
-RESULT_WIN = "WIN"
-# The three styles of the official choices. The style of a choice tells how
-# much it gives and how much the squad needs before it can be taken.
-CHOICE_STYLES = {
-    "稳健": {"own": 6, "others": 3, "condition": 0},
-    "灵活": {"own": 16, "others": 4, "condition": 30},
-    "激进": {"own": 30, "others": 2, "condition": 90},
+# Torappu.PlayerMainlineExplore.GameState and DecisionNodeType (re/explore.md § A).
+NONE, WIN, FINISH_NODE, BLOCKING, WAIT_CONFIRM, FAIL = 0, 1, 2, 3, 4, 5
+CHECK, EVENT = 1, 2
+# Torappu.MissionHoldingState: IN_EFFECT, CONFIRMED (done), FINISHED (claimed).
+IN_EFFECT, CONFIRMED, FINISHED = 1, 2, 3
+RANDOM = random.SystemRandom()
+VALUE_CAP = 999  # R8, PRTS 隐秘战线 page (single source)
+HERITAGE_CAP = 50  # R20, PRTS: at most 50 points of the own value
+# The lock toast of UILockTarget.YEAR5_EXPLORE names this stage (re/explore.md § D).
+OPEN_STAGE = "easy_14-04"
+UNLOCK_PUSH = "exploreUnlock"
+STAGE_PUSH = "exploreUnlockNewStage"
+# R14, PRTS crisis branch table: the options offered after passing a target (None = run start).
+BRANCH = {
+    None: ("target_1_1",),
+    "target_1_1": ("target_2_1", "target_2_2"),
+    "target_2_1": ("target_3_1", "target_3_2"),
+    "target_2_2": ("target_3_2", "target_3_3"),
+    "target_3_1": ("target_4_1", "target_4_2", "target_4_3"),
+    "target_3_2": ("target_4_2", "target_4_3", "target_4_4"),
+    "target_3_3": ("target_4_3", "target_4_4", "target_4_5"),
 }
-# The choices of the story events carry no style and give a little of
-# everything, the choices of the plain events give less.
-STORY_STYLE = {"own": 10, "others": 4, "condition": 0}
-PLAIN_STYLE = {"own": 4, "others": 4, "condition": 0}
+# R26, cosmetic: control points in the client's 0..400 logic units, one per stage.
+MAP_POINTS = ((40, 330), (130, 190), (230, 290), (310, 130), (370, 50))
+_VARIANTS = ("21", "22", "23")
+_FAMILY = ("easy", "main", "tough")
 
 
-def _plain(node):
-    """The node as plain data, so that the save can store it."""
-    if isinstance(node, dict):
-        return {key: _plain(value) for key, value in node.items()}
-    if isinstance(node, list):
-        return [_plain(value) for value in node]
-    if hasattr(node, "copy") and not isinstance(node, (str, bytes, int, float)):
-        return _plain(node.copy())
-    return node
+def _table():
+    return const_json_loader[ACTIVITY_TABLE]["fifthAnnivExploreData"]
+
+
+def _plain(value):
+    return value.copy() if isinstance(value, ConstJsonLike) else value
+
+
+def _is_map(value):
+    if isinstance(value, ConstJson):
+        return value.is_dict
+    return isinstance(value, (dict, ConstJsonLike))
 
 
 def _get(node, key, default=None):
-    """Read a field of a player data node."""
-    if node is None:
-        return default
-    if isinstance(node, dict):
-        return node.get(key, default)
+    return node[key] if key in node else default
+
+
+def _explore(player_data):
+    if "mainline" not in player_data or "explore" not in player_data["mainline"]:
+        return None
+    explore = player_data["mainline"]["explore"]
+    return explore if _is_map(explore) else None
+
+
+def _store(player_data, create=False):
+    save = player_data.extra_save.save_obj
+    if create:
+        return save.setdefault("opening_content", {}).setdefault("explore", {})
+    content = save.get("opening_content")
+    store = content.get("explore") if isinstance(content, dict) else None
+    return store if isinstance(store, dict) else {}
+
+
+def _stage_family(stage_id):
+    prefix, _, rest = stage_id.partition("_")
+    if prefix not in _FAMILY:
+        return [stage_id]
+    stages = const_json_loader[STAGE_TABLE]["stages"]
+    return [f"{kind}_{rest}" for kind in _FAMILY if f"{kind}_{rest}" in stages]
+
+
+def _family_cleared(player_data, stage_id):
+    return any(has_cleared_opening_stage(player_data, member, PASSED) for member in _stage_family(stage_id))
+
+
+def _gate_ids():
+    gates = (row["lockedLevelId"] for _, row in _table()["exploreTargetData"])
+    return list(dict.fromkeys(gate for gate in gates if gate))
+
+
+def _watched_stages():
+    return {member for stage_id in (OPEN_STAGE, *_gate_ids()) for member in _stage_family(stage_id)}
+
+
+
+
+def explore_completed_mission_count(player_data) -> int:
     try:
-        if key in node:
-            return node[key]
-    except TypeError:
-        return default
-    return default
+        mission = _plain(player_data["mainline"]["explore"]["outer"]["mission"])
+    except (KeyError, TypeError):
+        return 0
+    if not isinstance(mission, dict):
+        return 0
+    known = _table()["missionData"]
+    return sum(
+        1 for key, entry in mission.items()
+        if isinstance(entry, dict) and key in known and type(entry.get("state")) is int and entry["state"] in (CONFIRMED, FINISHED)
+    )
 
 
-def _elements(node):
-    """The elements of a player data list."""
-    if node is None:
-        return []
-    if isinstance(node, dict):
-        return [_plain(value) for value in node.values()]
-    if isinstance(node, (list, tuple)):
-        return [_plain(value) for value in node]
-    return [_plain(value) for _, value in node]
 
 
-def _items(node):
-    """The fields of a player data dictionary."""
-    if node is None:
-        return []
-    if isinstance(node, dict):
-        return list(node.items())
-    if isinstance(node, (list, tuple)):
-        return list(enumerate(node))
-    return [(key, value) for key, value in node]
+def _entry_ok(entry):
+    entry = _plain(entry)
+    if not isinstance(entry, dict):
+        return False
+    progress = entry.get("progress")
+    return (
+        type(entry.get("state")) is int and 0 <= entry["state"] <= FINISHED
+        and isinstance(progress, list) and len(progress) == 2 and all(type(n) is int for n in progress)
+    )
 
 
-def explore_table():
-    """The official tables of the hidden front."""
-    return const_json_loader[ACTIVITY_TABLE]["fifthAnnivExploreData"].copy()
+def _mission_limits():
+    return {mission_id: row["progressUpLimit"] for mission_id, row in _table()["missionData"]}
 
 
-def explore_const():
-    """The official constants of the hidden front."""
-    return explore_table()["exploreConst"]
-
-
-def explore_value_max():
-    """The largest amount of an ability a single run can gather."""
-    return int(explore_const().get("valueMax", 300))
-
-
-def explore_record_limit():
-    """The number of the runs the squad inherits from."""
-    return int(explore_const().get("prevRecordNum", 3))
-
-
-def explore_outer(player_data):
-    """The persistent part of the hidden front."""
-    mainline = player_data["mainline"]
-    if "explore" not in mainline:
-        mainline["explore"] = {}
-    explore = mainline["explore"]
+def _refresh_structure(explore):
+    changed = False
     if "game" not in explore:
         explore["game"] = None
-    if "outer" not in explore:
-        explore["outer"] = {}
+        changed = True
+    if "outer" not in explore or not _is_map(explore["outer"]):
+        explore["outer"] = {"isOpen": False, "mission": {}, "lastGameResult": None, "historyPaths": []}
+        changed = True
     outer = explore["outer"]
-    for key, value in (
-        ("isOpen", True),
-        ("lastGameResult", None),
-        ("historyPaths", []),
-        ("mission", {}),
-    ):
+    for key, default in (("isOpen", False), ("mission", {}), ("lastGameResult", None), ("historyPaths", [])):
         if key not in outer:
-            outer[key] = value
-    return outer
+            outer[key] = default
+            changed = True
+    if not _is_map(outer["mission"]):
+        outer["mission"] = {}
+        changed = True
+    mission = outer["mission"]
+    held = _plain(mission)
+    limits = _mission_limits()
+    for mission_id, limit in limits.items():
+        if mission_id not in held or not _entry_ok(held[mission_id]):
+            mission[mission_id] = {"state": IN_EFFECT, "progress": [0, limit]}
+            changed = True
+    for mission_id in held:
+        if mission_id not in limits:
+            del mission[mission_id]
+            changed = True
+    return changed
 
 
-def explore_state(game):
-    """The state of the run."""
-    if game is None:
-        return {}
-    state = _get(game, "state")
-    if state is None:
-        return {}
-    return state
-
-
-def explore_game(player_data):
-    """The run of the player, if there is one."""
-    explore = _get(player_data["mainline"], "explore")
+def _release_block(player_data, explore):
     game = _get(explore, "game")
-    if game is None:
-        return None
-    if _get(explore_state(game), "abilities") is None:
-        return None
-    return game
+    if not _is_map(game) or "state" not in game or not _is_map(game["state"]):
+        return False
+    state = game["state"]
+    block = _get(state, "blockStageId")
+    if _get(state, "state") != BLOCKING or not isinstance(block, str) or not _family_cleared(player_data, block):
+        return False
+    state["state"] = WAIT_CONFIRM
+    state["blockStageId"] = ""
+    return True
 
 
-def store_explore_game(player_data, game):
-    """Keep the run of the player, or drop it when it is over."""
-    mainline = player_data["mainline"]
-    if "explore" not in mainline:
-        mainline["explore"] = {}
-    mainline["explore"]["game"] = game
+def _refresh_unlocks(player_data, explore, pushes):
+    outer = explore["outer"]
+    changed = False
+    if _get(outer, "isOpen") is not True and _family_cleared(player_data, OPEN_STAGE):
+        outer["isOpen"] = True
+        changed = True
+        if pushes is not None:
+            pushes.append({"path": UNLOCK_PUSH, "payload": {}})
+    seen = _store(player_data).get("gates")
+    seen = seen if isinstance(seen, list) else []
+    fresh = [gate for gate in _gate_ids() if gate not in seen and _family_cleared(player_data, gate)]
+    if fresh:
+        _store(player_data, create=True)["gates"] = [*seen, *fresh]
+        changed = True
+        if pushes is not None and _get(outer, "isOpen") is True:
+            pushes.extend({"path": STAGE_PUSH, "payload": {"stageId": gate}} for gate in fresh)
+    return _release_block(player_data, explore) or changed
 
 
-def explore_run_events():
-    """The events of every stage of a run.
-
-    The official tables give the number of the events of every stage but not
-    the events themselves: the map of the official server decides which event
-    shows up on which node. The events of the stage come first, the events of
-    the story chains fill the rest and the events of the stages that a run
-    never reaches are used last.
-    """
-    table = explore_table()
-    stages = table["exploreStageData"]
-    events = table["exploreEventData"]
-    by_number = {int(stage["stageNum"]): stage for stage in stages.values()}
-
-    story = sorted(name for name in events if name.startswith("eventSerial_"))
-    spare = []
-    for name in sorted(events):
-        if not name.startswith("event_"):
-            continue
-        number = int(name.split("_")[1])
-        stage = by_number.get(number)
-        if stage is None or int(stage["eventCount"]) == 0:
-            spare.append(name)
-
-    assignment = {}
-    story_index = 0
-    spare_index = 0
-    for stage_id in sorted(stages, key=lambda key: int(stages[key]["stageNum"])):
-        count = int(stages[stage_id]["eventCount"])
-        if count <= 0:
-            assignment[stage_id] = []
-            continue
-        number = int(stages[stage_id]["stageNum"])
-        picked = sorted(
-            name for name in events if name.startswith(f"event_{number}_")
-        )[:count]
-        while len(picked) < count and story_index < len(story):
-            picked.append(story[story_index])
-            story_index += 1
-        while len(picked) < count and spare_index < len(spare):
-            picked.append(spare[spare_index])
-            spare_index += 1
-        assignment[stage_id] = picked[:count]
-    return assignment
+def sync_explore(player_data, timestamp: int) -> bool:
+    explore = _explore(player_data)
+    if explore is None:
+        log_off("explore:profile", "mainline.explore is missing")
+        return False
+    changed = _refresh_structure(explore)
+    changed = _refresh_unlocks(player_data, explore, None) or changed
+    if _get(explore, "game") is None and "run" in _store(player_data):
+        del _store(player_data)["run"]
+        changed = True
+    return changed
 
 
-def explore_steps():
-    """The nodes of a run: the events and the checkpoints of every stage.
-
-    The official stage data counts the nodes of every stage and the count of
-    the nodes lines up with the checkpoints: the checkpoint of a stage comes
-    before the events of that stage, so the run of a stage starts with the
-    checkpoint that opens it.
-    """
-    table = explore_table()
-    stages = table["exploreStageData"]
-    targets = table["exploreTargetData"]
-    events = explore_run_events()
-
-    steps = []
-    for stage_id in sorted(stages, key=lambda key: int(stages[key]["stageNum"])):
-        target_ids = sorted(
-            target_id
-            for target_id in targets
-            if targets[target_id]["linkStageId"] == stage_id
-        )
-        if target_ids:
-            kind = NODE_END if targets[target_ids[0]]["isEnd"] else NODE_CHECK
-            steps.append({"kind": kind, "stageId": stage_id, "targetIds": target_ids})
-        for event_id in events.get(stage_id, []):
-            steps.append(
-                {"kind": NODE_EVENT, "stageId": stage_id, "eventId": event_id}
-            )
-    return steps
+def _hook_refresh(player_data, stage_id, response):
+    explore = _explore(player_data)
+    if explore is None or "outer" not in explore or not _is_map(explore["outer"]) or stage_id not in _watched_stages():
+        return
+    pushes = []
+    _refresh_unlocks(player_data, explore, pushes)
+    if pushes:
+        response.setdefault("pushMessage", []).extend(pushes)
 
 
-def explore_node_index(game):
-    """The number of the node the run has to resolve next."""
-    return int(_get(explore_state(game), "stageNodeIndex", 0))
-
-
-def explore_current_step(game):
-    """The node the run has to resolve next."""
-    steps = explore_steps()
-    index = explore_node_index(game)
-    if index < 0 or index >= len(steps):
-        return None
-    return steps[index]
-
-
-def explore_choice_style(choice):
-    """The style of a choice, from the tag of its official name."""
-    match = re.match(r"\[(.+?)\]", choice.get("name", ""))
-    if match:
-        return CHOICE_STYLES.get(match.group(1), PLAIN_STYLE)
-    if "eventSerialChoice" in choice.get("id", ""):
-        return STORY_STYLE
-    return PLAIN_STYLE
-
-
-def explore_choice_value_type(choice_id):
-    """The ability a choice gives, from the last number of its identifier."""
-    digits = [char for char in choice_id.rsplit("_", 1)[-1] if char.isdigit()]
-    if not digits:
-        return VALUE_TYPES[0]
-    index = int(digits[-1]) - 1
-    if 0 <= index < len(VALUE_TYPES):
-        return VALUE_TYPES[index]
-    return VALUE_TYPES[0]
-
-
-def explore_group(group_id):
-    """The squad of the official tables."""
-    return explore_table()["exploreGroupData"].get(group_id)
-
-
-def explore_group_by_code(code):
-    """The squad of the official tables that carries the given code."""
-    if code.endswith(GROUP_CODE_SUFFIX):
-        code = code[: -len(GROUP_CODE_SUFFIX)]
-    for group_id in sorted(explore_table()["exploreGroupData"]):
-        group = explore_group(group_id)
-        if group is not None and group.get("code") == code:
-            return group_id
+def fresh_explore_template(template: dict, timestamp: int) -> None:
     return None
 
 
-def explore_first_group():
-    """The squad the player gets when none is picked."""
-    groups = explore_table()["exploreGroupData"]
-    return groups[sorted(groups)[0]]
+def record_explore_battle(player_data, attempt: dict, summary: dict, response: dict, timestamp: int) -> None:
+    _hook_refresh(player_data, attempt["stageId"].removesuffix("#s"), response)
 
 
-def explore_initial_values(group):
-    """The abilities a squad starts a run with."""
-    values = {}
-    initial = group.get("initialValues") or {}
-    for value_type in VALUE_TYPES:
-        values[value_type] = int(initial.get(value_type, 0))
-    return values
+def record_explore_story(player_data, stage_id: str, response: dict, timestamp: int) -> None:
+    _hook_refresh(player_data, stage_id, response)
 
 
-def explore_heritage_type(state):
-    """The ability the squad of the run is good at."""
-    group = explore_group(_get(state, "groupId"))
-    if group is None:
-        return VALUE_TYPES[0]
-    return group.get("heritageValueType") or VALUE_TYPES[0]
+def explore_stage_allowed(player_data, stage_id: str) -> bool | None:
+    return None
 
 
-def explore_history(player_data):
-    """What the last runs of the player gathered."""
-    extra = getattr(player_data, "extra_save", None)
-    save_obj = getattr(extra, "save_obj", None)
-    if not isinstance(save_obj, dict):
-        return []
-    history = save_obj.get("explore_history")
-    if not isinstance(history, list):
-        return []
-    return history
+def explore_furniture_rewards(timestamp: int) -> Iterable[dict]:
+    for _, row in _table()["missionData"]:
+        for reward in (row["rewards"].copy() if row["rewards"] else ()):
+            yield {"type": reward["type"], "id": reward["id"], "count": reward["count"]}
 
 
-def explore_remember_run(player_data, gains):
-    """Keep what a run gathered, so that the next run inherits it."""
-    extra = getattr(player_data, "extra_save", None)
-    save_obj = getattr(extra, "save_obj", None)
-    if not isinstance(save_obj, dict):
-        return
-    history = save_obj.get("explore_history")
-    if not isinstance(history, list):
-        history = []
-    history.append({value_type: int(gains.get(value_type, 0)) for value_type in VALUE_TYPES})
-    save_obj["explore_history"] = history[-explore_record_limit():]
 
 
-def explore_heritage(player_data):
-    """The abilities that the last runs of the player leave behind."""
-    heritage = {value_type: 0 for value_type in VALUE_TYPES}
-    for record in explore_history(player_data):
-        for value_type, value in _items(record):
-            if value_type in heritage:
-                heritage[value_type] += int(value)
-    return heritage
+def _mission_value(row, context):
+    template, param = row["template"], row["param"].copy()
+    if template == "PassTargetX":
+        return int(param[0] in context["targets"])
+    if template == "PassStageX":
+        links = {t: _table()["exploreTargetData"][t]["linkStageId"] for t in context["targets"]}
+        return int(param[0] in links.values())
+    if template == "FinishEventX":
+        return int(param[0] in context["events"])
+    if template == "FinishGameNTimes":
+        return context["wins"]
+    if template == "FinishEventNTimes":
+        return context["decisions"]
+    if template == "ReachAbility":
+        wanted = [(key, int(need)) for key, need in zip(param[:3], param[3:6]) if int(need)]
+        return int(bool(wanted) and all(context["abilities"].get(key, 0) >= need for key, need in wanted))
+    log_off(f"explore:mission/{row['id']}", f"progress template {template} is not known")
+    return None
 
 
-def explore_baseline(player_data, game):
-    """The abilities the squad of the run had when the run started.
-
-    The heritage the run inherited is the one the last result carries, so
-    the baseline of the run can be read at any time.
-    """
-    state = explore_state(game)
-    group = explore_group(_get(state, "groupId"))
-    baseline = {value_type: 0 for value_type in VALUE_TYPES}
-    if group is None:
-        return baseline
-    initial = explore_initial_values(group)
-    heritage = explore_inherited(player_data)
-    for value_type in VALUE_TYPES:
-        baseline[value_type] = initial[value_type] + heritage[value_type]
-    return baseline
-
-
-def explore_inherited(player_data):
-    """The abilities the last result leaves to the next run."""
-    outer = explore_outer(player_data)
-    heritage = {value_type: 0 for value_type in VALUE_TYPES}
-    for value_type, value in _items(
-        _get(_get(outer, "lastGameResult"), "heritageAbilities")
-    ):
-        if value_type in VALUE_TYPES:
-            heritage[value_type] = int(value)
-    return heritage
-
-
-def explore_run_gains(player_data, game):
-    """The abilities that the running itself has gathered."""
-    state = explore_state(game)
-    baseline = explore_baseline(player_data, game)
-    abilities = _get(state, "abilities") or {}
-    gains = {}
-    for value_type in VALUE_TYPES:
-        gains[value_type] = max(
-            0, int(_get(abilities, value_type, 0)) - baseline[value_type]
-        )
-    return gains
-
-
-def explore_current_abilities(player_data, game=None):
-    """The abilities of the squad right now."""
-    if game is None:
-        game = explore_game(player_data)
+def _advance_missions(player_data, explore, game, timestamp):
+    """Raises each mission's progress from the run and the counters; completed ones become CONFIRMED."""
+    counters = _store(player_data).get("counters")
+    counters = counters if isinstance(counters, dict) else {}
+    context = {"targets": [], "events": [], "abilities": {}, "wins": counters.get("wins", 0), "decisions": counters.get("decisions", 0)}
     if game is not None:
-        abilities = _get(explore_state(game), "abilities") or {}
-        return {
-            value_type: int(_get(abilities, value_type, 0)) for value_type in VALUE_TYPES
-        }
-    # Without a run the squad still keeps what the last runs left behind.
-    group = explore_first_group()
-    initial = explore_initial_values(group)
-    heritage = explore_heritage(player_data)
-    return {
-        value_type: initial[value_type] + heritage[value_type]
-        for value_type in VALUE_TYPES
-    }
-
-
-def _mission_state(node):
-    """The state of a mission, however the save keeps it."""
-    if isinstance(node, int):
-        return node
-    return int(_get(node, "state", MISSION_ACTIVE))
-
-
-def _mission_finished(state):
-    """The mission reached the goal the official table gives it."""
-    if _mission_state(state) == MISSION_CLAIMED:
-        return True
-    progress = _elements(_get(state, "progress"))
-    if len(progress) < 2:
-        return False
-    return int(progress[0]) >= int(progress[1])
-
-
-def _abilities_reached(abilities, value_types, values):
-    """The squad has the abilities a mission asks for."""
-    for value_type, value in zip(value_types, values):
-        if int(_get(abilities, value_type, 0)) < int(value):
-            return False
-    return True
-
-
-def refresh_explore_missions(player_data, targets=(), stages=(), events=(), games=0):
-    """Move the missions of the hidden front forward.
-
-    The missions count what the player has done, so they move forward when
-    something happens. The progress itself is kept in the save, because the
-    client reads the missions of the run.
-    """
-    table = explore_table()
-    states = explore_outer(player_data)["mission"]
-    abilities = explore_current_abilities(player_data)
-    for mission_id in sorted(table["missionData"]):
-        mission = table["missionData"][mission_id]
-        limit = int(mission.get("progressUpLimit", 1))
-        state = {}
-        if mission_id in states:
-            state = _get(states, mission_id) or {}
-        if _mission_state(state) == MISSION_CLAIMED:
+        context.update(targets=game["log"]["passTargets"], events=game["log"]["passEvents"], abilities=game["state"]["abilities"])
+    mission = explore["outer"]["mission"]
+    held = _plain(mission)
+    completed = 0
+    for mission_id, row in _table()["missionData"]:
+        entry = held.get(mission_id)
+        if not _entry_ok(entry) or entry["state"] != IN_EFFECT:
             continue
-        progress = _elements(_get(state, "progress"))
-        current = int(progress[0]) if progress else 0
-        template = mission.get("template")
-        params = mission.get("param") or []
-        if template == "PassTargetX" and params and params[0] in targets:
-            current += 1
-        elif template == "PassStageX" and params and params[0] in stages:
-            current += 1
-        elif template == "FinishEventX" and params and params[0] in events:
-            current += 1
-        elif template == "FinishGameNTimes":
-            current += games
-        elif template == "FinishEventNTimes":
-            current += len(events)
-        elif template == "ReachAbility" and len(params) >= 6:
-            current = 1 if _abilities_reached(
-                abilities, params[:3], params[3:6]
-            ) else 0
-        states[mission_id] = {
-            "state": MISSION_ACTIVE,
-            "progress": [min(current, limit), limit],
-        }
-    return states
+        value = _mission_value(row, context)
+        if value is None:
+            continue
+        limit = row["progressUpLimit"]
+        value = min(max(entry["progress"][0], value), limit)
+        if value == entry["progress"][0] and entry["progress"][1] == limit:
+            continue
+        mission[mission_id]["progress"] = [value, limit]
+        if value >= limit:
+            mission[mission_id]["state"] = CONFIRMED
+            completed += 1
+    if completed:
+        from .opening_mission_archive import sync_mission_archive
+
+        sync_mission_archive(player_data, timestamp)
+    return completed
 
 
-def completed_explore_missions(player_data):
-    """The number of the finished missions of the hidden front."""
-    states = refresh_explore_missions(player_data)
-    finished = 0
-    for _, state in _items(states):
-        if _mission_finished(state):
-            finished += 1
-    return finished
+def _claimable(held, mission_id):
+    entry = held.get(mission_id) if isinstance(mission_id, str) else None
+    return _entry_ok(entry) and entry["state"] == CONFIRMED and entry["progress"][0] >= entry["progress"][1]
 
 
-def explore_claim_missions(player_data, mission_ids):
-    """Pay out the rewards of the finished missions."""
-    table = explore_table()
-    missions = table["missionData"]
-    states = refresh_explore_missions(player_data)
+def claim_missions(player_data, mission_ids) -> list[dict]:
+    """Pays every listed completed mission or none; raises ValueError(reason) for a refusal."""
+    explore = _explore(player_data)
+    if explore is None or "outer" not in explore or not _is_map(explore["outer"]) or "mission" not in explore["outer"]:
+        raise ValueError("No mission record")
+    if (
+        not isinstance(mission_ids, list) or not mission_ids or not all(isinstance(m, str) for m in mission_ids)
+        or len(set(mission_ids)) != len(mission_ids)
+    ):
+        raise ValueError("Invalid mission ids")
+    held = _plain(explore["outer"]["mission"])
+    table = _table()["missionData"]
+    if not isinstance(held, dict) or not all(m in table and _claimable(held, m) for m in mission_ids):
+        raise ValueError("A mission cannot be claimed")
     items = []
     for mission_id in mission_ids:
-        if mission_id not in states:
-            continue
-        state = _get(states, mission_id)
-        if _mission_state(state) == MISSION_CLAIMED:
-            continue
-        if not _mission_finished(state):
-            continue
-        for reward in missions[mission_id]["rewards"]:
+        for reward in (table[mission_id]["rewards"].copy() if table[mission_id]["rewards"] else ()):
             grant_mission_reward(player_data, reward, items)
-        limit = int(missions[mission_id].get("progressUpLimit", 1))
-        states[mission_id] = {
-            "state": MISSION_CLAIMED,
-            "progress": [limit, limit],
-        }
+        explore["outer"]["mission"][mission_id]["state"] = FINISHED
     return items
 
 
-def explore_choice_outcome(game, event_id, choice_id):
-    """What a choice gives and whether the squad is able to take it."""
-    table = explore_table()
-    choice = table["exploreChoiceData"].get(choice_id)
-    if choice is None:
-        return None
-    state = explore_state(game)
-    style = explore_choice_style(choice)
-    value_type = explore_choice_value_type(choice_id)
-    heritage_type = explore_heritage_type(state)
-    abilities = _get(state, "abilities") or {}
-    condition = int(style["condition"])
-    success = int(_get(abilities, heritage_type, 0)) >= condition
-    delta = {}
-    for other_type in VALUE_TYPES:
-        if success:
-            delta[other_type] = int(
-                style["own"] if other_type == value_type else style["others"]
-            )
-        else:
-            delta[other_type] = 2
-    return {
-        "success": success,
-        "delta": delta,
-        "condition": {heritage_type: condition},
-        "successRate": 1.0 if success else 0.0,
-    }
+def claim_mission(player_data, mission_id) -> list[dict]:
+    if not isinstance(mission_id, str):
+        raise ValueError("Invalid mission id")
+    return claim_missions(player_data, [mission_id])
 
 
-def explore_event_node(game, event_id):
-    """The event of a node with the condition of every choice."""
-    table = explore_table()
-    event = table["exploreEventData"].get(event_id)
-    if event is None:
-        return None
+
+
+def _half_up(value):
+    return int(value + 0.5)
+
+
+def _keys():
+    return _table()["exploreConst"]["choiceValueOrder"].copy()
+
+
+def _group_index(group_id):
+    return [key for key, _ in _table()["exploreGroupData"]].index(group_id)
+
+
+def _choice_ids(event_id, group_index):
+    """R2: 稳健 `_1`, the group's own 灵活 variant `_2<g>`, 激进 `_3`; other events offer all their choices."""
+    ids = _table()["exploreEventData"][event_id]["choiceIds"].copy()
+    variants = [c for c in ids if c.rsplit("_", 1)[1] in _VARIANTS]
+    own = f"2{group_index + 1}"
+    return [c for c in ids if c not in variants or c.rsplit("_", 1)[1] == own]
+
+
+def _rate(values, condition, rate_rules):
+    """R4: product over the unmet values of value / requirement, to the exponent; 100 % only when every value is met."""
+    ratio, unmet = 1.0, False
+    for key, need in condition.items():
+        if need > values[key]:
+            unmet = True
+            ratio *= values[key] / need
+    if not unmet:
+        return 1.0
+    step = rate_rules["step"]
+    shaped = int(ratio ** rate_rules["exponent"] / step + 0.5) * step
+    return round(min(1.0 - step, max(rate_rules["floor"], shaped)), 6)
+
+
+def _chain_states(rules, run, passed):
+    """(chain, run state, next part index) of every chain whose next part is still to come."""
+    states = []
+    for chain in rules["series"]["chains"]:
+        parts = chain["parts"]
+        held = run["chains"].setdefault(chain["id"], {"failed": False, "wait": 0})
+        following = next((i for i, part in enumerate(parts) if part["eventId"] not in passed), None)
+        states.append((chain, held, following))
+    return states
+
+
+def _draw_events(rules, run, stage_id, index, passed):
+    """R1 and R11: the fixed events, at most maxPerDraw series parts, the rest sampled from the stage's pool."""
+    per_draw = rules["draw"]["eventsPerDraw"]
+    events = [f["eventId"] for f in rules["draw"]["fixed"] if f["stageId"] == stage_id and f["nodeIndex"] == index]
+    eligible = [
+        (chain, held, following) for chain, held, following in _chain_states(rules, run, passed)
+        if not held["failed"] and following is not None and stage_id in chain["parts"][following]["stages"]
+    ]
+    rolled = [
+        item for item in eligible
+        if (item[0]["pity"] is not None and item[1]["wait"] >= item[0]["pity"]) or RANDOM.random() < item[0]["drawChance"]
+    ]
+    shown = []
+    room = min(rules["series"]["maxPerDraw"], per_draw - len(events) - 1)
+    while rolled and len(shown) < room:
+        top = max(held["wait"] for _, held, _ in rolled)
+        pick = RANDOM.choice([item for item in rolled if item[1]["wait"] == top])
+        rolled = [item for item in rolled if item is not pick]
+        shown.append(pick)
+    for item in eligible:
+        item[1]["wait"] = 0 if any(item is s for s in shown) else item[1]["wait"] + 1
+    events += [chain["parts"][following]["eventId"] for chain, _, following in shown]
+    events += RANDOM.sample(rules["draw"]["pools"][stage_id], per_draw - len(events))
+    return events
+
+
+def _draw_node(rules, run, game):
+    """Draws the three events of the current decision and writes their choices with the rate the roll will use."""
+    state = game["state"]
+    stage_id, index = state["stageId"], state["stageNodeIndex"]
+    events = _draw_events(rules, run, stage_id, index, game["log"]["passEvents"])
+    keys = _keys()
+    level = rules["levels"][stage_id]
+    group = _group_index(state["groupId"])
     choices = []
-    for choice_id in event.get("choiceIds", []):
-        outcome = explore_choice_outcome(game, event_id, choice_id)
-        if outcome is None:
-            continue
-        choices.append(
-            {
-                "eventId": event_id,
-                "choiceId": choice_id,
-                "abilitiesDelta": outcome["delta"],
-                "abilitiesCondition": outcome["condition"],
-                "successRate": outcome["successRate"],
-            }
-        )
-    return {
-        "type": NODE_EVENT,
-        "nodeEvent": {"events": [event_id], "choices": choices},
-    }
+    for event_id in events:
+        for choice_id in _choice_ids(event_id, group):
+            row = rules["choices"][choice_id]
+            condition = {key: _half_up(row["condition"][key] * level["requirement"][index]) for key in keys}
+            delta = {key: _half_up(row["delta"][key] * level["gain"][index]) for key in keys}
+            choices.append({
+                "eventId": event_id, "choiceId": choice_id, "abilitiesDelta": delta, "abilitiesCondition": condition,
+                "successRate": _rate(state["abilities"], condition, rules["successRate"]),
+            })
+    game["node"] = {"type": EVENT, "event": {"events": events, "choices": choices}}
 
 
-def explore_target_node(step):
-    """The checkpoint of a node.
-
-    The targets of the checkpoint are in the state of the run, because the
-    client reads them from there.
-    """
-    return {"type": NODE_CHECK, "nodeEvent": None}
-
-
-def explore_choice_at(player_data, index):
-    """The choice of the current node at the given place.
-
-    The client asks for a choice by its place in the node, not by its name.
-    """
-    game = explore_game(player_data)
-    if game is None or not isinstance(index, int) or isinstance(index, bool):
-        return None
-    node = _get(game, "node") or {}
-    choices = _elements(_get(_get(node, "nodeEvent") or {}, "choices"))
-    if index < 0 or index >= len(choices):
-        return None
-    choice_id = _get(choices[index], "choiceId")
-    return choice_id if isinstance(choice_id, str) else None
+def _broadcasts(game):
+    """R19: every broadcast row of this stage and decision number."""
+    state = game["state"]
+    for _, row in _table()["broadcastData"]:
+        if row["stageId"] == state["stageId"] and row["eventCount"] == state["stageNodeIndex"] and row["id"] not in state["broadCast"]:
+            state["broadCast"].append(row["id"])
 
 
-def explore_target_at(player_data, index):
-    """The target of the current node at the given place.
-
-    The client asks for a target by its place in the node, not by its name.
-    """
-    game = explore_game(player_data)
-    if game is None or not isinstance(index, int) or isinstance(index, bool):
-        return None
-    targets = _elements(_get(explore_state(game), "targets"))
-    if index < 0 or index >= len(targets):
-        return None
-    return str(targets[index])
-
-
-def explore_target_met(player_data, target, abilities, events=None):
-    """The squad is able to pass the target when it meets its goal."""
-    for value_type, required in target["targetValues"].items():
-        if int(_get(abilities, value_type, 0)) < int(required):
-            return False
-    locked = target.get("lockedLevelId")
-    if locked and not has_cleared_opening_stage(player_data, locked, 2):
-        return False
-    required_event = target.get("requireEventId")
-    if required_event and events is not None and required_event not in events:
-        return False
-    return True
-
-
-def explore_next_stage(stage_id):
-    """The stage that follows the given one."""
-    stage = explore_table()["exploreStageData"].get(stage_id)
-    if stage is None:
-        return None
-    return stage.get("nextStageId")
-
-
-def explore_broadcasts(steps, index):
-    """The broadcasts the player has heard up to the given node."""
-    table = explore_table()
-    broadcasts = table.get("broadcastData") or {}
-    heard = {}
-    for position, step in enumerate(steps):
-        if position >= index:
-            break
-        stage_id = step["stageId"]
-        if step["kind"] == NODE_EVENT:
-            heard[stage_id] = heard.get(stage_id, 0) + 1
+def _crisis_targets(previous):
+    rows = _table()["exploreTargetData"]
+    options = []
+    for target_id in BRANCH[previous]:
+        if target_id in rows:
+            options.append(target_id)
         else:
-            heard.setdefault(stage_id, 0)
-    result = []
-    for broadcast_id in sorted(broadcasts):
-        broadcast = broadcasts[broadcast_id]
-        stage_id = broadcast.get("stageId")
-        if stage_id not in heard:
-            continue
-        if int(broadcast.get("eventCount", 0)) <= heard[stage_id]:
-            result.append(broadcast_id)
-    return result
+            log_off(f"explore:target/{target_id}", "the branch table names a target the client table lacks")
+    return options
 
 
-def explore_map_display(steps):
-    """The map of the run, as the client draws it."""
-    stages = []
-    for step in steps:
-        if step["stageId"] not in stages:
-            stages.append(step["stageId"])
-    control_points = []
-    for index, stage_id in enumerate(stages):
-        control_points.append(
-            {
-                "stageId": stage_id,
-                "pos": {"x": float(index * 100), "y": 0.0},
-            }
-        )
-    return {
-        "nodeSeed": random.randint(1, 2**31 - 1),
-        "pathSeed": random.randint(1, 2**31 - 1),
-        "controlPoints": control_points,
-    }
+def _enabled(game, target_id):
+    """R15, the client's check: every value at least the target's, and its required event passed."""
+    row = _table()["exploreTargetData"][target_id]
+    abilities = game["state"]["abilities"]
+    need = row["requireEventId"]
+    return all(abilities[key] >= value for key, value in row["targetValues"].copy().items()) and (
+        need is None or need in game["log"]["passEvents"]
+    )
 
 
-def sync_explore_node(game):
-    """Move the run onto the node it has to resolve next."""
-    state = explore_state(game)
-    steps = explore_steps()
-    step = explore_current_step(game)
-    if step is None:
-        state["state"] = STATE_WIN
-        state["targets"] = []
-        game["node"] = None
-        return
-    state["state"] = STATE_WAIT_CONFIRM
-    state["blockStageId"] = None
-    state["stageId"] = step["stageId"]
-    state["nextStageId"] = explore_next_stage(step["stageId"])
-    state["broadCast"] = explore_broadcasts(steps, explore_node_index(game))
-    if step["kind"] == NODE_EVENT:
-        state["targets"] = []
-        game["node"] = explore_event_node(game, step["eventId"])
-    else:
-        state["targets"] = list(step["targetIds"])
-        game["node"] = explore_target_node(step)
 
 
-def explore_select_init_group(player_data, group_id, heritage=None):
-    """Start a run with the squad the player picked."""
-    group = explore_group(group_id)
-    if group is None:
-        return None
+def _game_ok(game):
+    if not isinstance(game, dict):
+        return False
+    state, node, log = (game.get(key) for key in ("state", "node", "log"))
+    if not (isinstance(state, dict) and isinstance(node, dict) and isinstance(log, dict) and isinstance(game.get("map"), dict)):
+        return False
+    abilities = state.get("abilities")
+    event = node.get("event")
+    return (
+        isinstance(abilities, dict) and all(type(abilities.get(key)) is int for key in _keys())
+        and all(isinstance(state.get(key), str) for key in ("groupId", "stageId", "nextStageId", "blockStageId"))
+        and all(type(state.get(key)) is int for key in ("state", "stageNodeIndex")) and isinstance(state.get("targets"), list)
+        and isinstance(state.get("broadCast"), list) and type(node.get("type")) is int
+        and isinstance(event, dict) and isinstance(event.get("choices"), list) and isinstance(event.get("events"), list)
+        and isinstance(log.get("passEvents"), list) and isinstance(log.get("passTargets"), list)
+        and isinstance(game["map"].get("display"), dict)
+    )
 
-    outer = explore_outer(player_data)
-    inherited = {}
-    inherit = True
-    if isinstance(heritage, dict):
-        inherited = {
-            value_type: int(value)
-            for value_type, value in heritage.items()
-            if value_type in VALUE_TYPES
-        }
-    elif heritage is False:
-        # The player starts without the heritage of the last runs.
-        inherit = False
-    if inherit:
-        inherited = explore_inherited(player_data)
-    else:
-        # The run inherits nothing, so the last result keeps no heritage
-        # either and the baseline of the run stays readable.
-        last = _get(outer, "lastGameResult")
-        if last is not None:
-            last["heritageAbilities"] = {value_type: 0 for value_type in VALUE_TYPES}
 
-    initial = explore_initial_values(group)
-    abilities = {}
-    for value_type in VALUE_TYPES:
-        abilities[value_type] = initial[value_type] + inherited.get(value_type, 0)
+def _running(player_data, states=None):
+    """(explore node, plain game) of the run in progress; ValueError when there is none or the state is not allowed."""
+    explore = _explore(player_data)
+    game = _plain(_get(explore, "game")) if explore is not None else None
+    if not game:
+        raise ValueError("There is no run in progress")
+    if not _game_ok(game):
+        raise ValueError("The run state is damaged")
+    if states is not None and game["state"]["state"] not in states:
+        raise ValueError("The run is not in a state that allows this")
+    return explore, game
 
-    steps = explore_steps()
+
+def _run_context(player_data):
+    """(rules, run record copy) the next draw plays under; ValueError when no set is usable."""
+    stored = _store(player_data).get("run")
+    run = copy.deepcopy(stored) if isinstance(stored, dict) else None
+    set_id = run.get("set") if run is not None else None
+    rules = load_explore_rule_set(set_id)
+    if rules is None:
+        active = active_explore_rule_set_id()
+        rules = load_explore_rule_set(active) if active else None
+        if rules is None:
+            raise ValueError("No rule set is usable")
+        if set_id is not None:
+            log_off("explore:run", f"the run's rule set {set_id!r} cannot be loaded, continuing under {active!r}")
+        run = run if run is not None else {}
+        run["set"] = active
+    if not isinstance(run.get("chains"), dict):
+        run["chains"] = {}
+    return rules, run
+
+
+def _write_game(explore, game):
+    explore["game"] = None
+    explore["game"] = game
+
+
+def _enter_check(game):
+    state = game["state"]
+    game["node"] = {"type": CHECK, "event": {"events": [], "choices": []}}
+    state["state"] = FINISH_NODE if any(_enabled(game, t) for t in state["targets"]) else FAIL
+
+
+def select_init_group(player_data, group_id, heritage) -> None:
+    explore = _explore(player_data)
+    if explore is None or "outer" not in explore or not _is_map(explore["outer"]):
+        raise ValueError("No explore record")
+    heritage = client_bool(heritage)
+    if not isinstance(group_id, str) or heritage is None:
+        raise ValueError("Invalid request")
+    table = _table()
+    if group_id not in table["exploreGroupData"]:
+        raise ValueError("Unknown group")
+    outer = explore["outer"]
+    if _get(outer, "isOpen") is not True:
+        raise ValueError("隐秘战线 is locked")
+    if _plain(_get(explore, "game")):
+        raise ValueError("A run is already in progress")
+    set_id = active_explore_rule_set_id()
+    rules = load_explore_rule_set(set_id) if set_id else None
+    if rules is None:
+        raise ValueError("No rule set is usable")
+
+    group = table["exploreGroupData"][group_id]
+    abilities = group["initialValues"].copy()
+    last = _plain(_get(outer, "lastGameResult"))
+    if heritage and isinstance(last, dict) and isinstance(last.get("heritageAbilities"), dict):
+        own = group["heritageValueType"]
+        extra = last["heritageAbilities"].get(own, 0)
+        abilities[own] += extra if type(extra) is int else 0
+    store = _store(player_data)
+    started = store.get("runs_started", 0)
+    started = started if type(started) is int else 0
+    stages = sorted(((row["stageNum"], stage_id) for stage_id, row in table["exploreStageData"]))
     game = {
         "state": {
-            "abilities": abilities,
-            "groupId": group_id,
-            "groupCode": f"{group['code']}{GROUP_CODE_SUFFIX}",
-            "state": STATE_WAIT_CONFIRM,
-            "targets": [],
-            "stageId": None,
-            "nextStageId": None,
-            "stageNodeIndex": 0,
-            "blockStageId": None,
-            "broadCast": [],
-            "startTs": int(time.time()),
+            "abilities": abilities, "groupId": group_id, "groupCode": f"{group['code']}-{started + 1:03d}", "state": NONE,
+            "targets": _crisis_targets(None), "stageId": "stage_0", "nextStageId": table["exploreStageData"]["stage_0"]["nextStageId"] or "",
+            "stageNodeIndex": 0, "blockStageId": "", "broadCast": [], "startTs": int(faketime()),
         },
-        "node": None,
-        "map": {"display": explore_map_display(steps)},
+        "node": {"type": EVENT, "event": {"events": [], "choices": []}},
+        "map": {"display": {
+            "nodeSeed": RANDOM.randrange(1, 2**31), "pathSeed": RANDOM.randrange(1, 2**31),
+            "controlPoints": [{"stageId": stage_id, "pos": {"x": x, "y": y}} for (_, stage_id), (x, y) in zip(stages, MAP_POINTS)],
+        }},
         "log": {"passEvents": [], "passTargets": []},
     }
-    sync_explore_node(game)
-    store_explore_game(player_data, game)
-    refresh_explore_missions(player_data)
-    return game
+    run = {"set": set_id, "chains": {}}
+    _broadcasts(game)
+    _draw_node(rules, run, game)
+
+    stored = _store(player_data, create=True)
+    stored["runs_started"] = started + 1
+    stored["run"] = run
+    _write_game(explore, game)
 
 
-def explore_apply_gains(player_data, game, delta):
-    """Add the abilities of a decision to the run."""
-    state = explore_state(game)
-    abilities = _get(state, "abilities") or {}
-    gains = explore_run_gains(player_data, game)
-    baseline = explore_baseline(player_data, game)
-    limit = explore_value_max()
-    applied = {}
-    for value_type in VALUE_TYPES:
-        gained = max(
-            0, min(limit, gains[value_type] + int(delta.get(value_type, 0)))
-        )
-        applied[value_type] = gained - gains[value_type]
-        gains[value_type] = gained
-        abilities[value_type] = baseline[value_type] + gained
-    return applied
+def select_event_choice(player_data, index) -> dict:
+    explore, game = _running(player_data, (NONE, FINISH_NODE))
+    if game["node"]["type"] != EVENT:
+        raise ValueError("The run is not at an event")
+    choices = game["node"]["event"]["choices"]
+    if type(index) is not int or not 0 <= index < len(choices):
+        raise ValueError("Invalid option index")
+    rules, run = _run_context(player_data)
+    table = _table()
+    choice = choices[index]
+    state = game["state"]
+    success = RANDOM.random() < choice["successRate"]
+    if success:
+        for key, value in choice["abilitiesDelta"].items():
+            state["abilities"][key] = min(VALUE_CAP, state["abilities"][key] + value)
+        if choice["eventId"] not in game["log"]["passEvents"]:
+            game["log"]["passEvents"].append(choice["eventId"])
+    for chain in rules["series"]["chains"]:
+        if any(part["eventId"] == choice["eventId"] for part in chain["parts"]):
+            held = run["chains"].setdefault(chain["id"], {"failed": False, "wait": 0})
+            if success:
+                held["wait"] = 0
+            else:
+                held["failed"] = True
+    state["stageNodeIndex"] += 1
+    state["state"] = FINISH_NODE
+    _broadcasts(game)
+    if state["stageNodeIndex"] < table["exploreStageData"][state["stageId"]]["eventCount"]:
+        _draw_node(rules, run, game)
+    else:
+        _enter_check(game)
+
+    stored = _store(player_data, create=True)
+    stored["run"] = run
+    counters = stored.setdefault("counters", {})
+    counters["decisions"] = counters.get("decisions", 0) + 1
+    _write_game(explore, game)
+    _advance_missions(player_data, explore, game, int(faketime()))
+    return {"success": success, "abilitiesDelta": choice["abilitiesDelta"] if success else {}, "choiceChose": choice["choiceId"]}
 
 
-def explore_select_event_option(player_data, choice_id):
-    """Resolve the event of the current node."""
-    game = explore_game(player_data)
-    if game is None:
-        return None
-    step = explore_current_step(game)
-    if step is None or step["kind"] != NODE_EVENT:
-        return None
-
-    table = explore_table()
-    event = table["exploreEventData"].get(step["eventId"])
-    if event is None or choice_id not in event.get("choiceIds", []):
-        return None
-
-    outcome = explore_choice_outcome(game, step["eventId"], choice_id)
-    if outcome is None:
-        return None
-    applied = explore_apply_gains(player_data, game, outcome["delta"])
-
-    state = explore_state(game)
-    log = _get(game, "log") or {}
-    log["passEvents"] = _elements(_get(log, "passEvents")) + [step["eventId"]]
-    state["stageNodeIndex"] = explore_node_index(game) + 1
-    sync_explore_node(game)
-    refresh_explore_missions(player_data, events=[step["eventId"]])
-    return {
-        "abilitiesDelta": applied,
-        "choiceChose": choice_id,
-        "success": outcome["success"],
-    }
+def select_target_choice(player_data, index) -> None:
+    explore, game = _running(player_data, (NONE, FINISH_NODE))
+    state = game["state"]
+    if game["node"]["type"] != CHECK:
+        raise ValueError("The run is not at a crisis")
+    if type(index) is not int or not 0 <= index < len(state["targets"]):
+        raise ValueError("Invalid option index")
+    target_id = state["targets"][index]
+    if target_id not in _table()["exploreTargetData"] or not _enabled(game, target_id):
+        raise ValueError("The option's requirements are not met")
+    row = _table()["exploreTargetData"][target_id]
+    game["log"]["passTargets"].append(target_id)
+    gate = row["lockedLevelId"]
+    if row["isEnd"]:
+        state.update(state=WIN, blockStageId="")
+    elif gate and not _family_cleared(player_data, gate):
+        state.update(state=BLOCKING, blockStageId=gate)
+    else:
+        state.update(state=WAIT_CONFIRM, blockStageId="")
+    _write_game(explore, game)
+    _advance_missions(player_data, explore, game, int(faketime()))
 
 
-def explore_confirm_pass_target(player_data, target_id=None):
-    """Try to pass the checkpoint of the current node."""
-    game = explore_game(player_data)
-    if game is None:
-        return None
-    step = explore_current_step(game)
-    if step is None or step["kind"] == NODE_EVENT:
-        return None
-
-    state = explore_state(game)
-    targets = [str(target) for target in _elements(_get(state, "targets"))]
-    if target_id is None:
-        target_id = targets[0] if targets else None
-    if target_id is None or target_id not in targets:
-        return None
-
-    table = explore_table()
-    target = table["exploreTargetData"].get(target_id)
-    if target is None:
-        return None
-
-    abilities = _get(state, "abilities") or {}
-    if not explore_target_met(player_data, target, abilities):
-        state["state"] = STATE_BLOCKING
-        state["blockStageId"] = step["stageId"]
-        return {
-            "passed": False,
-            "required": dict(target["targetValues"]),
-            "targetId": target_id,
-        }
-
-    log = _get(game, "log") or {}
-    log["passTargets"] = _elements(_get(log, "passTargets")) + [target_id]
-    state["targets"] = []
-    state["state"] = STATE_FINISH_NODE
-    state["stageNodeIndex"] = explore_node_index(game) + 1
-    sync_explore_node(game)
-    refresh_explore_missions(
-        player_data, targets=[target_id], stages=[step["stageId"]]
+def confirm_pass_target(player_data) -> None:
+    explore, game = _running(player_data, (WAIT_CONFIRM,))
+    state, table = game["state"], _table()
+    passed = game["log"]["passTargets"]
+    row = table["exploreTargetData"][passed[-1]] if passed and passed[-1] in table["exploreTargetData"] else None
+    if row is None or row["isEnd"] or passed[-1] not in BRANCH:
+        raise ValueError("There is no crisis to confirm")
+    rules, run = _run_context(player_data)
+    stage_id = row["linkStageId"]
+    state.update(
+        stageId=stage_id, nextStageId=table["exploreStageData"][stage_id]["nextStageId"] or "", stageNodeIndex=0,
+        targets=_crisis_targets(passed[-1]), blockStageId="", state=NONE,
     )
-    return {"passed": True, "targetId": target_id}
+    _broadcasts(game)
+    _draw_node(rules, run, game)
+    _store(player_data, create=True)["run"] = run
+    _write_game(explore, game)
 
 
-def explore_select_target_option(player_data, target_id):
-    """Pick the ending of the run."""
-    game = explore_game(player_data)
-    if game is None:
-        return None
-    step = explore_current_step(game)
-    if step is None or step["kind"] == NODE_EVENT:
-        return None
-    return explore_confirm_pass_target(player_data, target_id)
+def _end_run(player_data, explore):
+    explore["game"] = None
+    store = _store(player_data)
+    if "run" in store:
+        del store["run"]
 
 
-def _explore_finish(player_data, game, success):
-    """Keep the run as a record and hand the abilities to the next one."""
-    outer = explore_outer(player_data)
-    state = explore_state(game)
-    record = {
-        "success": bool(success),
-        "path": _plain(_get(_get(game, "map") or {}, "display") or {}),
+def settle_game(player_data) -> None:
+    explore, game = _running(player_data, (WIN, FAIL))
+    state, outer = game["state"], explore["outer"]
+    won = state["state"] == WIN
+    history = _plain(_get(outer, "historyPaths"))
+    history = history if isinstance(history, list) else []
+    display = game["map"]["display"]
+    if not won:
+        points = display["controlPoints"]
+        names = [p.get("stageId") if isinstance(p, dict) else None for p in points]
+        if state["nextStageId"] in names:
+            display = {**display, "controlPoints": points[: names.index(state["nextStageId"]) + 1]}
+    history = [*history, {"success": won, "path": display}][-_table()["exploreConst"]["prevRecordNum"]:]
+    result = {
+        "groupId": state["groupId"], "groupCode": state["groupCode"],
+        "heritageAbilities": {key: min(value, HERITAGE_CAP) for key, value in state["abilities"].items()},
     }
-    outer["historyPaths"] = _elements(_get(outer, "historyPaths")) + [record]
-    gains = explore_run_gains(player_data, game)
-    explore_remember_run(player_data, gains)
-    outer["lastGameResult"] = {
-        "groupId": _get(state, "groupId"),
-        "groupCode": _get(state, "groupCode"),
-        "heritageAbilities": explore_heritage(player_data),
-    }
-    store_explore_game(player_data, None)
-    refresh_explore_missions(player_data, games=1 if success else 0)
-    return record
+    if won:
+        counters = _store(player_data, create=True).setdefault("counters", {})
+        counters["wins"] = counters.get("wins", 0) + 1
+    _end_run(player_data, explore)
+    outer["lastGameResult"] = None
+    outer["lastGameResult"] = result
+    outer["historyPaths"] = history
+    _advance_missions(player_data, explore, None, int(faketime()))
 
 
-def explore_settle_game(player_data):
-    """Finish the run and keep its result as the heritage of the next one."""
-    game = explore_game(player_data)
-    if game is None:
-        return None
-    state = explore_state(game)
-    success = _get(state, "state") == STATE_WIN
-    return _explore_finish(player_data, game, success)
-
-
-def explore_give_up_game(player_data):
-    """Abandon the run that is going on."""
-    game = explore_game(player_data)
-    if game is None:
-        return None
-    return _explore_finish(player_data, game, False)
-
-
-def explore_migrate_legacy_run(player_data):
-    """Drop a run that the client cannot read.
-
-    Earlier saves kept the state of the run as a plain string and the record
-    of a run as a set of names the client never looks at. The client reads
-    the run into its own classes and refuses a member that does not fit, so
-    such a run is dropped and such a record is rewritten.
-    """
-    explore = _get(player_data["mainline"], "explore")
-    if explore is None:
-        return False
-    changed = False
-
-    game = _get(explore, "game")
-    if game is not None and isinstance(_get(game, "state"), str):
-        explore["game"] = None
-        changed = True
-
-    outer = explore_outer(player_data)
-    records = _elements(_get(outer, "historyPaths"))
-    if not records:
-        return changed
-    rewritten = []
-    for record in records:
-        if "success" in record and "path" in record:
-            rewritten.append(record)
-            continue
-        abilities = _get(record, "abilities") or {}
-        explore_remember_run(
-            player_data,
-            {
-                value_type: int(_get(abilities, value_type, 0))
-                for value_type in VALUE_TYPES
-            },
-        )
-        rewritten.append(
-            {
-                "success": _get(record, "result") == RESULT_WIN,
-                "path": {"nodeSeed": 0, "pathSeed": 0, "controlPoints": []},
-            }
-        )
-        changed = True
-    outer["historyPaths"] = rewritten
-    return changed
+def give_up_game(player_data) -> None:
+    explore = _explore(player_data)
+    game = _plain(_get(explore, "game")) if explore is not None else None
+    if not game:
+        raise ValueError("There is no run in progress")
+    if isinstance(game.get("state"), dict) and game["state"].get("state") == WIN:
+        raise ValueError("A finished run is settled, not given up")
+    _end_run(player_data, explore)

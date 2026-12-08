@@ -1,195 +1,205 @@
-"""The sealed archive (尘封密室) of Episode 14.
-
-The client keeps the state of the archive inside the player data under
-`mainline.charVoiceRecord`. Every node of the archive is unlocked by a
-condition of the mainline and pays out the token of the Episode 14 operator.
-The first visit of the archive pays out the operator itself.
-
-The key names are the ones the client reads, not the names of the properties
-of the class it parses them into: the client looks for `charVoiceRecord`,
-`isOpen` and `confirmEnterReward`.
-
-The official table describes the condition of every node in a text, so the
-conditions are read from that text instead of being written down again.
-"""
-
+from collections.abc import Iterable
 import re
 
-from ..const.filepath import ACTIVITY_TABLE
-from ..const.filepath import STAGE_TABLE
-from .const_json_loader import const_json_loader
+from ..const.filepath import ACTIVITY_TABLE, STAGE_TABLE
+from . import opening_explore
+from .const_json_loader import ConstJson, ConstJsonLike, const_json_loader
+from .faketime import faketime
 from .opening_mission import grant_mission_reward
-from .opening_quest import has_cleared_opening_stage
+from .opening_quest import COMPLETE, PASSED, has_cleared_opening_stage
+from .operator_reward import award_opening_operator
+from .stock_base import log_off
+
+REWARDS = "data/opening_mission_archive_rewards.json"
+UNLOCKED, CLAIMED = 1, 2  # LOCKED (0) is a missing node key
+_TAGS = re.compile(r"<[^>]*>")
+_TOPIC_RULE = re.compile(r"^通关(?P<code>\S+?)后解锁$")
+_EXPLORE_RULE = re.compile(r"^在【隐秘战线】中，完成(?P<count>\d+)个战线任务$")
+# (pattern, minimum stage state, the stage must be story-only)
+_STAGE_RULES = (
+    (_TOPIC_RULE, PASSED, False),
+    (re.compile(r"^以3星评价完成(?P<code>\S+)$"), COMPLETE, False),
+    (re.compile(r"^观看(?P<code>\S+)$"), COMPLETE, True),
+)
 
 
-MISSION_ARCHIVE_TOPIC = "mission_archive_main_14"
-# The key of the player data the client reads the archive from.
-ARCHIVE_STATE_KEY = "charVoiceRecord"
-# The keys of one archive inside it.
-ARCHIVE_OPEN_KEY = "isOpen"
-ARCHIVE_ENTRY_REWARD_KEY = "confirmEnterReward"
-ARCHIVE_NODES_KEY = "nodes"
-# The operator behind the Episode 14 theme and the token of her promise.
-ARCHIVE_ENTRY_REWARD = {"id": "char_4134_cetsyr", "count": 1, "type": "CHAR"}
-ARCHIVE_NODE_REWARD = {"id": "p_char_4134_cetsyr", "count": 1, "type": "MATERIAL"}
-NODE_LOCKED = 0
-NODE_UNLOCKED = 1
-NODE_CLAIMED = 2
-# The state of a stage that has been watched but not rated.
-STAGE_WATCHED = 2
-_STAGE_CODE_CACHE = {}
+def _topics():
+    return const_json_loader[ACTIVITY_TABLE]["missionArchives"]
 
 
-def mission_archive_table(topic_id=MISSION_ARCHIVE_TOPIC):
-    """The official description of one sealed archive."""
-    archives = const_json_loader[ACTIVITY_TABLE]["missionArchives"].copy()
-    return archives.get(topic_id)
+def _is_map(value):
+    if isinstance(value, ConstJson):
+        return value.is_dict
+    return isinstance(value, (dict, ConstJsonLike))
 
 
-def stage_id_by_code(code):
-    """The identifier of the stage that carries the given display code."""
-    if not _STAGE_CODE_CACHE:
-        stages = const_json_loader[STAGE_TABLE]["stages"]
-        for stage_id, stage in stages:
-            if "code" not in stage:
-                continue
-            stage_code = stage["code"]
-            if stage_code and stage_code not in _STAGE_CODE_CACHE:
-                _STAGE_CODE_CACHE[stage_code] = stage_id
-    return _STAGE_CODE_CACHE.get(code)
+def _stage_index(topics):
+    """{(zone id, stage code): [(stage id, story-only)]} for the zones the topics name."""
+    zones = {zone for _, topic in topics for _, zone in topic["zones"]}
+    index = {}
+    for stage_id, stage in const_json_loader[STAGE_TABLE]["stages"]:
+        if stage["zoneId"] in zones:
+            index.setdefault((stage["zoneId"], stage["code"]), []).append((stage_id, stage["isStoryOnly"]))
+    return index
 
 
-def archive_node_condition(node):
-    """The condition of a node, read from the text of the official table."""
-    desc = node.get("unlockDesc") or ""
-    match = re.search(r"以(\d)星评价完成([A-Za-z0-9-]+)", desc)
-    if match:
-        return "STAGE", stage_id_by_code(match.group(2)), int(match.group(1))
-    match = re.search(r"完成(\d+)个战线任务", desc)
-    if match:
-        return "MISSIONS", int(match.group(1)), 0
-    match = re.search(r"观看([A-Za-z0-9-]+)", desc)
-    if match:
-        return "STAGE", stage_id_by_code(match.group(1)), STAGE_WATCHED
-    return None
-
-
-def archive_entry_stage(table):
-    """The stage that opens the archive, read from the text of the table."""
-    desc = table.get("unlockDesc") or ""
-    match = re.search(r"通关[^0-9]*([0-9]+-[0-9]+)", desc)
-    if match:
-        return stage_id_by_code(match.group(1))
-    return None
-
-
-def archive_topic(player_data, topic_id=MISSION_ARCHIVE_TOPIC):
-    """The archive state of the player, created when the save misses it."""
-    mainline = player_data["mainline"]
-    if ARCHIVE_STATE_KEY not in mainline:
-        mainline[ARCHIVE_STATE_KEY] = {}
-    archive = mainline[ARCHIVE_STATE_KEY]
-    if topic_id not in archive:
-        archive[topic_id] = {
-            ARCHIVE_OPEN_KEY: False,
-            ARCHIVE_ENTRY_REWARD_KEY: False,
-            ARCHIVE_NODES_KEY: {},
-        }
-    topic = archive[topic_id]
-    for key, value in (
-        (ARCHIVE_OPEN_KEY, False),
-        (ARCHIVE_ENTRY_REWARD_KEY, False),
-        (ARCHIVE_NODES_KEY, {}),
-    ):
-        if key not in topic:
-            topic[key] = value
-    return topic
-
-
-def archive_node_state(player_data, node_id, topic_id=MISSION_ARCHIVE_TOPIC):
-    """The state of a node of the archive."""
-    nodes = archive_topic(player_data, topic_id)["nodes"]
-    return nodes[node_id] if node_id in nodes else NODE_LOCKED
-
-
-def _node_unlocked(player_data, node):
-    """The condition of a node of the archive is met."""
-    condition = archive_node_condition(node)
-    if condition is None:
-        return False
-    kind, value, extra = condition
-    if kind == "STAGE":
-        if not value:
-            return False
-        return has_cleared_opening_stage(player_data, value, extra)
-    if kind == "MISSIONS":
-        from .opening_explore import completed_explore_missions
-
-        return completed_explore_missions(player_data) >= int(value)
-    return False
-
-
-def refresh_mission_archive(player_data, topic_id=MISSION_ARCHIVE_TOPIC):
-    """Unlock the archive nodes whose condition is met."""
-    table = mission_archive_table(topic_id)
-    if table is None:
-        return False
-
-    topic = archive_topic(player_data, topic_id)
-    nodes = topic[ARCHIVE_NODES_KEY]
-    for node in table["nodes"]:
-        node_id = node["nodeId"]
-        state = nodes[node_id] if node_id in nodes else NODE_LOCKED
-        if state == NODE_CLAIMED:
-            continue
-        nodes[node_id] = NODE_UNLOCKED if _node_unlocked(player_data, node) else NODE_LOCKED
-
-    entry_stage = archive_entry_stage(table)
-    if entry_stage and has_cleared_opening_stage(player_data, entry_stage, STAGE_WATCHED):
-        topic[ARCHIVE_OPEN_KEY] = True
-    return True
-
-
-def enter_mission_archive(player_data, topic_id=MISSION_ARCHIVE_TOPIC):
-    """Open the archive and pay out the reward of the first visit."""
-    if not refresh_mission_archive(player_data, topic_id):
+def _stage_condition(index, zones, code, state, story_only):
+    found = [
+        stage_id for zone in zones for stage_id, story in index.get((zone, code), ()) if story or not story_only
+    ]
+    if len(found) != 1:
         return None
+    stage_id = found[0]
+    return lambda player_data: has_cleared_opening_stage(player_data, stage_id, state), stage_id
 
-    topic = archive_topic(player_data, topic_id)
-    if not topic[ARCHIVE_OPEN_KEY]:
+
+def _condition(index, zones, text):
+    """(predicate over player_data, stage id it reads or None) for a table text, or None if no strict rule fits."""
+    text = _TAGS.sub("", text) if isinstance(text, str) else ""
+    match = _EXPLORE_RULE.match(text)
+    if match:
+        needed = int(match["count"])
+        return lambda player_data: opening_explore.explore_completed_mission_count(player_data) >= needed, None
+    for pattern, state, story_only in _STAGE_RULES:
+        match = pattern.match(text)
+        if match:
+            return _stage_condition(index, zones, match["code"], state, story_only)
+    return None
+
+
+def _compile():
+    """Per topic: (id, table row, open condition, [(node id, node row, condition)])."""
+    topics = _topics()
+    index = _stage_index(topics)
+    compiled = []
+    for topic_id, topic in topics:
+        zones = [zone for _, zone in topic["zones"]]
+        nodes = [
+            (node["nodeId"], node, _condition(index, zones, node["unlockDesc"])) for _, node in topic["nodes"]
+        ]
+        compiled.append((topic_id, topic, _condition(index, zones, topic["unlockDesc"]), nodes))
+    return compiled
+
+
+def _report(topic_id, topic, opening, nodes):
+    if opening is None:
+        log_off(f"mission_archive:{topic_id}", f"unmatched unlock text {topic['unlockDesc']!r}")
+    for node_id, node, condition in nodes:
+        if condition is None:
+            log_off(f"mission_archive:{topic_id}/{node_id}", f"unmatched unlock text {node['unlockDesc']!r}")
+
+
+def _refresh_topic(player_data, topic_id, opening, nodes):
+    records = player_data["mainline"]["charVoiceRecord"]
+    changed = False
+    if topic_id not in records or not _is_map(records[topic_id]):
+        records[topic_id] = {"isOpen": False, "confirmEnterReward": False, "nodes": {}}
+        changed = True
+    entry = records[topic_id]
+    for key in ("isOpen", "confirmEnterReward"):
+        if key not in entry:
+            entry[key] = False
+            changed = True
+    # The client throws on a null nodes.
+    if "nodes" not in entry or not _is_map(entry["nodes"]):
+        entry["nodes"] = {}
+        changed = True
+    if not entry["isOpen"] and opening is not None and opening[0](player_data):
+        entry["isOpen"] = True
+        changed = True
+    states = entry["nodes"]
+    for node_id, _, condition in nodes:
+        held = node_id in states and type(states[node_id]) is int and states[node_id] in (UNLOCKED, CLAIMED)
+        if not held and condition is not None and condition[0](player_data):
+            states[node_id] = UNLOCKED
+            changed = True
+    return changed
+
+
+def sync_mission_archive(player_data, timestamp: int) -> bool:
+    changed = False
+    for topic_id, topic, opening, nodes in _compile():
+        _report(topic_id, topic, opening, nodes)
+        changed |= _refresh_topic(player_data, topic_id, opening, nodes)
+    return changed
+
+
+def _refresh_for_stage(player_data, stage_id, timestamp):
+    for _, _, opening, nodes in _compile():
+        conditions = (opening, *(condition for _, _, condition in nodes))
+        if any(condition is not None and condition[1] == stage_id for condition in conditions):
+            sync_mission_archive(player_data, timestamp)
+            return
+
+
+def record_mission_archive_battle(player_data, attempt: dict, summary: dict, response: dict, timestamp: int) -> None:
+    _refresh_for_stage(player_data, attempt["stageId"].removesuffix("#s"), timestamp)
+
+
+def record_mission_archive_story(player_data, stage_id: str, response: dict, timestamp: int) -> None:
+    _refresh_for_stage(player_data, stage_id, timestamp)
+
+
+def _grant(player_data, rewards):
+    items = []
+    for reward in rewards:
+        if reward["type"] == "CHAR":
+            for _ in range(reward["count"]):
+                items.append({**reward.copy(), "count": 1, "charGet": award_opening_operator(player_data, reward["id"])})
+        else:
+            grant_mission_reward(player_data, reward, items)
+    return items
+
+
+def _open_topic(player_data, topic_id):
+    """The stored entry of an open topic after a sync, or None."""
+    if not isinstance(topic_id, str) or topic_id not in _topics():
+        return None
+    sync_mission_archive(player_data, int(faketime()))
+    entry = player_data["mainline"]["charVoiceRecord"][topic_id]
+    return entry if entry["isOpen"] is True else None
+
+
+def _rewards_of(topic_id, part, node_id=None):
+    data = const_json_loader[REWARDS]
+    topic = data[topic_id] if topic_id in data else {}
+    if node_id is None:
+        rewards = topic[part] if part in topic else None
+    else:
+        rewards = topic[part][node_id] if part in topic and node_id in topic[part] else None
+    if rewards is None:
+        log_off(f"mission_archive:{topic_id}/{node_id or part}", "no evidenced reward")
         return []
-
-    items = []
-    if not topic[ARCHIVE_ENTRY_REWARD_KEY]:
-        operators = []
-        grant_mission_reward(player_data, ARCHIVE_ENTRY_REWARD, operators)
-        items.extend(
-            {
-                "id": ARCHIVE_ENTRY_REWARD["id"],
-                "type": ARCHIVE_ENTRY_REWARD["type"],
-                "count": 1,
-                "charGet": operator,
-            }
-            for operator in operators
-        )
-        topic[ARCHIVE_ENTRY_REWARD_KEY] = True
-    return items
+    return rewards.copy()
 
 
-def claim_mission_archive_node(player_data, node_id, topic_id=MISSION_ARCHIVE_TOPIC):
-    """Pay out the reward of an unlocked archive node."""
-    table = mission_archive_table(topic_id)
-    if table is None or not refresh_mission_archive(player_data, topic_id):
+def claim_entry_reward(player_data, topic_id):
+    """Pay the entry reward once and return its items, or None for a refused claim."""
+    entry = _open_topic(player_data, topic_id)
+    if entry is None or entry["confirmEnterReward"]:
         return None
-    if node_id not in {node["nodeId"] for node in table["nodes"]}:
-        return None
+    entry["confirmEnterReward"] = True
+    return _grant(player_data, _rewards_of(topic_id, "entry"))
 
-    topic = archive_topic(player_data, topic_id)
-    nodes = topic[ARCHIVE_NODES_KEY]
-    if archive_node_state(player_data, node_id, topic_id) != NODE_UNLOCKED:
-        return None
 
-    items = []
-    grant_mission_reward(player_data, ARCHIVE_NODE_REWARD, items)
-    nodes[node_id] = NODE_CLAIMED
-    return items
+def claim_node_reward(player_data, topic_id, node_id):
+    """Pay an UNLOCKED node once and return its items, or None for a refused claim."""
+    entry = _open_topic(player_data, topic_id)
+    if entry is None or not isinstance(node_id, str) or node_id not in entry["nodes"]:
+        return None
+    if type(entry["nodes"][node_id]) is not int or entry["nodes"][node_id] != UNLOCKED:
+        return None
+    entry["nodes"][node_id] = CLAIMED
+    return _grant(player_data, _rewards_of(topic_id, "nodes", node_id))
+
+
+def fresh_mission_archive_template(template: dict, timestamp: int) -> None:
+    return None
+
+
+def mission_archive_stage_allowed(player_data, stage_id: str) -> bool | None:
+    return None
+
+
+def mission_archive_furniture_rewards(timestamp: int) -> Iterable[dict]:
+    return ()

@@ -2,10 +2,13 @@ from datetime import UTC, datetime
 import random
 from uuid import uuid4
 
-from ..const.filepath import GAMEDATA_CONST, RETRO_TABLE, STAGE_TABLE, ZONE_TABLE
+from ..const.filepath import GAMEDATA_CONST, RETRO_TABLE, STAGE_TABLE, TMPL_JSON, ZONE_TABLE
 from .const_json_loader import const_json_loader
 from .faketime import faketime
+from .opening_full_open import full_open_today, settle_full_open
 from .operator_reward import award_opening_operator
+from .opening_char_forms import repair_unlocked_patch_forms
+from .opening_content_progress import opening_content_stage_allowed
 from .opening_drops import (
     grant_battle_item,
     load_stage_drop_multiplier,
@@ -18,6 +21,7 @@ from .opening_hidden_stage import (
     sync_special_story_flags,
     sync_special_story_levels,
 )
+from .opening_mission import grant_mission_reward
 from .opening_profile_cosmetics import COSMETIC_TYPES
 from .opening_retro import (
     available_retro_stages,
@@ -37,8 +41,14 @@ from .opening_side_story import (
     side_story_stage_activity,
     side_story_stage_is_open,
 )
+from .opening_six_star import (
+    finished_rune_levels,
+    parse_six_star_tags,
+    six_star_normal_stage,
+)
 from .opening_story_review import refresh_opening_story_review
 from .opening_weekly_supply import zone_is_open
+from .stock_base import log_off
 
 
 BATTLE_ATTEMPT_KEY = "opening_battle"
@@ -46,12 +56,14 @@ BATTLE_ATTEMPT_KEY = "opening_battle"
 # time. The client does not always send the time of the battle, and a leftover
 # attempt with a far away timestamp must not block the next battle.
 BATTLE_ATTEMPT_FRESH_SECONDS = 3600
+STORY_STAGE_EXTRAS_KEY = "opening_story_stage_extras"
 FAILED = 1
 PASSED = 2
 COMPLETE = 3
 MAINLINE_ROOT_PREREQUISITES = {"main_04-01": "main_03-08"}
 WEEKLY_STAGE_UNLOCK = "main_00-10"
-CHIP_STAGE_UNLOCK = "main_02-03"
+# The client hard-codes the chip zone lock at 1-10; open_server_table resFullOpenDesc says the same.
+CHIP_STAGE_UNLOCK = "main_01-10"
 RETRO_STAGE_GOLD = "data/opening_stage_gold.json"
 # PRTS three-star totals by sanity cost. Matching newer rows use the same tiers by inference.
 # https://prts.wiki/w/龙门币#材料掉落
@@ -132,7 +144,7 @@ def _opening_lower_difficulty_stages(stage):
 def opening_unlock_conditions(stage_id, config, zone_table):
     zone_id = config["zoneId"]
     conditions = config["unlockCondition"]
-    if is_side_story_stage(stage_id):
+    if is_side_story_stage(stage_id) or config["stageType"] == "SPECIAL_STORY":
         return [
             (condition["stageId"], condition["completeState"])
             for _, condition in conditions
@@ -453,6 +465,8 @@ def unlock_opening_stages(
             groups = player_data["dungeon"]["sixStar"]["groups"]
             if group_id not in groups or groups[group_id]["point"] < points:
                 continue
+        if not opening_content_stage_allowed(player_data, stage_id):
+            continue
         stages[stage_id] = _new_opening_stage_record(stage_id)
         if side_story or stage_id not in retro_stages or stage_id in opened_stages:
             unlocked.append(stage_id)
@@ -530,12 +544,14 @@ def edit_opening_stage_runes(player_data, stage_id, selected):
     return {}
 
 
-def is_weekly_stage_open(stage, timestamp):
+def is_weekly_stage_open(stage, timestamp, player_data=None):
     weekly = const_json_loader[ZONE_TABLE]["weeklyAdditionInfo"]
     zone_id = stage["zoneId"]
     if zone_id not in weekly:
         return True
     if zone_is_open(zone_id, timestamp):
+        return True
+    if player_data is not None and full_open_today(player_data, timestamp):
         return True
     # CN's 04:00 reset is four hours before UTC midnight.
     game_day = datetime.fromtimestamp(timestamp + 4 * 3600, UTC).isoweekday()
@@ -588,16 +604,6 @@ def refresh_player_opening_ap(player_data, timestamp):
 
 def battle_error(message):
     return {"result": 1, "error": message}
-
-
-def opening_six_star_request_tags(request_json):
-    """The rune ids the client sends along with a battle start, if it sends any."""
-    extra = request_json.get("extra") if isinstance(request_json, dict) else None
-    six_star = extra.get("sixStar") if isinstance(extra, dict) else None
-    tags = six_star.get("tags") if isinstance(six_star, dict) else None
-    if not isinstance(tags, list):
-        return None
-    return [tag for tag in tags if isinstance(tag, str)]
 
 
 def start_response(attempt):
@@ -681,7 +687,7 @@ def start_opening_battle(player_data, request_json):
     if start_error:
         return battle_error(start_error)
 
-    if not is_weekly_stage_open(stage, timestamp):
+    if not is_weekly_stage_open(stage, timestamp, player_data):
         return battle_error("Resource stage is closed")
     practice_cost = stage["practiceTicketCost"] if practice else 0
     if practice and not stage["canPractice"]:
@@ -690,6 +696,22 @@ def start_opening_battle(player_data, request_json):
     status = refresh_player_opening_ap(player_data, timestamp)
     ap_cost = max(0, stage["apCost"]) if not practice else 0
     single_ap_fail_return = min(ap_cost, stage["apFailReturn"])
+    six_star_tags = None
+    if not practice and stage["difficulty"] == "SIX_STAR":
+        six_star_tags = parse_six_star_tags(request_json)
+        if six_star_tags is not None and not finished_rune_levels(stage, six_star_tags):
+            six_star_tags = None
+        if six_star_tags is not None:
+            # Advance mode is free (client GetApCost); no rune selected sends no tags and pays as Base.
+            ap_cost = single_ap_fail_return = 0
+        else:
+            normal_stage = six_star_normal_stage(stage)
+            if normal_stage is not None and not has_cleared_opening_stage(
+                player_data, normal_stage["stageId"], COMPLETE
+            ):
+                linked = const_json_loader[STAGE_TABLE]["sixStarCompatibleInfo"][normal_stage["stageId"]]
+                ap_cost += max(0, linked["apCost"])
+                single_ap_fail_return += min(max(0, linked["apCost"]), linked["apFailReturn"])
     compatibility_stage_id = None
     if not practice and battle_times == 1:
         normal_stage, _ = _opening_lower_difficulty_stages(stage)
@@ -737,7 +759,7 @@ def start_opening_battle(player_data, request_json):
     }
     if compatibility_stage_id is not None:
         attempt["compatibilityStageId"] = compatibility_stage_id
-    six_star_tags = opening_six_star_request_tags(request_json)
+    six_star_tags = parse_six_star_tags(request_json)
     if six_star_tags is not None:
         attempt["sixStarTags"] = six_star_tags
     if side_story_end is not None:
@@ -963,10 +985,10 @@ def sync_opening_linked_stage_clears(player_data, timestamp):
             _credit_opening_linked_clear(player_data, configs[easy_id], COMPLETE, response, timestamp)
             updated = True
     # A six-star variant covers its normal stage, so repair that link as well.
-    for _, compatible in stage_table["sixStarCompatibleInfo"]:
-        normal_id = compatible["stageId"]
-        six_star_id = f"{normal_id}#s"
-        if normal_id not in configs or six_star_id not in configs:
+    for normal_id, _ in stage_table["sixStarCompatibleInfo"]:
+        six_star_id = configs[normal_id]["sixStarStageId"] if normal_id in configs else None
+        if six_star_id is None or six_star_id not in configs:
+            log_off(f"six_star_catch_up:{normal_id}", "stage or its six-star stage is missing from stage_table")
             continue
         six_star_state = stages[six_star_id]["state"] if six_star_id in stages else 0
         if (
@@ -1152,9 +1174,10 @@ def settle_opening_battle(player_data, summary):
     )
     # The hidden stages of a source stage read what this battle proved.
     record_hidden_stage_facts(player_data, stage_id, complete_state, summary)
-    award_battle_rewards(
-        player_data, stage_config, complete_state, response, timestamp, battle_times
-    )
+    if "sixStarTags" not in attempt:
+        award_battle_rewards(
+            player_data, stage_config, complete_state, response, timestamp, battle_times
+        )
     if first_pass:
         rewards = first_battle_rewards(stage_config, "ONCE")
         award_first_battle_rewards(player_data, rewards, response, timestamp)
@@ -1171,6 +1194,9 @@ def settle_opening_battle(player_data, summary):
     if six_star_extra is not None:
         response["extra"]["sixStar"] = six_star_extra
     normal_stage, easy_stage = _opening_lower_difficulty_stages(stage_config)
+    if stage_config["difficulty"] == "SIX_STAR":
+        # Any six-star clear syncs the plain stage's progress, without its repeat drops.
+        normal_stage = six_star_normal_stage(stage_config)
     # Clearing a harder variant clears its normal counterpart with three stars,
     # which is what the merged rewards of the official mode expect.
     for linked_stage, linked_state in ((normal_stage, COMPLETE), (easy_stage, COMPLETE)):
@@ -1207,6 +1233,12 @@ def settle_opening_battle(player_data, summary):
     response["unlockStages"] = unlock_opening_stages(
         player_data, stage_id, first_clear=first_pass, linked_stage_ids=linked_stage_ids
     )
+    if six_star is not None and six_star["after"] > six_star["before"]:
+        # A higher point can open a fog-locked hard stage whose predecessor is not the cleared stage.
+        response["unlockStages"] += [
+            opened for opened in unlock_opening_stages(player_data, advance_main_progress=False)
+            if opened not in response["unlockStages"]
+        ]
     for linked_stage_id in linked_stage_ids:
         refresh_opening_story_review(player_data, timestamp, stage_id=linked_stage_id)
     refresh_opening_story_review(player_data, timestamp, stage_id=stage_id)
@@ -1214,7 +1246,50 @@ def settle_opening_battle(player_data, summary):
     from .opening_chapter_records import sync_opening_record_missions
 
     sync_opening_record_missions(player_data, stage_id, complete_state, summary)
+    settle_full_open(player_data, stage_id, attempt["firstClear"], timestamp)
+    repair_unlocked_patch_forms(player_data, timestamp)
     return response
+
+
+def _story_extras_paid(player_data, stage_id):
+    cow_level = player_data["dungeon"]["cowLevel"]
+    return stage_id in cow_level and cow_level[stage_id]["rts"] > 0
+
+
+def _record_story_extras_paid(player_data, stage_id, timestamp):
+    record = {"id": stage_id, "type": "STAGE"}
+    template = const_json_loader[TMPL_JSON]["dungeon"]["cowLevel"]
+    if stage_id in template:
+        record["val"] = template[stage_id]["val"].copy()
+    record.update(fts=timestamp, rts=timestamp)
+    player_data["dungeon"]["cowLevel"][stage_id] = record
+
+
+def award_story_stage_extras(player_data, stage_config, items, timestamp):
+    stage_id = stage_config["stageId"]
+    if not stage_config["extraInfo"] or _story_extras_paid(player_data, stage_id):
+        return False
+    for _, info in stage_config["extraInfo"]:
+        for _, reward in info["rewards"] or ():
+            grant_mission_reward(player_data, reward, items)
+    _record_story_extras_paid(player_data, stage_id, timestamp)
+    return True
+
+
+def repair_story_stage_extras(player_data, timestamp):
+    """Pays the special-story rewards of completed stages whose cowLevel record is unpaid."""
+    stages = player_data["dungeon"]["stages"]
+    extra = player_data.extra_save.save_obj
+    repaired = False
+    # Profiles written before the cowLevel record kept a private list of paid stages.
+    for stage_id in extra.pop(STORY_STAGE_EXTRAS_KEY, ()):
+        if not _story_extras_paid(player_data, stage_id):
+            _record_story_extras_paid(player_data, stage_id, timestamp)
+        repaired = True
+    for stage_id, config in const_json_loader[STAGE_TABLE]["stages"]:
+        if stage_id in stages and stages[stage_id]["state"] >= COMPLETE and config["isStoryOnly"]:
+            repaired |= award_story_stage_extras(player_data, config, [], timestamp)
+    return repaired
 
 
 def finish_opening_story_stage(player_data, stage_id):
@@ -1233,12 +1308,13 @@ def finish_opening_story_stage(player_data, stage_id):
         award_first_battle_rewards(
             player_data, rewards, response, timestamp, reward_key="rewards"
         )
+        award_story_stage_extras(player_data, stage_config, response["rewards"], timestamp)
         response["unlockStages"] = unlock_opening_stages(
             player_data, stage_id, first_clear=first_clear
         )
         refresh_opening_story_review(player_data, timestamp, stage_id=stage_id)
     # A story stage can open the sealed archive of Episode 14.
-    from .opening_mission_archive import refresh_mission_archive
+    from .opening_mission_archive import sync_mission_archive
 
-    refresh_mission_archive(player_data)
+    sync_mission_archive(player_data, int(faketime()))
     return response

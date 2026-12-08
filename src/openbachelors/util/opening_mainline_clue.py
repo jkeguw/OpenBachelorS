@@ -1,162 +1,231 @@
-"""The clues of the seventh anniversary mainline (Episode 17).
-
-The client reads the state of the clues from ``mainline.clue``: whether the
-system is open, the state of every clue and the record rewards that were
-taken. The official table describes the condition of a clue in a text, so the
-conditions are read from that text instead of being written down again.
-"""
-
 import re
+from collections.abc import Iterable
+from functools import cache
 
-from ..const.filepath import ACTIVITY_TABLE
+from ..const.filepath import ACTIVITY_TABLE, STAGE_TABLE
 from .const_json_loader import const_json_loader
+from .opening_equipment import opening_battle_stats
 from .opening_mission import grant_mission_reward
-from .opening_mission_archive import stage_id_by_code
-from .opening_quest import COMPLETE, PASSED, has_cleared_opening_stage
+from .stock_base import log_off
+
+PASSED = 2
+COMPLETE = 3
+UNLOCK_PUSH = "mainlineClueUnlock"
+GROUP_COMPLETE_PUSH = "mainlineClueGroupComplete"
+# `extraBattleInfo` keys are `SIMPLE,<unit id>,<token>` (client LogExtraBattleInfo); the token names the counter.
+COUNTER_TOKENS = ("kill_murad", "kill_murad_polluted")
+# Strict pattern list over `clueData[*].unlockDesc`; 完美作战 reads as the COMPLETE (3 star) result.
+_STAGE_TEXT = re.compile(r"^以(?:3星评价|完美作战)通关([A-Za-z]*\d+-\d+)$")
+_LEAK_SOURCE_TEXT = re.compile(r"^消除(\d+)个泄漏源$")
+_POLLUTED_TEXT = re.compile(r"^累计击败(\d+)个受到泄漏源影响的敌人$")
 
 
-CLUE_LOCKED = 1
-CLUE_UNLOCKED = 2
-# The client only shows a clue whose state is greater than one and the official
-# account data holds two for every clue it unlocked, so two is the state of an
-# unlocked clue. There is no separate state for a clue that was read.
+def _board_table():
+    return const_json_loader[ACTIVITY_TABLE]["anniv7thData"]
 
 
-def clue_table():
-    """The official description of the clues of Episode 17."""
-    return const_json_loader[ACTIVITY_TABLE]["anniv7thData"].copy()
+@cache
+def _stage_ids_by_code():
+    """(zoneId, code) -> ids of the plain (not six-star) stages carrying that code."""
+    ids = {}
+    for stage_id, stage in const_json_loader[STAGE_TABLE]["stages"]:
+        if stage["difficulty"] != "SIX_STAR":
+            ids.setdefault((stage["zoneId"], stage["code"]), []).append(stage_id)
+    return ids
 
 
-def clue_data():
-    """Every clue of Episode 17."""
-    return clue_table()["clueData"]
+def _stage_for_code(code):
+    unlock_id = _board_table()["constData"]["unlockStageId"]
+    zone_id = const_json_loader[STAGE_TABLE]["stages"][unlock_id]["zoneId"]
+    found = _stage_ids_by_code().get((zone_id, code), [])
+    return found[0] if len(found) == 1 else None
 
 
-def clue_reward_data():
-    """The record rewards of the clues."""
-    return clue_table()["clueRewardData"]
-
-
-def clue_const():
-    """The constants of the clue system."""
-    return clue_table()["constData"]
-
-
-def clue_state(player_data):
-    """The clue state of the player, created when the save misses it."""
-    mainline = player_data["mainline"]
-    if "clue" not in mainline:
-        mainline["clue"] = {}
-    clue = mainline["clue"]
-    for key, value in (
-        ("unlock", False),
-        ("state", {}),
-        ("reward", {}),
-    ):
-        if key not in clue:
-            clue[key] = value
-    return clue
-
-
-def clue_condition(clue):
-    """The condition of a clue, read from the text of the official table.
-
-    A perfect run and a three star rating both ask for the three star
-    completion of a stage of the mainline.
-    """
-    desc = clue.get("unlockDesc") or ""
-    match = re.search(r"通关([A-Za-z0-9-]+)", desc)
-    if match:
-        return "STAGE", stage_id_by_code(match.group(1)), COMPLETE
+def _condition(text):
+    """("stage", code) | ("counter", token, N) | None for text no pattern matches."""
+    if match := _STAGE_TEXT.match(text):
+        return "stage", match.group(1)
+    if match := _LEAK_SOURCE_TEXT.match(text):
+        return "counter", "kill_murad", int(match.group(1))
+    if match := _POLLUTED_TEXT.match(text):
+        return "counter", "kill_murad_polluted", int(match.group(1))
     return None
 
 
-def _clue_unlocked(player_data, clue):
-    """Whether the condition of a clue holds, when the server can read it."""
-    condition = clue_condition(clue)
+def _clues():
+    """clue id -> (group id, condition or None) in table order."""
+    return {
+        clue_id: (row["clueGroupId"], _condition(row["unlockDesc"]))
+        for clue_id, row in _board_table()["clueData"].copy().items()
+    }
+
+
+def _store(player_data):
+    return player_data.extra_save.save_obj.get("opening_content", {}).get("mainline_clue", {})
+
+
+def _counters(player_data):
+    counters = _store(player_data).get("counters", {})
+    return counters if isinstance(counters, dict) else {}
+
+
+def _stage_state(player_data, stage_id):
+    stages = player_data["dungeon"]["stages"]
+    if stage_id not in stages:
+        return 0
+    state = stages[stage_id]["state"]
+    return state if type(state) is int else 0
+
+
+def _met(player_data, condition, counters):
     if condition is None:
         return False
-    kind, stage_id, state = condition
-    if kind != "STAGE" or not stage_id:
-        return False
-    return has_cleared_opening_stage(player_data, stage_id, state)
+    if condition[0] == "stage":
+        stage_id = _stage_for_code(condition[1])
+        if stage_id is None:
+            return False
+        return _stage_state(player_data, stage_id) >= COMPLETE
+    _, token, need = condition
+    return counters.get(token, 0) >= need
 
 
-def refresh_mainline_clues(player_data):
-    """Open the clue system and unlock the clues whose condition holds."""
-    state = clue_state(player_data)
-    unlock_stage = clue_const().get("unlockStageId")
-    if unlock_stage and has_cleared_opening_stage(player_data, unlock_stage, PASSED):
-        state["unlock"] = True
-    for clue_id, clue in clue_data().items():
-        current = state["state"][clue_id] if clue_id in state["state"] else CLUE_LOCKED
-        if current >= CLUE_UNLOCKED:
-            continue
-        if _clue_unlocked(player_data, clue):
-            state["state"][clue_id] = CLUE_UNLOCKED
-    return state
+def _state_of(states, clue_id):
+    value = states.get(clue_id, 0)
+    return value if type(value) is int else 0
 
 
-def unlock_mainline_clue(player_data, clue_id):
-    """Unlock one clue.
-
-    The client reports a clue whose condition the server cannot read itself,
-    such as the leaks of Episode 17, because only the battle knows them.
-    """
-    clues = clue_data()
-    if clue_id not in clues:
+def _board(player_data):
+    if "mainline" not in player_data or "clue" not in player_data["mainline"]:
+        log_off("mainline_clue:board", "mainline.clue is missing")
         return None
-    refresh_mainline_clues(player_data)
-    state = clue_state(player_data)
-    current = state["state"][clue_id] if clue_id in state["state"] else CLUE_LOCKED
-    if current >= CLUE_UNLOCKED:
-        return True
-    if clue_condition(clues[clue_id]) is not None and not _clue_unlocked(
-        player_data, clues[clue_id]
+    return player_data["mainline"]["clue"]
+
+
+def _refresh(player_data):
+    """Derive unlock and clue states from stage records and counters; returns (changed, push messages)."""
+    board = _board(player_data)
+    if board is None:
+        return False, []
+    changed, pushes = False, []
+    for key, default in (("unlock", False), ("state", {}), ("reward", {})):
+        if key not in board:
+            board[key] = default
+            changed = True
+
+    unlock_id = _board_table()["constData"]["unlockStageId"]
+    if not board["unlock"] and _stage_state(player_data, unlock_id) >= PASSED:
+        board["unlock"] = True
+        changed = True
+        pushes.append({"path": UNLOCK_PUSH, "payload": {}})
+
+    clues = _clues()
+    for clue_id, (_, condition) in clues.items():
+        if condition is None:
+            log_off(f"mainline_clue:{clue_id}", "unlockDesc matches no pattern")
+        elif condition[0] == "stage" and _stage_for_code(condition[1]) is None:
+            log_off(f"mainline_clue:{clue_id}", f"stage code {condition[1]} is not one stage of the board's zone")
+    before = board["state"].copy()
+    counters = _counters(player_data)
+    for clue_id, (_, condition) in clues.items():
+        if _state_of(before, clue_id) < 1 and _met(player_data, condition, counters):
+            board["state"][clue_id] = 1
+            changed = True
+
+    after = board["state"].copy()
+    for group_id in dict.fromkeys(group for group, _ in clues.values()):
+        members = [clue_id for clue_id, (group, _) in clues.items() if group == group_id]
+        if all(_state_of(after, c) >= 1 for c in members) and not all(_state_of(before, c) >= 1 for c in members):
+            pushes.append({"path": GROUP_COMPLETE_PUSH, "payload": {"clueGroupId": group_id}})
+    return changed, pushes
+
+
+def _battle_counts(summary, attempt):
+    if attempt["practice"] or attempt["completeState"] not in (PASSED, COMPLETE):
+        return {}
+    reported = opening_battle_stats(summary).get("extraBattleInfo")
+    if not isinstance(reported, dict):
+        return {}
+    times = attempt.get("settledBattleTimes", 1)
+    times = times if type(times) is int and times > 0 else 1
+    counts = {}
+    for key, value in reported.items():
+        parts = key.split(",") if isinstance(key, str) else ()
+        if (
+            len(parts) == 3 and parts[0] == "SIMPLE" and parts[1] and parts[2] in COUNTER_TOKENS
+            and type(value) is int and value > 0
+        ):
+            counts[parts[2]] = counts.get(parts[2], 0) + value * times
+    return counts
+
+
+def fresh_mainline_clue_template(template: dict, timestamp: int) -> None:
+    return None
+
+
+def record_mainline_clue_battle(player_data, attempt: dict, summary: dict, response: dict, timestamp: int) -> None:
+    counts = _battle_counts(summary, attempt)
+    if counts:
+        stored = player_data.extra_save.save_obj.setdefault("opening_content", {}).setdefault("mainline_clue", {})
+        totals = stored.setdefault("counters", {})
+        for token, value in counts.items():
+            totals[token] = totals.get(token, 0) + value
+    _, pushes = _refresh(player_data)
+    if pushes:
+        response.setdefault("pushMessage", []).extend(pushes)
+
+
+def record_mainline_clue_story(player_data, stage_id: str, response: dict, timestamp: int) -> None:
+    return None
+
+
+def sync_mainline_clue(player_data, timestamp: int) -> bool:
+    return _refresh(player_data)[0]
+
+
+def mainline_clue_stage_allowed(player_data, stage_id: str) -> bool | None:
+    return None
+
+
+def mainline_clue_furniture_rewards(timestamp: int) -> Iterable[dict]:
+    return ()
+
+
+def open_mainline_clue(player_data, clue_id) -> None:
+    """Opens a clue whose condition is met (state 1 -> 2); raises ValueError(reason) for a refusal."""
+    board = _board(player_data)
+    if board is None or not board["unlock"]:
+        raise ValueError("The clue board is locked")
+    if not isinstance(clue_id, str) or clue_id not in _board_table()["clueData"]:
+        raise ValueError("Unknown clue")
+    if _state_of(board["state"].copy(), clue_id) != 1:
+        raise ValueError("The clue cannot be opened")
+    board["state"][clue_id] = 2
+
+
+def claim_mainline_clue_rewards(player_data, record_ids) -> list[dict]:
+    """Pays every listed record or none; raises ValueError(reason) for a refusal."""
+    board = _board(player_data)
+    if board is None:
+        raise ValueError("The clue board is locked")
+    if (
+        not isinstance(record_ids, list) or not record_ids
+        or not all(isinstance(record_id, str) for record_id in record_ids)
+        or len(set(record_ids)) != len(record_ids)
     ):
-        # The condition of this clue is known and does not hold yet.
-        return None
-    state["state"][clue_id] = CLUE_UNLOCKED
-    return True
-
-
-def read_mainline_clue(player_data, clue_id):
-    """Accept the report that the player read a clue.
-
-    Reading does not change the state of a clue: the official data holds the
-    same state for a clue that was read and one that was only unlocked.
-    """
-    if clue_id not in clue_data():
-        return None
-    state = clue_state(player_data)
-    current = state["state"][clue_id] if clue_id in state["state"] else CLUE_LOCKED
-    if current < CLUE_UNLOCKED:
-        return None
-    return True
-
-
-def unlocked_clue_count(player_data):
-    """The number of clues the player has unlocked."""
-    state = clue_state(player_data)
-    return sum(
-        1 for _, value in state["state"] if int(value) >= CLUE_UNLOCKED
-    )
-
-
-def claim_mainline_clues(player_data, record_ids):
-    """Pay out the record rewards of the clues that were unlocked."""
-    state = clue_state(player_data)
-    unlocked = unlocked_clue_count(player_data)
+        raise ValueError("Invalid record ids")
+    rows = {row["clueRecordId"]: row for _, row in _board_table()["clueRewardData"]}
+    opened = sum(1 for value in board["state"].copy().values() if type(value) is int and value > 1)
+    claimed = board["reward"].copy()
+    for record_id in record_ids:
+        if record_id not in rows:
+            raise ValueError("Unknown record")
+        if record_id in claimed:
+            raise ValueError("The record is already claimed")
+        if rows[record_id]["clueRecord"] > opened:
+            raise ValueError("Not enough clues are opened")
     items = []
-    for record in clue_reward_data():
-        record_id = record["clueRecordId"]
-        if record_ids and record_id not in record_ids:
-            continue
-        if int(record["clueRecord"]) > unlocked:
-            continue
-        if record_id in state["reward"]:
-            continue
-        for reward in record["rewards"]:
+    for record_id in record_ids:
+        for reward in rows[record_id]["rewards"].copy():
             grant_mission_reward(player_data, reward, items)
-        state["reward"][record_id] = 1
+        board["reward"][record_id] = 1
     return items

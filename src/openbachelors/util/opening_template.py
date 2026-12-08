@@ -9,7 +9,6 @@ from ..const.filepath import (
 )
 from .const_json_loader import const_json_loader
 from .helper import get_char_num_id
-from .opening_char_forms import build_form_templates, ensure_form_unlock_stages
 from .opening_hidden_stage import special_story_levels_template
 from .opening_mission import initialize_opening_missions
 from .opening_trust import inherited_opening_trust
@@ -90,7 +89,9 @@ def add_opening_operator(player_data, char_id, gain_time):
             defaultSkillIndex=-1,
             skills=[],
             currentTmpl=char_id,
-            tmpl=build_form_templates(char_id),
+            # The forms of a patch operator are added when their stage is
+            # passed (see `repair_unlocked_patch_forms`).
+            tmpl={},
         )
 
     troop["chars"][inst_id] = char_obj
@@ -168,8 +169,6 @@ def build_opening_player_data_template(timestamp):
     for idx, char_id in enumerate(OPENING_CHAR_IDS):
         char_inst_id = add_opening_operator(template, char_id, timestamp)
         slots[idx] = {"charInstId": char_inst_id, "skillIndex": 0 if idx == 0 else -1}
-    for char_id in OPENING_CHAR_IDS:
-        ensure_form_unlock_stages(template, char_id)
     avatar_id = template["status"]["avatar"]["id"]
     template["avatar"]["avatar_icon"][avatar_id] = {"ts": timestamp, "src": "initial"}
 
@@ -213,13 +212,8 @@ def build_opening_player_data_template(timestamp):
             "mission": {},
         },
     }
-    # The archive and the missions of the hidden front start out in a state
-    # the client can read, so the pages are not empty on the first login.
-    from .opening_explore import refresh_explore_missions
-    from .opening_mission_archive import archive_topic
-
-    archive_topic(template)
-    refresh_explore_missions(template)
+    # The archive and the missions of the hidden front are filled by the
+    # content sync (see `reset_opening_content_template`).
     template["mainline"]["clue"].update(unlock=False, state={}, reward={})
     template["openServer"]["fullOpen"].update(isAvailable=False, today=False, remain=0)
     template["campaignsV2"].update(
@@ -234,4 +228,7 @@ def build_opening_player_data_template(timestamp):
     initialize_opening_missions(template, timestamp)
     for stage in template["trainingGround"]["stages"].values():
         stage.update(state=0, rts=-1)
+    from .opening_content_progress import reset_opening_content_template
+
+    reset_opening_content_template(template, timestamp)
     return template

@@ -318,7 +318,7 @@ def settle_opening_campaign(player_data, battle_data, timestamp):
     kills = campaign_kill_count(battle_data)
     config = const_json_loader[CAMPAIGN_TABLE]["campaigns"][stage_id]
     ladder = config["dropGains"][prior["kind"]]["gainLadders"]
-    if not ladder or kills < 0:
+    if not ladder or type(kills) is not int or kills < 0:
         return opening_campaign_error("Campaign kill count is out of range")
     # A map can hold more enemies than the reward ladder covers (camp_r_05 has
     # 415), so keep the reported count and let the tier lookup clamp to the top

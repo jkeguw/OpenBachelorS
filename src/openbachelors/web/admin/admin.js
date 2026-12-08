@@ -27,6 +27,7 @@ const stageDropMultiplier = el("stage-drop-multiplier");
 const stageDropCacheRefresh = el("refresh-stage-drop-cache");
 const trustForm = el("trust-form");
 const trustMultiplier = el("trust-multiplier");
+const exploreRulesForm = el("explore-rules-form");
 const baseEfficiencyForm = el("base-efficiency-form");
 const baseEfficiencyMultiplier = el("base-efficiency-multiplier");
 const recruitSwitch = el("recruit-settings-enabled");
@@ -37,9 +38,11 @@ const sideStoryBattleEnd = el("side-story-battle-end");
 const sideStoryReopenReset = el("side-story-reopen-reset");
 let sending = false;
 let historyRequest = 0;
+let deletingMail = false;
 let identityRequest = 0;
 let rosterRequest = 0;
 let rosterRows = [];
+let removingOperator = false;
 let bundleRequest = 0;
 let gachaHistoryRequest = 0;
 let bundleRows = [];
@@ -59,6 +62,9 @@ let stageDropCacheBusy = false;
 let stageDropCacheRequest = 0;
 let trustReady = false;
 let trustBusy = false;
+let exploreRulesReady = false;
+let exploreRulesBusy = false;
+let exploreRulesDefault = null;
 let baseEfficiencyReady = false;
 let baseEfficiencyBusy = false;
 let recruitSettingsBusy = false;
@@ -414,7 +420,7 @@ function playerLabel(entry) {
   return itemLabel({ ...entry, name: display });
 }
 
-function makeCatalog(inputId, resultId, noteId, kind, minRarity = 0) {
+function makeCatalog(inputId, resultId, noteId, kind, minRarity = 0, extra = {}) {
   const input = el(inputId);
   const result = el(resultId);
   let items = [];
@@ -426,7 +432,7 @@ function makeCatalog(inputId, resultId, noteId, kind, minRarity = 0) {
     items = [];
     result.replaceChildren(new Option("正在搜索…", ""));
     try {
-      const query = new URLSearchParams({ kind: kind(), q: input.value.trim(), min_rarity: minRarity });
+      const query = new URLSearchParams({ kind: kind(), q: input.value.trim(), min_rarity: minRarity, ...extra });
       const data = await api("catalog?" + query);
       if (attempt !== request) return;
       items = data.items;
@@ -473,16 +479,19 @@ function updateSend() {
 }
 
 const giftKind = el("gift-kind");
+const giftCount = el("gift-count");
+const clearMail = el("clear-mail");
+const mailHistory = el("mail-history");
 const giftSearch = makeCatalog("gift-search", "gift-result", "gift-search-note", () => giftKind.value);
-el("gift-count").addEventListener("keydown", (event) => {
+giftCount.addEventListener("keydown", (event) => {
   if (event.key === "Enter") {
     event.preventDefault();
     el("add-gift").click();
   }
 });
 giftKind.addEventListener("change", () => {
-  el("gift-count").disabled = giftKind.value !== "item";
-  el("gift-count").value = 1;
+  giftCount.disabled = giftKind.value !== "item";
+  giftCount.value = 1;
   giftSearch.search();
 });
 
@@ -508,9 +517,9 @@ el("add-gift").addEventListener("click", () => {
     return;
   }
   const kind = giftKind.value;
-  const count = kind === "item" ? Number(el("gift-count").value) : 1;
-  if (!Number.isSafeInteger(count) || count < 1) {
-    note("mail-status", "数量需为正整数。", true);
+  const count = kind === "item" ? giftCount.valueAsNumber : 1;
+  if (!Number.isInteger(count) || count < 1 || count > Number(giftCount.max)) {
+    note("mail-status", "单项附件数量必须为 1 至 " + giftCount.max + " 的整数。", true);
     return;
   }
   if (gifts.some((entry) => entry.kind === kind && entry.id === chosen.id)) {
@@ -522,26 +531,55 @@ el("add-gift").addEventListener("click", () => {
   drawGifts();
 });
 
-async function loadHistory() {
+async function loadHistory(message = "") {
   const attempt = ++historyRequest;
   const target = player.value;
-  const history = el("mail-history");
-  history.replaceChildren();
+  mailHistory.replaceChildren();
+  clearMail.disabled = true;
   note("history-note", target ? "正在读取…" : "选择收件玩家后查看。");
   if (!target) return;
   try {
     const data = await api("players/" + encodeURIComponent(target) + "/mail");
     if (attempt !== historyRequest) return;
-    note("history-note", data.mail.length ? "" : "暂无发送记录。");
+    note("history-note", message || (data.mail.length ? "" : "暂无发送记录。"));
     for (const mail of data.mail) {
       const row = node("li");
       const time = new Date(mail.createdAt * 1000).toLocaleString("zh-CN");
       const attachments = mail.attachments.map((gift) => gift.id + " × " + gift.count);
-      row.append(rowTitle(mail.subject, [time, mail.claimed ? "已领取" : "待领取", ...attachments].join(" · ")));
-      history.append(row);
+      const state = mail.invalidCount ? "附件数量异常，游戏内已隐藏" : (mail.claimed ? "已领取" : "待领取");
+      const button = node("button", "删除", "danger");
+      button.type = "button";
+      button.setAttribute("aria-label", "删除邮件 " + mail.subject);
+      button.addEventListener("click", () => deleteMail(mail));
+      row.append(rowTitle(mail.subject, [time, state, ...attachments].join(" · ")), button);
+      mailHistory.append(row);
     }
+    clearMail.disabled = deletingMail || !data.mail.length;
   } catch (error) {
     if (attempt === historyRequest) note("history-note", error.message, true);
+  }
+}
+
+async function deleteMail(mail) {
+  const target = player.value;
+  if (!target || deletingMail) return;
+  const recipient = player.selectedOptions[0].textContent;
+  const selection = mail ? "邮件「" + mail.subject + "」" : "全部后台邮件";
+  if (!window.confirm("删除「" + recipient + "」的" + selection + "？未领取的附件会一并删除。")) return;
+
+  deletingMail = true;
+  clearMail.disabled = true;
+  try {
+    const query = mail ? "?mail_id=" + encodeURIComponent(mail.id) : "";
+    const { removed } = await api("players/" + encodeURIComponent(target) + "/mail" + query, "DELETE");
+    if (target === player.value) {
+      await loadHistory(removed ? "已删除 " + removed + " 封邮件。" : "没有可删除的邮件。");
+    }
+  } catch (error) {
+    if (target === player.value) note("history-note", error.message, true);
+  } finally {
+    deletingMail = false;
+    clearMail.disabled = mailHistory.childElementCount === 0;
   }
 }
 
@@ -549,7 +587,8 @@ player.addEventListener("change", () => {
   updateSend();
   loadHistory();
 });
-el("refresh-mail").addEventListener("click", loadHistory);
+el("refresh-mail").addEventListener("click", () => loadHistory());
+clearMail.addEventListener("click", () => deleteMail());
 mailForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const target = player.value;
@@ -651,13 +690,41 @@ function drawRoster() {
     const name = node("th", entry.name);
     name.scope = "row";
     if (entry.profession) name.append(node("small", entry.profession));
+    const remove = node("button", "移除", "danger");
+    remove.type = "button";
+    remove.disabled = removingOperator;
+    remove.setAttribute("aria-label", "移除" + entry.name);
+    remove.addEventListener("click", () => removeOperator(entry));
+    const action = node("td");
+    action.append(remove);
     row.append(name, node("td", entry.rarity === null ? "—" : entry.rarity + "★"),
-      node("td", String(entry.phase)), node("td", String(entry.level)), node("td", String(entry.potential)));
+      node("td", String(entry.phase)), node("td", String(entry.level)), node("td", String(entry.potential)), action);
     return row;
   }));
   el("roster-table").hidden = !operators.length;
   const total = "已拥有 " + rosterRows.length + " 名";
   note("roster-status", query ? "找到 " + operators.length + " 名 · " + total : total);
+}
+
+async function removeOperator(entry) {
+  const target = identityPlayer.value;
+  if (!target || removingOperator) return;
+  const label = identityPlayer.selectedOptions[0].text;
+  if (!window.confirm("从「" + label + "」的存档中移除干员「" + entry.name + "」？"
+    + "操作前会备份存档，并清理编队、基建、助战位和首页干员中的该干员。")) return;
+  removingOperator = true;
+  drawRoster();
+  note("identity-status", "正在备份并移除干员…");
+  try {
+    const { backup } = await api(
+      "players/" + encodeURIComponent(target) + "/operators/" + encodeURIComponent(entry.instId), "DELETE");
+    note("identity-status", "已移除「" + entry.name + "」。请重新登录游戏。原存档备份 " + backup);
+  } catch (error) {
+    note("identity-status", error.message, true);
+  } finally {
+    removingOperator = false;
+    loadRoster();
+  }
 }
 
 async function loadRoster() {
@@ -932,7 +999,9 @@ el("reset-bundle").addEventListener("click", async () => {
   }
 });
 
-const operators = makeCatalog("operator-search", "operator-result", "operator-search-note", () => "operator", 3);
+const operators = makeCatalog(
+  "operator-search", "operator-result", "operator-search-note", () => "operator", 3, { for_pool: "true" },
+);
 const poolTotal = () => poolRows.reduce((total, entry) => total + (entry.weight ?? 0), 0);
 const scheduleDate = new Intl.DateTimeFormat("zh-CN", {
   timeZone: "Asia/Shanghai", month: "numeric", day: "numeric",
@@ -1361,6 +1430,56 @@ trustForm.addEventListener("submit", (event) => {
 });
 el("reset-trust").addEventListener("click", () => updateTrustSettings(1));
 
+function renderExploreRules(settings) {
+  exploreRulesDefault = settings.default;
+  const list = el("explore-rules-list");
+  list.replaceChildren();
+  for (const set of settings.sets) {
+    const radio = document.createElement("input");
+    radio.type = "radio";
+    radio.name = "explore-rule";
+    radio.value = set.id;
+    radio.checked = set.id === settings.active;
+    radio.dataset.unavailable = String(!set.available);
+    const row = node("label", "", "assist-toggle");
+    row.append(radio, node("span", set.name + (set.id === settings.default ? " · 默认" : "")));
+    if (!set.available) row.append(node("span", "（不可用：" + set.reason + "）", "assist-bad"));
+    list.append(row, node("p", set.hint, "hint"));
+  }
+}
+
+async function updateExploreRules(setId) {
+  if (exploreRulesBusy) return;
+  exploreRulesBusy = true;
+  const saving = setId !== undefined;
+  for (const control of exploreRulesForm.elements) control.disabled = true;
+  note("explore-rules-status", saving ? "保存中…" : "读取中…");
+  try {
+    const settings = saving
+      ? await api("explore-rules", "PUT", { set: setId })
+      : await api("explore-rules");
+    renderExploreRules(settings);
+    exploreRulesReady = true;
+    note("explore-rules-status", saving ? "已保存，从下一局开始生效。" : "");
+  } catch (error) {
+    note("explore-rules-status", error.message, true);
+  } finally {
+    exploreRulesBusy = false;
+    for (const control of exploreRulesForm.elements) {
+      control.disabled = !exploreRulesReady || control.dataset.unavailable === "true";
+    }
+    el("reset-explore-rules").disabled = !exploreRulesReady || !exploreRulesDefault;
+  }
+}
+
+exploreRulesForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const chosen = exploreRulesForm.querySelector('input[name="explore-rule"]:checked');
+  if (chosen) updateExploreRules(chosen.value);
+  else note("explore-rules-status", "请先选择一套规则。", true);
+});
+el("reset-explore-rules").addEventListener("click", () => updateExploreRules(exploreRulesDefault));
+
 async function updateBaseEfficiency(multiplier) {
   if (baseEfficiencyBusy) return;
   baseEfficiencyBusy = true;
@@ -1679,13 +1798,27 @@ for (const button of document.querySelectorAll("nav button")) {
     }
     if (button.dataset.panel === "base-efficiency") updateBaseEfficiency();
     if (button.dataset.panel === "trust") updateTrustSettings();
+    if (button.dataset.panel === "explore-rules") updateExploreRules();
     if (button.dataset.panel === "assist") refreshAssist();
   });
+}
+
+async function showSessionNote() {
+  try {
+    const session = await api("session");
+    if (session.kind !== "lan") return;
+    const note = el("session-note");
+    note.textContent = "局域网会话 · 有效期至 " + new Date(session.expiresAt * 1000).toLocaleString("zh-CN");
+    note.hidden = false;
+  } catch (error) {
+    console.warn("会话状态读取失败：" + error.message);
+  }
 }
 
 updateSend();
 updatePoolTotal();
 loadPlayers();
+showSessionNote();
 giftSearch.search();
 revealAssistTab();
 assistRevealTimer = setInterval(revealAssistTab, 10000);

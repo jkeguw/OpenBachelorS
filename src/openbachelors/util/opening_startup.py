@@ -5,7 +5,7 @@ from zipfile import BadZipFile
 from fastapi import HTTPException
 
 from ..bp import bp_admin, bp_config
-from . import gacha_schedule, runtime_assets, stock_base
+from . import gacha_schedule, runtime_assets, startup_progress, stock_base
 from .opening_state_epoch import (
     LEGACY_OPENING_STATE_EPOCH, OPENING_STATE_EPOCH, complete_opening_state_upgrade, read_opening_state_epoch,
 )
@@ -61,6 +61,14 @@ async def _prepare_embedded_assets(*, managed):
     return {"resVersion": version, "poolSchedulePending": pending}
 
 
+async def warm_android_assets():
+    try:
+        await bp_config.prepare_android_assets(save_settings=False)
+    except Exception:
+        # Best-effort warm-up: the version request repeats the preparation and surfaces any error.
+        logger.warning("Startup asset preparation deferred to the first version request", exc_info=True)
+
+
 def clear_embedded_startup(app):
     app.state.obc_startup_result = None
     gacha_schedule.set_effective_schedule(None)
@@ -101,6 +109,7 @@ async def prepare_embedded_startup(app):
             raise ValueError("The selected state epoch does not match this runtime")
 
         stage = "profiles"
+        startup_progress.report("profiles")
         migrations = await migrate_opening_profiles(strict=True)
         result["profiles"] = migrations
         if migrations["failures"]:
@@ -116,8 +125,10 @@ async def prepare_embedded_startup(app):
             stage = "state"
             result["stateEpoch"] = complete_opening_state_upgrade()
         else:
+            startup_progress.report("assets")
             result["resources"] = await _prepare_embedded_assets(managed=True)
         result["strictReady"] = True
+        startup_progress.report("ready")
     except Exception:
         logger.exception("Managed opening startup was rejected during %s", stage)
         result["failedStage"] = stage
