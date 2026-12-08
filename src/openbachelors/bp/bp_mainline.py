@@ -4,6 +4,7 @@ from fastapi import Request
 from ..util.player_data import player_data_decorator
 from ..util.opening_explore import (
     explore_claim_missions,
+    explore_choice_at,
     explore_confirm_pass_target,
     explore_give_up_game,
     explore_group_by_code,
@@ -11,6 +12,7 @@ from ..util.opening_explore import (
     explore_select_init_group,
     explore_select_target_option,
     explore_settle_game,
+    explore_target_at,
 )
 from ..util.opening_mission_archive import (
     MISSION_ARCHIVE_TOPIC,
@@ -97,9 +99,7 @@ async def explore_selectInitGroup(player_data, request: Request):
     if not isinstance(group_id, str):
         return {"result": 1, "error": "Unknown squad"}
 
-    game = explore_select_init_group(
-        player_data, group_id, heritage if isinstance(heritage, dict) else None
-    )
+    game = explore_select_init_group(player_data, group_id, heritage)
     if game is None:
         return {"result": 1, "error": "Unknown squad"}
     return {"result": 0}
@@ -111,6 +111,10 @@ async def explore_selectEventChoice(player_data, request: Request):
     payload = await _body(request)
 
     choice_id = _first(payload, ("choiceId", "choiceChose", "choice", "id"))
+    if not isinstance(choice_id, str):
+        choice_id = explore_choice_at(
+            player_data, _first(payload, ("index", "choiceIndex"))
+        )
     if not isinstance(choice_id, str):
         return {"result": 1, "error": "Unknown choice"}
 
@@ -126,6 +130,10 @@ async def explore_selectTargetChoice(player_data, request: Request):
     payload = await _body(request)
 
     target_id = _first(payload, ("targetId", "target", "id"))
+    if not isinstance(target_id, str):
+        target_id = explore_target_at(
+            player_data, _first(payload, ("index", "targetIndex"))
+        )
     if not isinstance(target_id, str):
         return {"result": 1, "error": "Unknown target"}
 
