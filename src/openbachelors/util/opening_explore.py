@@ -373,17 +373,33 @@ def explore_heritage(player_data):
 
 
 def explore_baseline(player_data, game):
-    """The abilities the squad of the run had when the run started."""
+    """The abilities the squad of the run had when the run started.
+
+    The heritage the run inherited is the one the last result carries, so
+    the baseline of the run can be read at any time.
+    """
     state = explore_state(game)
     group = explore_group(_get(state, "groupId"))
     baseline = {value_type: 0 for value_type in VALUE_TYPES}
     if group is None:
         return baseline
     initial = explore_initial_values(group)
-    heritage = explore_heritage(player_data)
+    heritage = explore_inherited(player_data)
     for value_type in VALUE_TYPES:
         baseline[value_type] = initial[value_type] + heritage[value_type]
     return baseline
+
+
+def explore_inherited(player_data):
+    """The abilities the last result leaves to the next run."""
+    outer = explore_outer(player_data)
+    heritage = {value_type: 0 for value_type in VALUE_TYPES}
+    for value_type, value in _items(
+        _get(_get(outer, "lastGameResult"), "heritageAbilities")
+    ):
+        if value_type in VALUE_TYPES:
+            heritage[value_type] = int(value)
+    return heritage
 
 
 def explore_run_gains(player_data, game):
@@ -720,16 +736,13 @@ def explore_select_init_group(player_data, group_id, heritage=None):
             if value_type in VALUE_TYPES
         }
     elif heritage is False:
-        # The player starts without the heritage of the last runs, so the
-        # last result keeps no heritage either.
+        # The player starts without the heritage of the last runs.
         inherit = False
     if inherit:
-        for value_type, value in _items(
-            _get(_get(outer, "lastGameResult"), "heritageAbilities")
-        ):
-            if value_type in VALUE_TYPES:
-                inherited[value_type] = int(value)
+        inherited = explore_inherited(player_data)
     else:
+        # The run inherits nothing, so the last result keeps no heritage
+        # either and the baseline of the run stays readable.
         last = _get(outer, "lastGameResult")
         if last is not None:
             last["heritageAbilities"] = {value_type: 0 for value_type in VALUE_TYPES}
@@ -882,7 +895,7 @@ def _explore_finish(player_data, game, success):
     outer["lastGameResult"] = {
         "groupId": _get(state, "groupId"),
         "groupCode": _get(state, "groupCode"),
-        "heritageAbilities": gains,
+        "heritageAbilities": explore_heritage(player_data),
     }
     store_explore_game(player_data, None)
     refresh_explore_missions(player_data, games=1 if success else 0)
