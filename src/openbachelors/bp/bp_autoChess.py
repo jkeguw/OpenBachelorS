@@ -45,11 +45,21 @@ async def _payload(request):
 
 
 def _cards(pool):
-    """The cards of a chess pool, in the order the client reads them."""
+    """The names of the cards of a chess pool, in the order the client reads them.
+
+    The client reads the cards of a chess pool as a list of names, so the
+    names of the cards of the pool are what the service answers with.
+    """
     if isinstance(pool, dict):
-        return [card for _, card in pool.items()]
+        return list(pool.keys())
     if isinstance(pool, list):
-        return pool
+        names = []
+        for card in pool:
+            if isinstance(card, dict):
+                names.append(card.get("chessId", ""))
+            else:
+                names.append(str(card))
+        return names
     return []
 
 
