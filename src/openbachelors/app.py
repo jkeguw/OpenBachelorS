@@ -17,6 +17,7 @@ from .bp import (
     bp_aprilFool,
     bp_assetbundle,
     bp_assist,
+    bp_autoChess,
     bp_building,
     bp_businessCard,
     bp_campaignV2,
@@ -148,6 +149,7 @@ app.include_router(bp_api.router)
 app.include_router(bp_app.router)
 app.include_router(bp_aprilFool.router)
 app.include_router(bp_assetbundle.router)
+app.include_router(bp_autoChess.router)
 app.include_router(bp_building.router)
 app.include_router(bp_businessCard.router)
 app.include_router(bp_campaignV2.router)

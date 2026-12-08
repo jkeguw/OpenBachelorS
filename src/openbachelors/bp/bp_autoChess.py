@@ -1,0 +1,336 @@
+"""The service of the garrison protocol.
+
+The client asks for the state of the activity under the name
+``autoChessPerm``.  A player plays the game on the client itself, so the
+service holds the state of the player and answers the requests of the client
+without a battle server.
+"""
+from fastapi import APIRouter, Depends, HTTPException, Request
+
+from ..util.faketime import faketime
+from ..util.opening_auto_chess import (
+    DIY_POOL_KEY,
+    GAME_IN_GAMING,
+    GAME_SETTLE,
+    POOL_KEY,
+    RESULT_OK,
+    battle_info,
+    chess_pool,
+    clear_run,
+    diy_pool,
+    mode_ids,
+    remove_pool_char,
+    run_of,
+    set_pool,
+    set_skin,
+    skin_voice,
+    store_run,
+    sync_section,
+)
+from ..util.player_data import player_data_decorator
+from .bp_social import require_opening_mode
+
+
+router = APIRouter(dependencies=[Depends(require_opening_mode)])
+
+
+async def _payload(request):
+    try:
+        payload = await request.json()
+    except ValueError:
+        payload = None
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="Invalid request")
+    return payload
+
+
+def _cards(pool):
+    """The cards of a chess pool, in the order the client reads them."""
+    if isinstance(pool, dict):
+        return [card for _, card in pool.items()]
+    if isinstance(pool, list):
+        return pool
+    return []
+
+
+def _mode_of(payload):
+    """The mode the player wants to play."""
+    option = payload.get("option")
+    option = option if isinstance(option, dict) else {}
+    mode = option.get("mode")
+    if isinstance(mode, str) and mode in mode_ids():
+        return mode
+    modes = mode_ids()
+    return modes[0] if modes else ""
+
+
+def _settle_data(player_data, timestamp):
+    """The record of a finished run, in the shape the client reads it."""
+    run = run_of(player_data) or {}
+    return {
+        "modeId": run.get("modeId", ""),
+        "bandId": run.get("bandId", ""),
+        "startTs": run.get("startTs", timestamp),
+        "endTs": timestamp,
+        "gameFinished": True,
+        "isViolation": False,
+        "bossRecord": [],
+        "onStageChars": [],
+        "onStageBond": [],
+        "teamInfo": [],
+        "recordInfos": {"trophy": 0, "farmCoinDelta": 0, "farmCoin": 0},
+    }
+
+
+@router.post("/autoChessPerm/syncInfo")
+@router.post("/autoChessPerm/syncInfo6")
+@player_data_decorator
+async def auto_chess_sync_info(player_data, request: Request):
+    await _payload(request)
+    timestamp = int(faketime())
+    sync_section(player_data, timestamp)
+    return {
+        "changed": _cards(chess_pool(player_data)),
+        "diyChanged": _cards(diy_pool(player_data)),
+        "battleInfo": battle_info(player_data, timestamp),
+    }
+
+
+@router.post("/autoChessPerm/getSceneInfo")
+@player_data_decorator
+async def auto_chess_get_scene_info(player_data, request: Request):
+    await _payload(request)
+    run = run_of(player_data)
+    scene_id = run.get("sceneId", "") if run else ""
+    # A player plays the game on the client, so there is no battle server to
+    # connect to.
+    return {"result": RESULT_OK, "sceneId": scene_id, "address": "", "token": ""}
+
+
+@router.post("/autoChessPerm/getGoodList")
+@player_data_decorator
+async def auto_chess_get_good_list(player_data, request: Request):
+    await _payload(request)
+    # The table of the activity names the shop of the season but does not hold
+    # the goods of the shop, so the shop holds nothing.
+    return {
+        "goods": [],
+        "goodList": [],
+        "charGoods": [],
+        "trapGoods": [],
+        "level": 1,
+        "coin": 0,
+        "upgradePrice": 0,
+        "refreshPrice": 0,
+        "isSpecialGoods": 0,
+        "freeRefreshCnt": 0,
+        "specialRefresh": False,
+        "refreshSeq": 0,
+        "data": {"shopId": "shop_autochess_permanent", "type": "SHOP_RARITY_GROUP"},
+        "nextSyncTime": -1,
+    }
+
+
+@router.post("/autoChessPerm/startMatch")
+@router.post("/autoChessPerm/startMatch2")
+@player_data_decorator
+async def auto_chess_start_match(player_data, request: Request):
+    payload = await _payload(request)
+    timestamp = int(faketime())
+    mode = _mode_of(payload)
+    game_id = f"auto_chess_{timestamp}"
+    store_run(
+        player_data,
+        {
+            "gameId": game_id,
+            "sceneId": f"scene_{game_id}",
+            "modeId": mode,
+            "bandId": "",
+            "status": GAME_IN_GAMING,
+            "curRound": 0,
+            "startTs": timestamp,
+        },
+    )
+    return {"result": RESULT_OK}
+
+
+@router.post("/autoChessPerm/multiBattleStart")
+@player_data_decorator
+async def auto_chess_multi_battle_start(player_data, request: Request):
+    await _payload(request)
+    return {}
+
+
+@router.post("/autoChessPerm/multiBattleFinish")
+@router.post("/autoChessPerm/multiBattleFinish2")
+@player_data_decorator
+async def auto_chess_multi_battle_finish(player_data, request: Request):
+    await _payload(request)
+    return {}
+
+
+@router.post("/autoChessPerm/settleGame")
+@player_data_decorator
+async def auto_chess_settle_game(player_data, request: Request):
+    await _payload(request)
+    timestamp = int(faketime())
+    data = _settle_data(player_data, timestamp)
+    run = run_of(player_data)
+    if run is not None:
+        run["status"] = GAME_SETTLE
+        run["curRound"] = 0
+    return {"result": RESULT_OK, "gameSettleData": data}
+
+
+@router.post("/autoChessPerm/quitGame")
+@router.post("/autoChessPerm/quitGame2")
+@player_data_decorator
+async def auto_chess_quit_game(player_data, request: Request):
+    await _payload(request)
+    timestamp = int(faketime())
+    info = battle_info(player_data, timestamp)
+    clear_run(player_data)
+    return {"result": RESULT_OK, "battleInfo": info}
+
+
+@router.post("/autoChessPerm/setChessPoolDeploy")
+@router.post("/autoChessPerm/setChessPoolDeployD")
+@player_data_decorator
+async def auto_chess_set_chess_pool(player_data, request: Request):
+    payload = await _payload(request)
+    pool = payload.get("chessPool")
+    set_pool(player_data, POOL_KEY, pool if isinstance(pool, dict) else {})
+    return {}
+
+
+@router.post("/autoChessPerm/setChessPoolDiyChar")
+@router.post("/autoChessPerm/setChessPoolDiyCharD")
+@player_data_decorator
+async def auto_chess_set_diy_pool(player_data, request: Request):
+    payload = await _payload(request)
+    pool = payload.get("diyChessPool")
+    set_pool(player_data, DIY_POOL_KEY, pool if isinstance(pool, dict) else {})
+    return {}
+
+
+@router.post("/autoChessPerm/removeChessPoolChar")
+@router.post("/autoChessPerm/removeChessPoolChar2")
+@player_data_decorator
+async def auto_chess_remove_chess_pool_char(player_data, request: Request):
+    payload = await _payload(request)
+    remove_pool_char(player_data, payload.get("chessId"))
+    return {}
+
+
+@router.post("/autoChessPerm/chooseSkin")
+@player_data_decorator
+async def auto_chess_choose_skin(player_data, request: Request):
+    payload = await _payload(request)
+    skin_id = payload.get("skinId")
+    if isinstance(skin_id, str) and skin_id:
+        set_skin(player_data, skin_id)
+    return {}
+
+
+@router.post("/autoChessPerm/chooseSkinVoice")
+@player_data_decorator
+async def auto_chess_choose_skin_voice(player_data, request: Request):
+    payload = await _payload(request)
+    skin_id = payload.get("skinId")
+    if isinstance(skin_id, str) and skin_id:
+        skin_voice(player_data, skin_id, payload.get("voiceLan"))
+    return {}
+
+
+@router.post("/autoChessPerm/settleLike")
+@router.post("/autoChessPerm/settleLike4")
+@player_data_decorator
+async def auto_chess_settle_like(player_data, request: Request):
+    await _payload(request)
+    return {}
+
+
+@router.post("/autoChessPerm/getFriendCharAssistList")
+@router.post("/autoChessPerm/getFriendCharAssistListB")
+@player_data_decorator
+async def auto_chess_get_friend_assist_list(player_data, request: Request):
+    await _payload(request)
+    return {"assistList": []}
+
+
+@router.post("/autoChessPerm/setChessPoolAssist")
+@router.post("/autoChessPerm/setChessPoolAssistB")
+@player_data_decorator
+async def auto_chess_set_chess_pool_assist(player_data, request: Request):
+    await _payload(request)
+    return {}
+
+
+@router.post("/autoChessPerm/buyGood")
+@router.post("/autoChessPerm/buyGoodH")
+@player_data_decorator
+async def auto_chess_buy_good(player_data, request: Request):
+    await _payload(request)
+    # The table of the activity does not hold the goods of the shop, so there
+    # is nothing to buy.
+    return {}
+
+
+@router.post("/autoChessPerm/recvAccumulativePrize")
+@router.post("/autoChessPerm/recvAccumulativePrize2")
+@player_data_decorator
+async def auto_chess_recv_accumulative_prize(player_data, request: Request):
+    await _payload(request)
+    return {}
+
+
+@router.post("/autoChessPerm/report")
+@router.post("/autoChessPerm/report2")
+@player_data_decorator
+async def auto_chess_report(player_data, request: Request):
+    await _payload(request)
+    return {}
+
+
+@router.post("/autoChessPerm/startGuideBattle")
+@player_data_decorator
+async def auto_chess_start_guide_battle(player_data, request: Request):
+    await _payload(request)
+    return {}
+
+
+@router.post("/autoChessPerm/finishGuideBattle")
+@player_data_decorator
+async def auto_chess_finish_guide_battle(player_data, request: Request):
+    await _payload(request)
+    return {}
+
+
+@router.post("/autoChessPerm/createTeam")
+@player_data_decorator
+async def auto_chess_create_team(player_data, request: Request):
+    await _payload(request)
+    return {"result": RESULT_OK, "team": _team_info()}
+
+
+@router.post("/autoChessPerm/joinTeam")
+@player_data_decorator
+async def auto_chess_join_team(player_data, request: Request):
+    await _payload(request)
+    return {"result": RESULT_OK, "team": _team_info()}
+
+
+@router.post("/autoChessPerm/queryMatch")
+@player_data_decorator
+async def auto_chess_query_match(player_data, request: Request):
+    await _payload(request)
+    return {"result": RESULT_OK, "team": _team_info()}
+
+
+def _team_info():
+    """The team of the player, in the shape the client reads it.
+
+    A private account plays the game alone, so the team holds no address of a
+    battle server.
+    """
+    return {"teamId": "", "serverAddress": "", "serverToken": ""}
