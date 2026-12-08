@@ -316,6 +316,7 @@ def opening_bundle_catalog(timestamp, player_data=None):
             "packages": {
                 good_id: _bundle_row(good, shop, "monthly", timestamp)
                 for good_id, good in catalog["monthlyGroup"]["packages"].items()
+                if bundle_still_available(shop, "monthly", good)
             },
         },
         "monthlySub": [
@@ -343,8 +344,11 @@ def opening_bundle_catalog(timestamp, player_data=None):
         "chooseGroup": [],
         "conditionChooseGroup": [
             _choose_client_row(row, stop_sale) for row, stop_sale in _choose_offers(player_data, timestamp)
+            if _choose_bought(player_data["shop"]["GP"], row) < row["availCount"]
         ] if player_data is not None else [],
-        "condtionTriggerGroup": [offer[0] for offer in [_cond_trig_offer(player_data, timestamp)] if offer],
+        "condtionTriggerGroup": [
+            offer[0] for offer in [_cond_trig_offer(player_data, timestamp)] if offer and not offer[1]
+        ],
     }
 
 
