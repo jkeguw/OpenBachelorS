@@ -98,19 +98,14 @@ def band_ids():
 
 
 def band_unlock_rows():
-    """The unlock state of every band of the activity.
+    """The state of every band of the activity.
 
-    A band is unlocked when the player has won enough games with it, and the
-    progress holds the wins the player has and the wins the band needs.  A
-    private account may use every band, so no band asks for a win.
+    The client reads the state of a band as a number: zero when the band is
+    locked and one when the band is unlocked.  A band is unlocked when the
+    player has won enough games with it, so the number of wins the player
+    made with the band is what the table of the activity holds.
     """
-    return {
-        band_id: {
-            "state": BAND_UNLOCKED,
-            "progress": {"value": 0, "target": 0},
-        }
-        for band_id in band_ids()
-    }
+    return {band_id: BAND_UNLOCKED for band_id in band_ids()}
 
 
 def shop_template():
@@ -180,6 +175,11 @@ def sync_section(player_data, timestamp):
         band = section["band"]
         for band_id, row in template["band"].items():
             if band_id not in band:
+                band[band_id] = row
+                changed = True
+            elif not isinstance(band[band_id], int):
+                # An earlier build held the state of a band as an object,
+                # which the client refuses to read.
                 band[band_id] = row
                 changed = True
     return changed
