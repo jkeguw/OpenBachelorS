@@ -21,6 +21,7 @@ SECTION = "autochessPerm"
 RUN_KEY = "autoChessRun"
 POOL_KEY = "autoChessPool"
 DIY_POOL_KEY = "autoChessDiyPool"
+SKIN_VOICE_KEY = "autoChessSkinVoices"
 
 # Torappu.ActAutoChessGameStatus: NO_GAME, IN_GAMING, SETTLE.
 GAME_NO_GAME = 0
@@ -68,6 +69,11 @@ def version_rows():
     return _rows(_read(_table(), "versionInfoDict"))
 
 
+def version_ids():
+    """The name of every version of the activity."""
+    return [key for key, _ in _read(_table(), "versionInfoDict", {})]
+
+
 def _open_version(timestamp):
     """The version of the activity that is open at the given time."""
     rows = sorted(version_rows(), key=lambda row: _read(row, "startTime", 0))
@@ -77,9 +83,27 @@ def _open_version(timestamp):
     return rows[-1] if rows else None
 
 
+def displayed_version():
+    """The version of the activity whose stage page the client shows.
+
+    The table of the activity holds a display for the stage page of the
+    activity, and every display names the version it belongs to.  The client
+    shows the stage page of the version the server names as the latest one,
+    so the server names the version of the display.
+    """
+    version = ""
+    for row in _rows(_read(_table(), "stagePageDisplayDict", {})):
+        version = _read(row, "versionId", version)
+    return version
+
+
 def latest_version(timestamp):
-    """The name of the version of the activity that is open at the given time."""
-    return _read(_open_version(timestamp), "versionId", "")
+    """The name of the version of the activity the client shows.
+
+    The client shows the stage page of the version of the table that has a
+    display, so the server tells the client about that version.
+    """
+    return displayed_version() or _read(_open_version(timestamp), "versionId", "")
 
 
 def activity_id(timestamp):
@@ -108,6 +132,52 @@ def band_unlock_rows():
     return {band_id: BAND_UNLOCKED for band_id in band_ids()}
 
 
+def skin_rows():
+    """Every skin of the activity, in the shape the client reads it.
+
+    The client reads the skins of the activity into its own class, so every
+    skin is the row of the table of the activity: the name of the skin, the
+    pictures of it and the times it is shown.
+    """
+    rows = {}
+    for skin_id, row in _read(_table(), "skinDataDict", {}):
+        rows[skin_id] = row.copy()
+    return rows
+
+
+def season_data():
+    """The data of a season of the activity, in the shape the client reads it.
+
+    The client reads the season of the activity into the class it shares with
+    the other seasons of the game, so the data of a season of a player that
+    has not played still holds every part of it.
+    """
+    return {
+        "globalBan": False,
+        "collection": {
+            "info": {"finishCnt": 0, "mentorCnt": 0, "likeCnt": 0},
+            "title": {"unlock": [], "select": []},
+            "photo": {"template": {}, "album": {}},
+        },
+        "milestone": {"point": 0, "got": []},
+        "daily": {"process": 0, "state": 0},
+        "troop": {"buff": {"unlock": [], "coin": 0, "star": 0}, "squads": {}},
+        "stage": {},
+        "match": {
+            "bannedUntilTs": 0,
+            "lastModeList": [],
+            "lastMentorType": 0,
+            "lastReverse": 0,
+        },
+        "scene": {},
+    }
+
+
+def season_rows():
+    """The data of every season of the activity."""
+    return {version_id: season_data() for version_id in version_ids()}
+
+
 def shop_template():
     """The shop of the activity, in the shape the client reads it.
 
@@ -134,12 +204,12 @@ def section_template(timestamp):
         "band": band_unlock_rows(),
         "trainingModeFin": {},
         "shop": shop_template(),
-        "seasons": {},
+        "seasons": season_rows(),
         "latestVersion": latest_version(timestamp),
         "skinSelect": _read(
             _read(_table(), "skinConsts", {}), "defaultAutoChessSkinId", ""
         ),
-        "skins": {},
+        "skins": skin_rows(),
         "globalBan": False,
     }
 
@@ -182,6 +252,40 @@ def sync_section(player_data, timestamp):
                 # which the client refuses to read.
                 band[band_id] = row
                 changed = True
+    changed |= _sync_rows(section, "skins", template["skins"], replace=True)
+    changed |= _sync_rows(section, "seasons", template["seasons"])
+    return changed
+
+
+def _plain(node):
+    """The data of a node of the player data."""
+    return node.copy() if hasattr(node, "copy") else node
+
+
+def _sync_rows(section, key, rows, replace=False):
+    """Write the rows of a table of the section, and report the change.
+
+    A row that an earlier build held in another shape is written again, so a
+    save of an earlier build becomes a save the client reads.  A row the
+    player filled is only written when the table of the activity holds it.
+    """
+    if key not in section:
+        section[key] = rows
+        return True
+    held = section[key]
+    changed = False
+    for row_id, row in rows.items():
+        if row_id not in held:
+            held[row_id] = row
+            changed = True
+            continue
+        current = _plain(held[row_id])
+        if not isinstance(current, dict) or (replace and current != row):
+            # An earlier build held the row in another shape, so the row is
+            # written again and the old one is taken away.
+            del held[row_id]
+            held[row_id] = row
+            changed = True
     return changed
 
 
@@ -270,14 +374,14 @@ def set_skin(player_data, skin_id) -> None:
 
 
 def skin_voice(player_data, skin_id, voice_lan) -> None:
-    """Hold the voice of the skin the player chose."""
-    if SECTION not in player_data:
-        return
-    section = player_data[SECTION]
-    if "skins" not in section:
-        section["skins"] = {}
-    skins = section["skins"]
-    if skin_id not in skins:
-        skins[skin_id] = {"unlockTs": 0, "voiceLan": voice_lan}
-    else:
-        skins[skin_id]["voiceLan"] = voice_lan
+    """Hold the voice of the skin the player chose.
+
+    The client reads a skin of the activity into its own class, and that
+    class holds no voice of the skin, so the voice is kept in the extra store
+    of the save.
+    """
+    voices = _store(player_data).get(SKIN_VOICE_KEY)
+    if not isinstance(voices, dict):
+        voices = {}
+        _store(player_data)[SKIN_VOICE_KEY] = voices
+    voices[skin_id] = voice_lan
