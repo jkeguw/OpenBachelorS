@@ -443,6 +443,18 @@ def _rewrite_explore_run_shape(player_data, timestamp):
     sync_explore(player_data, timestamp)
 
 
+def _backfill_opening_auto_chess(player_data, timestamp):
+    """Give the player the section of the garrison protocol.
+
+    The client reads the state of the activity under the name
+    ``autochessPerm``. A save of an older build holds no such section, so the
+    client cannot open the activity at all.
+    """
+    from .opening_auto_chess import sync_section
+
+    sync_section(player_data, timestamp)
+
+
 # The profile marker is the number of migrations applied. Append new entries.
 OPENING_PROFILE_MIGRATIONS = (
     _backfill_opening_cosmetics,
@@ -468,6 +480,7 @@ OPENING_PROFILE_MIGRATIONS = (
     _fix_mainline_clue_states,
     _backfill_opening_six_star_scores,
     _rewrite_explore_run_shape,
+    _backfill_opening_auto_chess,
 )
 
 

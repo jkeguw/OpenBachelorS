@@ -23,6 +23,7 @@ from ..util.helper import get_username_by_token
 from ..util.faketime import faketime
 from ..util.opening_activity_medals import refresh_opening_activity_medal_progress
 from ..util.opening_ap import refresh_expired_ap_supplies
+from ..util.opening_auto_chess import sync_section as sync_opening_auto_chess
 from ..util.opening_building_medals import refresh_opening_building_medals
 from ..util.opening_campaign import reconcile_opening_campaign_medals
 from ..util.opening_char_forms import repair_unlocked_patch_forms
@@ -118,6 +119,7 @@ async def account_syncData(request: Request):
         refresh_opening_retro_coins(player_data, t)
         refresh_opening_retro_backgrounds(player_data, t)
         refresh_opening_recal_rune(player_data, t)
+        sync_opening_auto_chess(player_data, t)
         refresh_opening_cash_progress(player_data)
         refresh_contract_wallet(player_data, t)
         unlock_opening_stages(player_data)

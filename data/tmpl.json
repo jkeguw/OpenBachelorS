@@ -7016,6 +7016,25 @@
         }
     },
     "sandboxPerm": {},
+    "autochessPerm": {
+        "band": {},
+        "trainingModeFin": {},
+        "shop": {
+            "permShop": {
+                "coin": 0,
+                "info": [],
+                "progressInfo": {},
+                "coinUsed": 0,
+                "mainRewardRecv": []
+            },
+            "seasonShop": {}
+        },
+        "seasons": {},
+        "latestVersion": "",
+        "skinSelect": "",
+        "skins": {},
+        "globalBan": false
+    },
     "openServer": {
         "checkIn": {
             "isAvailable": false
