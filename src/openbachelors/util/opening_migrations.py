@@ -14,6 +14,11 @@ from .opening_profile_cosmetics import (
 
 
 OPENING_MIGRATION_VERSION_KEY = "opening_migration_version"
+# The names of the migrations the save has seen. The number of the migrations
+# is not a safe marker on its own: a save that was migrated by a build whose
+# list was longer than the current one carries a number that is larger than
+# the list, and every migration of the list would be skipped.
+OPENING_MIGRATION_NAMES_KEY = "opening_migration_names"
 PAID_RENAME_CARD_GOOD_ID = "GP_Once_522"
 logger = logging.getLogger(__name__)
 
@@ -445,6 +450,23 @@ def _backfill_opening_six_star_scores(player_data, _timestamp):
     backfill_opening_six_star_scores(player_data)
 
 
+def _rewrite_explore_run_shape(player_data, _timestamp):
+    """Write the run of the hidden front the way the client reads it.
+
+    The client reads the run into its own classes and refuses a member that
+    does not fit. Earlier saves kept the state of the run as a plain string
+    and the record of a run as a set of names the client never looks at, so
+    the client could not load the save at all.
+
+    A save that was migrated before this migration was written already holds
+    its name in the list of the migrations it has seen, so the repair of the
+    run runs on every load instead (see `repair_opening_player_data`).
+    """
+    from .opening_explore import explore_migrate_legacy_run
+
+    explore_migrate_legacy_run(player_data)
+
+
 # The profile marker is the number of migrations applied. Append new entries.
 OPENING_PROFILE_MIGRATIONS = (
     _backfill_opening_cosmetics,
@@ -469,20 +491,44 @@ OPENING_PROFILE_MIGRATIONS = (
     _move_mission_archive_to_char_voice_record,
     _fix_mainline_clue_states,
     _backfill_opening_six_star_scores,
+    _rewrite_explore_run_shape,
 )
 
 
 def apply_opening_migrations(player_data, timestamp):
+    """Apply the migrations the save has not seen yet.
+
+    The names of the applied migrations are kept, because the number of the
+    migrations is not a safe marker: a save that was migrated by a build with
+    a longer list than the current one carries a number that is larger than
+    the list, and every migration of the list would be skipped.
+    """
     extra = player_data.extra_save.save_obj
     if not isinstance(extra, dict):
         raise ValueError("Invalid opening profile metadata")
     version = extra.get(OPENING_MIGRATION_VERSION_KEY, 0)
     if type(version) is not int or version < 0:
         raise ValueError(f"Invalid opening migration version: {version!r}")
-    if version >= len(OPENING_PROFILE_MIGRATIONS):
+    names = [migration.__name__ for migration in OPENING_PROFILE_MIGRATIONS]
+    applied = extra.get(OPENING_MIGRATION_NAMES_KEY)
+    if not isinstance(applied, list):
+        # A save from before the names were kept: it has seen the migrations
+        # that came first.
+        applied = names[: min(version, len(names))]
+        extra[OPENING_MIGRATION_NAMES_KEY] = applied
+    pending = [
+        migration
+        for migration in OPENING_PROFILE_MIGRATIONS
+        if migration.__name__ not in applied
+    ]
+    if not pending:
+        extra[OPENING_MIGRATION_VERSION_KEY] = len(names)
         return False
 
-    for migration in OPENING_PROFILE_MIGRATIONS[version:]:
+    for migration in pending:
         migration(player_data, timestamp)
-    extra[OPENING_MIGRATION_VERSION_KEY] = len(OPENING_PROFILE_MIGRATIONS)
+    extra[OPENING_MIGRATION_NAMES_KEY] = applied + [
+        migration.__name__ for migration in pending
+    ]
+    extra[OPENING_MIGRATION_VERSION_KEY] = len(names)
     return True

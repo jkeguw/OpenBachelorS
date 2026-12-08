@@ -1135,6 +1135,18 @@ def is_opening_mode():
     return "opening_mode" in config and config["opening_mode"]
 
 
+def repair_opening_player_data(player_data):
+    """Repair the parts of a save that the client cannot read.
+
+    The repair runs on every load, because a save that was written by an
+    older build can carry a run of the hidden front in the old shape, and the
+    client refuses a member that does not fit.
+    """
+    from .opening_explore import explore_migrate_legacy_run
+
+    explore_migrate_legacy_run(player_data)
+
+
 class PlayerData(OverlayJson, SavableThing):
     DEFAULT_TOKEN = "_"
 
@@ -1197,6 +1209,7 @@ class PlayerData(OverlayJson, SavableThing):
             timestamp = int(faketime())
             player_data = cls._from_opening_profile(path, profile, timestamp)
             apply_opening_migrations(player_data, timestamp)
+            repair_opening_player_data(player_data)
             player_data.battle_replay_manager = BattleReplayManager(path.parent / "replay")
             return player_data
 
