@@ -56,7 +56,7 @@ ORIG_ASSET_URL_PREFIX_CN = "https://ak.hycdn.cn"
 ORIG_ASSET_URL_PREFIX_EN = "https://ark-us-static-online.yo-star.com"
 # The activity table of the client is published with the season of the garrison
 # protocol open, so the publication carries it.
-AUTO_CHESS_PUBLICATION = (b"auto-chess-stage-page",)
+AUTO_CHESS_PUBLICATION = (b"auto-chess-display-version",)
 
 
 match GAME_REGION:

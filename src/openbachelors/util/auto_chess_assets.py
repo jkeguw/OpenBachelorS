@@ -1,17 +1,19 @@
 """Open the stage page of the garrison protocol in the client.
 
 The client reads the seasons of the garrison protocol from the `autoChessData`
-of its own activity table: the version whose window holds the current time is
-the current one, and the stage page of a version only opens while the display
-entry of that version is alive.  The first season of the protocol is over, so
-the table of the client is patched to keep that season the current one.
+of its own activity table.  The season that is open now is the last one of
+the table, and the stage page of the protocol is the page of the season the
+table gives a display entry: the page of a season stays open while the
+display entry of that season is alive.
 
-The patch only rewrites the windows of the table; the shape of the table and
-every other season of it stay as they are.
+The season that is open now has no display entry of its own, so the display
+entry of the season before it is moved over to it, and the time it
+disappears is pushed to the end of the years.  Only the display entry of
+the table is touched; every season of it stays as it is.
 """
 
 from io import BytesIO
-from struct import pack, pack_into, unpack_from
+from struct import error as StructError, pack, pack_into, unpack_from
 from zipfile import ZipFile
 
 from ..const.filepath import ACTIVITY_TABLE
@@ -19,11 +21,8 @@ from . import gacha_bundle, gacha_linkage_asset as unity, stock_base
 from .const_json_loader import const_json_loader
 from .stock_base import StockError
 
-# The season that has a display entry, the end of the years it may run and the
-# start of the years that follow it.
-SEASON = "V3_1"
+# The end of the years the stage page of the protocol stays open.
 FUTURE = 4092580799  # 2099-12-31 23:59:59
-AFTER = 4102444800  # 2100-01-01 00:00:00
 
 TEXT_ASSET = 49
 VERSION_SLOT = {"versionId": 0, "startTime": 14, "endTime": 15}
@@ -34,6 +33,24 @@ def season_rows():
     """The versions and the stage page displays of the protocol, from the table."""
     chess = const_json_loader[ACTIVITY_TABLE]["autoChessData"]
     return chess["versionInfoDict"], chess["stagePageDisplayDict"]
+
+
+def current_version():
+    """The version of the protocol that is open now: the last one of the table."""
+    versions, _displays = season_rows()
+    rows = sorted((row for _key, row in versions), key=lambda row: row["startTime"])
+    if not rows:
+        raise StockError("活动表里没有卫戍协议的版本。")
+    return rows[-1]
+
+
+def display_row():
+    """The display entry of the stage page of the protocol, from the table."""
+    _versions, displays = season_rows()
+    rows = [value for _key, value in displays]
+    if len(rows) != 1:
+        raise StockError("活动表里的卫戍协议阶段页展示记录不是一条。")
+    return rows[0]
 
 
 def _objects(cabinet, class_id):
@@ -63,7 +80,7 @@ def _field_text(payload, table, slot):
         return None
     try:
         return stock_base.string(payload, position)
-    except (UnicodeDecodeError, IndexError, ValueError):
+    except (UnicodeDecodeError, IndexError, ValueError, StructError):
         return None
 
 
@@ -97,65 +114,64 @@ def _window(payload, table, slot):
 
 
 def locate(payload):
-    """The positions of the windows of the season and of its display entry."""
-    versions, displays = season_rows()
-    season = versions[SEASON]
-    display = next(
-        (value for _key, value in displays if value["versionId"] == SEASON), None,
-    )
-    if display is None:
-        raise StockError("活动表里没有卫戍协议的阶段页展示记录。")
+    """The tables of the season that is open now and of the stage page display."""
+    season = current_version()
+    display = display_row()
     season_table = _table_of(
-        payload, pack("<q", season["startTime"]), VERSION_SLOT["versionId"], SEASON,
+        payload, pack("<q", season["startTime"]), VERSION_SLOT["versionId"], season["versionId"],
         {VERSION_SLOT["endTime"]: season["endTime"]},
     )
     display_table = _table_of(
         payload, pack("<q", display["mainDisappearTime"]), DISPLAY_SLOT["displayId"],
         display["displayId"], {DISPLAY_SLOT["stagePageDisappearTime"]: display["stagePageDisappearTime"]},
     )
-    later = None
-    for _key, row in versions:
-        if row["versionId"] == SEASON:
-            continue
-        if later is None or row["startTime"] > later["startTime"]:
-            later = row
-    later_table = None
-    if later is not None:
-        later_table = _table_of(
-            payload, pack("<q", later["startTime"]), VERSION_SLOT["versionId"], later["versionId"],
-            {VERSION_SLOT["endTime"]: later["endTime"]},
-        )
-    return season_table, later_table, display_table
+    return season_table, display_table
+
+
+def _room(payload, position):
+    """How many bytes the string at `position` may take."""
+    end = position + 4 + stock_base.uint(payload, position) + 1
+    while end < len(payload) and payload[end] == 0:
+        end += 1
+    return end - (position + 4)
 
 
 def edits(payload, payload_start):
-    """The window positions of the table, as offsets of the bundle."""
-    season_table, later_table, display_table = locate(payload)
+    """The changes of the table, as offsets of the bundle."""
+    season_table, display_table = locate(payload)
     changes = []
-    for table, slot, value in (
-        (season_table, VERSION_SLOT["endTime"], FUTURE),
-        (display_table, DISPLAY_SLOT["mainDisappearTime"], FUTURE),
-        (display_table, DISPLAY_SLOT["stagePageDisappearTime"], FUTURE),
-    ):
-        position = stock_base.field(payload, table, slot)
-        changes.append((payload_start + position, value))
-    if later_table is not None:
-        for slot, value in (
-            (VERSION_SLOT["startTime"], AFTER),
-            (VERSION_SLOT["endTime"], AFTER - 1),
-        ):
-            position = stock_base.field(payload, later_table, slot)
-            changes.append((payload_start + position, value))
+    # The display entry of the stage page belongs to the season that is open
+    # now, so the name of the season it holds is the name of that season.
+    field = stock_base.field(payload, display_table, DISPLAY_SLOT["versionId"])
+    season_field = stock_base.field(payload, season_table, VERSION_SLOT["versionId"])
+    if field is None or season_field is None:
+        raise StockError("活动表里的阶段页展示记录没有版本。")
+    name = stock_base.target(payload, field)
+    wanted = stock_base.string(payload, season_field).encode()
+    if len(wanted) + 1 > _room(payload, name):
+        raise StockError("活动表里的阶段页展示记录没有放得下版本名的空位。")
+    changes.append((payload_start + name, "length", len(wanted)))
+    changes.append((payload_start + name + 4, "bytes", wanted + b"\0"))
+    for slot in ("mainDisappearTime", "stagePageDisappearTime"):
+        position = stock_base.field(payload, display_table, DISPLAY_SLOT[slot])
+        if position is None:
+            raise StockError("活动表里的阶段页展示记录没有消失时间。")
+        changes.append((payload_start + position, "value", FUTURE))
     return changes
 
 
 def build_asset(source, name):
-    """The activity bundle of the client with the season of the protocol open."""
+    """The activity bundle of the client with the stage page of the protocol open."""
     with ZipFile(BytesIO(source)) as archive:
         bundle = archive.read(name)
     header, directory, cabinet = gacha_bundle.read_bundle(bundle)
     data = bytearray(cabinet)
     payload_start, payload = activity_table(bytes(cabinet))
-    for offset, value in edits(payload, payload_start):
-        pack_into("<q", data, offset, value)
+    for offset, kind, value in edits(payload, payload_start):
+        if kind == "length":
+            pack_into("<I", data, offset, value)
+        elif kind == "bytes":
+            data[offset:offset + len(value)] = value
+        else:
+            pack_into("<q", data, offset, value)
     return gacha_bundle.pack_bundle(header, directory, data)
