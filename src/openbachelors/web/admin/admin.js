@@ -648,7 +648,8 @@ function enableIdentity(enabled) {
 }
 
 function enableOperators(enabled) {
-  for (const id of ["unlock-modules", "max-favor", "max-potential", "max-skills", "max-training"]) {
+  for (const id of ["unlock-modules", "max-favor", "max-potential", "max-skills", "max-training",
+    "grant-operators"]) {
     el(id).disabled = !enabled;
   }
 }
@@ -848,10 +849,32 @@ operatorsPlayer.addEventListener("change", () => {
   enableOperators(Boolean(operatorsPlayer.value));
   note("operators-status", "");
   loadModuleStatus();
+  loadGrantStatus();
 });
 
+function operatorPath(target) {
+  return "players/" + encodeURIComponent(target) + "/operators";
+}
+
 function operatorMaxPath(target, kind) {
-  return "players/" + encodeURIComponent(target) + "/operators/max/" + kind;
+  return operatorPath(target) + "/max/" + kind;
+}
+
+async function loadGrantStatus() {
+  const target = operatorsPlayer.value;
+  note("grant-status", target ? "正在读取干员名单…" : "请先选择玩家。");
+  if (!target) return;
+  try {
+    const { missing, count } = await api(operatorPath(target) + "/missing");
+    if (!count) {
+      note("grant-status", "干员名单已齐全，没有缺少的干员。");
+      return;
+    }
+    const names = missing.map((entry) => entry.name).join("、");
+    note("grant-status", "缺少 " + count + " 名干员：" + names + "。");
+  } catch (error) {
+    note("grant-status", error.message, true);
+  }
 }
 
 const OPERATOR_ACTIONS = [
@@ -894,6 +917,48 @@ for (const [id, kind, title, detail] of OPERATOR_ACTIONS) {
     }
   });
 }
+
+el("grant-operators").addEventListener("click", async () => {
+  const target = operatorsPlayer.value;
+  if (!target || operatorsPlayer.disabled) return;
+  const label = operatorsPlayer.selectedOptions[0].text;
+  let count = 0;
+  try {
+    count = (await api(operatorPath(target) + "/missing")).count;
+  } catch (error) {
+    note("grant-status", error.message, true);
+    return;
+  }
+  if (!count) {
+    note("grant-status", "该玩家的干员名单已经齐全，无需补齐。");
+    return;
+  }
+  if (!window.confirm("为「" + label + "」补齐 " + count + " 名缺少的干员？\n\n"
+    + "新干员会直接发放并把练度拉满（信赖、潜能、等级、精英化、技能与模组），"
+    + "已拥有的干员不会被改动。操作前会备份存档。")) return;
+  operatorsPlayer.disabled = true;
+  enableOperators(false);
+  note("grant-status", "正在备份并补齐干员…");
+  try {
+    const result = await api(operatorPath(target) + "/grant", "POST", { kind: "training" });
+    const parts = ["新增 " + result.granted + " 名干员"];
+    if (result.skills) parts.push("专精 " + result.skills + " 个技能");
+    if (result.modules) {
+      parts.push("解锁模组 " + result.modules.unlocked + " 个，升级 " + result.modules.upgraded + " 个");
+    }
+    note("grant-status", result.backup
+      ? "补齐完成：" + parts.join("，") + "。重新进入游戏即可看到。原存档备份 " + result.backup
+      : "干员名单已经齐全，无需处理。");
+    loadGrantStatus();
+    loadModuleStatus();
+    loadRoster();
+  } catch (error) {
+    note("grant-status", error.message, true);
+  } finally {
+    operatorsPlayer.disabled = false;
+    enableOperators(true);
+  }
+});
 
 el("unlock-modules").addEventListener("click", async () => {
   const target = operatorsPlayer.value;

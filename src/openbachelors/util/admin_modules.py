@@ -184,8 +184,12 @@ def apply_character(char_view, char_plain, plans, summary):
     return changed
 
 
-def unlock_profile_modules(profile, level=None):
-    """Unlock every module of every operator the player owns."""
+def unlock_profile_modules(profile, level=None, inst_ids=None):
+    """Unlock every module of every operator the player owns.
+
+    ``inst_ids`` limits the action to the given operators, so a grant that
+    only concerns the new operators leaves the rest of the roster alone.
+    """
     summary = {
         "characters": 0,
         "changedCharacters": 0,
@@ -205,6 +209,8 @@ def unlock_profile_modules(profile, level=None):
     rules = _table()["missionList"]
     skipped = []
     for inst_id, char in chars.items():
+        if inst_ids is not None and inst_id not in inst_ids:
+            continue
         phase = char.get("evolvePhase", 0)
         if int(phase) < MIN_EVOLVE_PHASE:
             continue

@@ -140,16 +140,18 @@
       <div class="card identity-card">
         <label for="operators-player">玩家</label>
         <select id="operators-player" required><option value="">正在读取玩家…</option></select>
-        <p class="hint">以下操作只作用于该玩家已拥有的干员，不会新增干员。操作前会备份存档。</p>
+        <p class="hint">「一键全满」只作用于该玩家已拥有的干员，不会新增干员；「补齐干员」会把还没有的干员全部发给该玩家，并把新干员练度拉满。操作前会备份存档。</p>
         <div class="actions">
           <button type="button" class="secondary" id="unlock-modules" disabled>一键解锁模组</button>
           <button type="button" class="secondary" id="max-favor" disabled>一键全满信赖</button>
           <button type="button" class="secondary" id="max-potential" disabled>一键全满干员潜能</button>
           <button type="button" class="secondary" id="max-skills" disabled>一键全满干员技能</button>
           <button type="button" class="secondary" id="max-training" disabled>一键全满干员练度</button>
+          <button type="button" class="secondary" id="grant-operators" disabled>补齐干员并满练度</button>
           <span id="operators-status" role="status"></span>
         </div>
         <p class="hint" id="module-status" role="status">请先选择玩家。</p>
+        <p class="hint" id="grant-status" role="status">请先选择玩家。</p>
       </div>
     </section>
 

@@ -1,18 +1,26 @@
 """One click maximums for the operators a player already owns.
 
-Every action only touches the operators that are already in the save, so an
-account never gains an operator it does not have. The plan is derived from a
-plain copy of the merged data first, so the pending delta only receives the
-entries that really change.
+Every maximum action only touches the operators that are already in the save,
+so an account never gains an operator it does not have. The completion action
+is the opposite one: it hands out every operator the save misses and raises
+the new ones to their maximum. The plan is derived from a plain copy of the
+merged data first, so the pending delta only receives the entries that really
+change.
 """
 
 import logging
+from functools import lru_cache
 
-from ..const.filepath import CHARACTER_TABLE, RES_EXCEL_DIRPATH
+from ..const.filepath import CHARACTER_TABLE, HANDBOOK_INFO_TABLE, RES_EXCEL_DIRPATH
 from .admin_modules import apply_missions, unlock_profile_modules
 from .admin_players import existing_player_path, load_existing_player, profile_view
 from .const_json_loader import const_json_loader
+from .faketime import faketime
+from .helper import get_char_num_id
+from .opening_activity_medals import refresh_historical_side_story_operator_medal
+from .opening_medals import refresh_opening_medals
 from .opening_save import backup_opening_profile, get_opening_profile_lock, write_opening_profile
+from .opening_template import add_opening_operator
 
 logger = logging.getLogger(__name__)
 
@@ -99,7 +107,7 @@ def _form_nodes(char_view, char_plain):
     return nodes
 
 
-def apply_operator(char_view, char_plain, writes, kind, summary):
+def apply_operator(char_view, char_plain, writes, kind, summary, char_group=None):
     """Write the planned maximums into the merged view."""
     changed = False
     for node in _form_nodes(char_view, char_plain):
@@ -126,7 +134,27 @@ def apply_operator(char_view, char_plain, writes, kind, summary):
         if touched:
             node["skills"] = entries
             changed = True
+    if char_group is not None and "favorPoint" in writes:
+        # The trust of the operator id follows the operator, the archive reads it there.
+        char_id = char_plain["charId"]
+        points = writes["favorPoint"]
+        if char_id not in char_group:
+            char_group[char_id] = {"favorPoint": points}
+            summary["fields"] += 1
+            changed = True
+        else:
+            group = char_group[char_id]
+            if "favorPoint" not in group or group["favorPoint"] != points:
+                group["favorPoint"] = points
+                summary["fields"] += 1
+                changed = True
     return changed
+
+
+def _char_group_view(view):
+    """The trust records of the operator ids, when the save keeps them."""
+    troop = view["troop"]
+    return troop["charGroup"] if "charGroup" in troop else None
 
 
 def max_profile_operators(profile, kind):
@@ -136,12 +164,13 @@ def max_profile_operators(profile, kind):
     chars = (snapshot.get("troop") or {}).get("chars") or {}
     view = profile_view(profile)
     chars_view = view["troop"]["chars"]
+    char_group = _char_group_view(view)
     for inst_id, char in chars.items():
         summary["characters"] += 1
         writes = plan_operator(char, kind)
         if not writes:
             continue
-        if apply_operator(chars_view[inst_id], char, writes, kind, summary):
+        if apply_operator(chars_view[inst_id], char, writes, kind, summary, char_group):
             summary["changedCharacters"] += 1
     return summary
 
@@ -172,6 +201,147 @@ async def max_player_operators(player_id, kind):
             summary["backup"] = None
             return summary
         backup = backup_opening_profile(path, "operators")
+        write_opening_profile(path, profile)
+    summary["backup"] = backup.as_posix()
+    return summary
+
+
+@lru_cache(maxsize=1)
+def obtainable_operator_ids():
+    """Every operator the game knows, taken from the operator handbook.
+
+    The handbook holds the operators and the story characters, so the entries
+    without a character table row are dropped.  The placeholders of the recruit
+    pool are not part of the handbook either.
+    """
+    handbook = const_json_loader[HANDBOOK_INFO_TABLE]["handbookDict"]
+    characters = const_json_loader[CHARACTER_TABLE]
+    char_ids = []
+    for char_id, _ in handbook:
+        if char_id not in characters:
+            continue
+        if not characters[char_id]["phases"]:
+            continue
+        char_ids.append(char_id)
+    return tuple(sorted(char_ids))
+
+
+def owned_operator_ids(profile):
+    """The operators the save already has."""
+    snapshot = profile_view(profile).copy()
+    chars = (snapshot.get("troop") or {}).get("chars") or {}
+    return {char["charId"] for char in chars.values()}
+
+
+def missing_operator_ids(profile):
+    """The operators the player does not own yet."""
+    owned = owned_operator_ids(profile)
+    return [char_id for char_id in obtainable_operator_ids() if char_id not in owned]
+
+
+def grant_missing_operators(profile, kind="training"):
+    """Hand out every operator the save misses and raise the new ones.
+
+    The new operators are written through the merged view, so they land in the
+    pending delta the way the client stores them.  The maximum only applies to
+    the operators this action granted, the ones the player already owns stay as
+    they are.
+    """
+    summary = {
+        "missing": 0,
+        "granted": 0,
+        "grantedIds": [],
+        "characters": 0,
+        "changedCharacters": 0,
+        "fields": 0,
+        "skills": 0,
+    }
+    missing = missing_operator_ids(profile)
+    summary["missing"] = len(missing)
+    if not missing:
+        return summary
+
+    view = profile_view(profile)
+    chars_view = view["troop"]["chars"]
+    timestamp = int(faketime())
+    granted = []
+    for char_id in missing:
+        inst_id = str(get_char_num_id(char_id))
+        if inst_id in chars_view:
+            continue
+        add_opening_operator(view, char_id, timestamp)
+        granted.append(char_id)
+    summary["granted"] = len(granted)
+    summary["grantedIds"] = granted
+    if not granted:
+        return summary
+
+    # The medals follow the roster, so they are refreshed once the operators are there.
+    for char_id in granted:
+        refresh_opening_medals(
+            view, timestamp, templates={"CharNum", "GotChars"}, changed_char_id=char_id,
+        )
+    refresh_historical_side_story_operator_medal(view, timestamp)
+
+    if kind:
+        snapshot = profile_view(profile).copy()
+        chars = (snapshot.get("troop") or {}).get("chars") or {}
+        chars_view = view["troop"]["chars"]
+        char_group = _char_group_view(view)
+        for char_id in granted:
+            inst_id = str(get_char_num_id(char_id))
+            char = chars.get(inst_id)
+            if char is None:
+                continue
+            writes = plan_operator(char, kind)
+            if not writes:
+                continue
+            summary["characters"] += 1
+            if apply_operator(chars_view[inst_id], char, writes, kind, summary, char_group):
+                summary["changedCharacters"] += 1
+        # The new operators are at their maximum now, so their modules unlock.
+        modules = unlock_profile_modules(
+            profile, inst_ids={str(get_char_num_id(char_id)) for char_id in granted},
+        )
+        apply_missions(profile, modules)
+        summary["modules"] = {
+            "unlocked": modules["unlocked"],
+            "upgraded": modules["upgraded"],
+            "written": modules["written"],
+            "skipped": modules["skipped"],
+        }
+    return summary
+
+
+async def list_missing_player_operators(player_id):
+    """The operators the player does not own yet."""
+    path = existing_player_path(player_id)
+    async with get_opening_profile_lock(path):
+        profile = await load_existing_player(path)
+        characters = const_json_loader[CHARACTER_TABLE]
+        rows = []
+        for char_id in missing_operator_ids(profile):
+            definition = characters[char_id]
+            rows.append({
+                "id": char_id,
+                "name": definition["name"],
+                "rarity": int(definition["rarity"].rpartition("_")[2]),
+            })
+        return rows
+
+
+async def grant_missing_player_operators(player_id, kind="training"):
+    """Complete the roster and store the save."""
+    path = existing_player_path(player_id)
+    async with get_opening_profile_lock(path):
+        profile = await load_existing_player(path)
+        summary = grant_missing_operators(profile, kind)
+        summary["kind"] = kind
+        summary["id"] = player_id
+        if not summary["granted"]:
+            summary["backup"] = None
+            return summary
+        backup = backup_opening_profile(path, "grant-operators")
         write_opening_profile(path, profile)
     summary["backup"] = backup.as_posix()
     return summary

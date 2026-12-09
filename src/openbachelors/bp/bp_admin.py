@@ -138,6 +138,13 @@ class ModuleUnlockDraft(BaseModel):
     level: StrictInt | None = Field(default=None, ge=1, le=3)
 
 
+class OperatorGrantDraft(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # The maximum the granted operators are raised to.
+    kind: Literal["favor", "potential", "skills", "training"] = "training"
+
+
 class PoolEntry(BaseModel):
     id: str
     weight: StrictInt
@@ -559,6 +566,30 @@ async def max_player_operators(player_id: str, kind: Literal["favor", "potential
     except OSError as error:
         logger.warning("Could not raise the operators to their maximum: %s", error)
         raise HTTPException(status_code=500, detail="一键全满失败。") from error
+
+
+@router.get("/api/players/{player_id}/operators/missing")
+async def missing_player_operators(player_id: str):
+    try:
+        missing = await admin_operators.list_missing_player_operators(player_id)
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=404, detail="找不到此玩家的开荒存档。") from error
+    return {"missing": missing, "count": len(missing)}
+
+
+@router.post("/api/players/{player_id}/operators/grant")
+async def grant_player_operators(player_id: str, draft: OperatorGrantDraft | None = None):
+    try:
+        return await admin_operators.grant_missing_player_operators(
+            player_id, draft.kind if draft is not None else "training"
+        )
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=404, detail="找不到此玩家的开荒存档。") from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except OSError as error:
+        logger.warning("Could not grant the missing operators: %s", error)
+        raise HTTPException(status_code=500, detail="补齐干员失败。") from error
 
 
 @router.post("/api/players/{player_id}/skip-tutorial")
