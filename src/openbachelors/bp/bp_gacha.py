@@ -946,36 +946,41 @@ class AdvancedGachaSimpleManager(AdvancedGachaBasicManager):
 
         return self.player_data.extra_save.save_obj.get(basic_tier_5_pity_key, False)
 
-    def set_basic_tier_5_pity(self):
+    def set_basic_tier_5_pity(self, value=True):
         basic_tier_5_pity_key = self.get_basic_tier_5_pity_key()
-        self.player_data.extra_save.save_obj[basic_tier_5_pity_key] = True
+        self.player_data.extra_save.save_obj[basic_tier_5_pity_key] = value
+
+    def is_pool_available(self):
+        """Whether the draw screen may offer this pool; the banner window decides."""
+        return pool_is_available(self.pool_id)
 
     def post_gacha_operations(self, char_rarity_rank, char_id):
         if char_rarity_rank == CharRarityRank.TIER_6:
             basic_tier_6_pity = 0
+            # A six star ends the guarantee window, so the next one starts over.
+            self.set_basic_tier_5_pity(False)
         else:
             basic_tier_6_pity = self.get_basic_tier_6_pity() + 1
+            if char_rarity_rank >= CharRarityRank.TIER_5:
+                self.set_basic_tier_5_pity(True)
 
         self.set_basic_tier_6_pity(basic_tier_6_pity)
 
         gacha_num = self.get_gacha_num() + 1
         self.set_gacha_num(gacha_num)
 
-        if char_rarity_rank >= CharRarityRank.TIER_5:
-            self.set_basic_tier_5_pity()
-
         if self.pool_id not in self.player_data["gacha"]["normal"]:
             self.player_data["gacha"]["normal"][self.pool_id] = {
                 "cnt": 0,
                 "maxCnt": 10,
                 "rarity": 4,
-                "avail": true,
+                "avail": True,
             }
 
         self.player_data["gacha"]["normal"][self.pool_id]["cnt"] = gacha_num
         self.player_data["gacha"]["normal"][self.pool_id][
             "avail"
-        ] = not self.get_basic_tier_5_pity()
+        ] = self.is_pool_available()
 
     def pre_gacha_override(self):
         char_rarity_rank = None
@@ -1359,7 +1364,7 @@ class AdvancedGachaNewbeeManager(AdvancedGachaSimpleManager):
     def get_basic_tier_5_pity(self):
         return True
 
-    def set_basic_tier_5_pity(self):
+    def set_basic_tier_5_pity(self, value=True):
         return
 
     def get_boot_tier_6_pity_key(self):
@@ -2338,6 +2343,27 @@ def get_opening_pool(pool_id):
         ),
         None,
     )
+
+
+def pool_is_available(pool_id):
+    """Whether the draw screen may offer this pool right now.
+
+    The banner window decides, not the pity counter: the counter latched after
+    the first five star pull and locked every pool of the player for good.
+    """
+    if pool_id == OPENING_NEWBEE_POOL_ID:
+        return False
+    pool = get_opening_pool(pool_id)
+    if pool is None:
+        return False
+    return opening_pool_is_live(pool)
+
+
+def sync_opening_pool_availability(player_data):
+    """Refresh the availability of the pools of the player; syncData calls this."""
+    pools = player_data["gacha"]["normal"]
+    for pool_id, _row in pools:
+        pools[pool_id]["avail"] = pool_is_available(pool_id)
 
 
 def initialize_open_linkage_pity(player_data):
