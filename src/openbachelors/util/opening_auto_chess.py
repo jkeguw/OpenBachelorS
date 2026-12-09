@@ -18,15 +18,18 @@ from .const_json_loader import const_json_loader
 SECTION = "autochessPerm"
 
 # The client reads the state of the activity of the garrison protocol out of
-# the player data, in the list of the activities of its type.  The name of the
-# list is the name of the field of the class of the activities of the client,
-# and the name of the activity is the key of that list.
-ACTIVITY_LIST = "actAutoChessActivityList"
+# the player data, in the list of the activities of its type, and the name of
+# the activity is the key of that list.
 ACTIVITY_ID = "act3autochess"
 
-# An earlier build kept the state of the activity under the name of the type
-# of the activity, which the client does not read.
-ACTIVITY_GROUP = "AUTOCHESS"
+# The player data names the list of the activities of a type with the name of
+# the type, which the client reads out of its own enum of the types of an
+# activity and not out of the name of the field of its class.  The type of the
+# garrison protocol has two names in that enum, so both of them are written,
+# and the name of the field is written as well: a name the client does not
+# read is left alone.
+ACTIVITY_LIST = "actAutoChessActivityList"
+ACTIVITY_GROUPS = ("AUTOCHESS", "AUTOCHESS_SEASON")
 
 # The names of the entries of the extra store that hold the state of a player.
 RUN_KEY = "autoChessRun"
@@ -183,45 +186,39 @@ def mode_rows():
     }
 
 
-def season_data():
+def season_data(timestamp):
     """The data of the season of the activity, in the shape the client reads.
 
-    The client reads the season of the activity into the class of a season of
-    the game, so the data of a season of a player that has not played still
-    holds every part of it.
+    The client reads the season of the activity into its own class, and the
+    first field of that class is the version the season belongs to: the client
+    takes the version it shows the stage page of out of the season of the
+    player and not out of the table, so a season that names no version leaves
+    the client without the data of the modes.
     """
     return {
-        "collection": {
-            "info": {"finishCnt": 0, "mentorCnt": 0, "likeCnt": 0},
-            "title": {"unlock": [], "select": []},
-            "photo": {"template": {}, "album": {}},
-        },
-        "troop": {
-            "buff": {"unlock": [], "coin": 0, "star": 0},
-            "squads": {},
-        },
-        "match": {
-            "bannedUntilTs": 0,
-            "lastModeList": [],
-            "lastMentorType": 0,
-            "lastReverse": 0,
-        },
-        "milestone": {"point": 0, "got": []},
-        "daily": {"process": 0, "state": 0},
-        "stage": {},
+        "versionId": latest_version(timestamp),
+        "chessSquad": {},
+        "mode": mode_rows(),
+        "band": {},
+        "protectTs": 0,
+        "trophyNum": 0,
+        "team": {"teamId": "", "serverAddress": "", "serverToken": ""},
+        "match": {"bannedUntilTs": 0},
         "scene": {"lastMate": []},
-        "globalBan": False,
+        "farmCoin": 0,
+        "soldOut": False,
+        "missionPoint": {"point": 0, "recv": []},
     }
 
 
-def season_rows():
+def season_rows(timestamp):
     """The data of the season of the activity.
 
     The client reads the season of the activity out of the player data under
     the name of the activity, so the key of the row is the name of the
     activity and not the name of the version.
     """
-    return {ACTIVITY_ID: season_data()}
+    return {ACTIVITY_ID: season_data(timestamp)}
 
 
 def shop_template():
@@ -250,7 +247,7 @@ def section_template(timestamp):
         "band": band_unlock_rows(),
         "trainingModeFin": {},
         "shop": shop_template(),
-        "seasons": season_rows(),
+        "seasons": season_rows(timestamp),
         "latestVersion": latest_version(timestamp),
         "skinSelect": _read(
             _read(_table(), "skinConsts", {}), "defaultAutoChessSkinId", ""
@@ -263,12 +260,15 @@ def section_template(timestamp):
 def activity_state():
     """The state of the activity of the protocol, in the shape the client reads.
 
-    The client reads the state of every activity out of the player data, in
-    the list of the activities of its type, and it holds the activity closed
-    while the state of the activity is not there.  The state of a player that
-    has not played the activity holds its daily missions and its milestones.
+    The state of an activity of the protocol holds its daily missions and its
+    milestones.  The class the client reads the row of the list into is not
+    written in the table of the client, so the parts of the class of another
+    activity of the same list are sent as well: a part the client does not
+    read is left alone.
     """
     return {
+        "dailyMission": {"process": 0, "state": 0},
+        "milestone": {"point": 0, "got": []},
         "coin": 0,
         "secretary": "",
         "secretarySkinId": "",
@@ -284,22 +284,27 @@ def sync_activity(player_data):
     """Write the state of the activity of the protocol into the player data.
 
     The state of the activity is kept in the player data, in the list of the
-    activities of its type, so it is written there every time.  An earlier
-    build kept it under the name of the type of the activity, which the
-    client does not read, so that name is taken away.
+    activities of its type, so it is written there every time, under every
+    name the client may read that list with.
     """
     activity = player_data["activity"]
     changed = False
-    if ACTIVITY_GROUP in activity:
-        del activity[ACTIVITY_GROUP]
-        changed = True
-    if ACTIVITY_LIST not in activity:
-        activity[ACTIVITY_LIST] = {}
-        changed = True
-    group = activity[ACTIVITY_LIST]
-    if ACTIVITY_ID not in group:
-        group[ACTIVITY_ID] = activity_state()
-        changed = True
+    for key in (ACTIVITY_LIST,) + ACTIVITY_GROUPS:
+        if key not in activity:
+            activity[key] = {}
+            changed = True
+        group = activity[key]
+        if ACTIVITY_ID not in group:
+            group[ACTIVITY_ID] = activity_state()
+            changed = True
+            continue
+        current = _plain(group[ACTIVITY_ID])
+        if not isinstance(current, dict) or "dailyMission" not in current:
+            # An earlier build held the row in another shape, so the row is
+            # written again and the old one is taken away.
+            del group[ACTIVITY_ID]
+            group[ACTIVITY_ID] = activity_state()
+            changed = True
     return changed
 
 
@@ -353,7 +358,9 @@ def _sync_seasons(section, rows):
     The client reads the season of the activity under the name of the
     activity, so the seasons of an earlier build, which were held under the
     name of the version, are taken away.  A season the client reads keeps
-    what the player did and gains the parts an earlier build left out.
+    what the player did and gains the parts an earlier build left out; the
+    version and the modes of a season come from the table of the activity, so
+    they are written every time.
     """
     if "seasons" not in section:
         section["seasons"] = rows
@@ -370,7 +377,7 @@ def _sync_seasons(section, rows):
             changed = True
             continue
         current = _plain(held[season_id])
-        if not isinstance(current, dict) or "milestone" not in current:
+        if not isinstance(current, dict) or "versionId" not in current:
             # An earlier build held the season in another shape, so the season
             # is written again and the old one is taken away.
             del held[season_id]
@@ -380,6 +387,10 @@ def _sync_seasons(section, rows):
         for key, value in row.items():
             if key not in held[season_id]:
                 held[season_id][key] = value
+                changed = True
+        for key in ("versionId", "mode"):
+            if held[season_id][key] != row[key]:
+                held[season_id][key] = row[key]
                 changed = True
     return changed
 
