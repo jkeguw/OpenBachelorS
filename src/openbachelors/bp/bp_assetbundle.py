@@ -1,6 +1,7 @@
 import os
 import json
 import logging
+from hashlib import md5
 from typing import Any
 from dataclasses import dataclass
 from collections import defaultdict
@@ -24,7 +25,7 @@ from ..const.filepath import (
 )
 from ..util.const_json_loader import const_json_loader
 from ..util import (
-    gacha_bundle, gacha_history, gacha_linkage_asset, gacha_schedule, gacha_shop_bundle,
+    auto_chess_assets, gacha_bundle, gacha_history, gacha_linkage_asset, gacha_schedule, gacha_shop_bundle,
     gacha_windows, gacha_windows_pools, opening_crisis_assets, opening_weekly_supply, runtime_assets, stock_base,
 )
 from ..util.mod_loader import mod_loader, mod_windows_loader
@@ -351,6 +352,37 @@ async def download_windows_stock(res_version, asset_filename):
             return None
 
 
+async def publish_windows_auto_chess(src_res_version, manifest):
+    """Publish the activity table of the PC client with the protocol season open.
+
+    The client reads the seasons of the garrison protocol from the `autoChessData`
+    of its own activity table, so the table of the PC client is patched to keep
+    the first season of the protocol the current one.
+    """
+    name = gacha_windows.entry_name_by_hash(
+        manifest, stock_base.stock_index().locate("activity"),
+    )
+    if name is None:
+        logger.warning("PC 卫戍协议发布失败：PC 热更新清单里没有活动表资源。")
+        return None
+    filename = get_asset_filename(name)
+    source = await download_windows_stock(src_res_version, filename)
+    if source is None:
+        logger.warning("PC 卫戍协议发布失败：读不到 PC 活动表资源。")
+        return None
+    try:
+        member = await asyncio.to_thread(auto_chess_assets.build_asset, source, name)
+    except (ValueError, stock_base.StockError) as error:
+        logger.warning("PC 卫戍协议发布失败：%s", error)
+        return None
+    asset = gacha_bundle.pack_archive(name, member)
+    digest = md5(member).hexdigest()
+    for entry in manifest["abInfos"]:
+        if entry["name"] == name:
+            entry.update(hash=digest, md5=digest, totalSize=len(asset), abSize=len(member))
+    return {filename: asset}
+
+
 async def prepare_windows_publication(src_res_version, schedule):
     """Publish the local gacha schedule for the PC client."""
     requested = schedule
@@ -423,6 +455,9 @@ async def prepare_windows_publication(src_res_version, schedule):
             logger.warning("PC 职业卡池发布失败：%s", error)
             return None
         files.update(extra)
+    activity = await publish_windows_auto_chess(src_res_version, published)
+    if activity is not None:
+        files.update(activity)
     version = gacha_windows.published_version(member, [files[key] for key in sorted(files)])
     published["versionId"] = version
     index_entry = next((entry for entry in published["abInfos"] if entry["name"] == published["manifestName"]), None)

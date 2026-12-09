@@ -36,13 +36,22 @@ def published_version(member, extra=()):
     return f"{base_version().rsplit('-', 1)[0]}-b{digest.hexdigest()[:7]}"
 
 
-def entry_name(manifest):
-    """Name of the PC copy of the gacha data bundle in the PC manifest."""
-    digest = stock_base.manifest_entry(gacha_bundle.entry_name()).get("hash")
+def entry_name_by_hash(manifest, source_name):
+    """Name of the PC copy of a bundle in the PC manifest, found by its hash.
+
+    The PC client keeps its own copy of a bundle under a different name than the
+    mobile one, but both copies share the short asset hash of the bundle.
+    """
+    digest = stock_base.manifest_entry(source_name).get("hash")
     found = [
         entry["name"] for entry in manifest.get("abInfos") or [] if entry.get("hash") == digest
     ]
     return found[0] if len(found) == 1 else None
+
+
+def entry_name(manifest):
+    """Name of the PC copy of the gacha data bundle in the PC manifest."""
+    return entry_name_by_hash(manifest, gacha_bundle.entry_name())
 
 
 def asset_filename(manifest):
