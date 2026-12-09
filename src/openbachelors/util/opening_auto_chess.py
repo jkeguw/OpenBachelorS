@@ -186,6 +186,20 @@ def mode_rows():
     }
 
 
+def training_mode_rows():
+    """The training modes of the activity the player finished.
+
+    The client holds the first entry into the protocol for a player that never
+    finished a training mode, and it only lets the player start the other
+    modes once the training is done, so a private server finishes the training
+    for the player.  The names of the training modes come from the table of
+    the activity.
+    """
+    return {
+        mode_id: 1 for mode_id in mode_ids() if mode_id.startswith("mode_training")
+    }
+
+
 def season_data(timestamp):
     """The data of the season of the activity, in the shape the client reads.
 
@@ -245,7 +259,7 @@ def section_template(timestamp):
     """The section of the player data for a player that has not played."""
     return {
         "band": band_unlock_rows(),
-        "trainingModeFin": {},
+        "trainingModeFin": training_mode_rows(),
         "shop": shop_template(),
         "seasons": season_rows(timestamp),
         "latestVersion": latest_version(timestamp),
@@ -328,7 +342,7 @@ def sync_section(player_data, timestamp):
             changed = True
     # The version and the skin are named by the table of the activity, so they
     # are written every time.
-    for key in ("latestVersion", "skinSelect"):
+    for key in ("latestVersion", "skinSelect", "trainingModeFin"):
         if section[key] != template[key]:
             section[key] = template[key]
             changed = True
