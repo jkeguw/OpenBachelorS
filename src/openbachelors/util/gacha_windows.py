@@ -27,13 +27,30 @@ def base_version():
     return const_json_loader[VERSION_WINDOWS_JSON]["version"]["resVersion"]
 
 
-def published_version(member, extra=()):
-    """Version id of the PC publication; it follows the published bundles."""
+def publication_version(schedule, banners, extra=()):
+    """Version id of the PC publication; it follows the inputs of the publication.
+
+    The id has to stay the same while the published files stay the same, so the
+    client does not download them again on every launch.
+    """
     digest = md5()
-    digest.update(member)
+    digest.update(base_version().encode())
+    digest.update(json.dumps(schedule, sort_keys=True).encode())
+    digest.update(json.dumps(sorted(banners)).encode())
     for part in extra:
-        digest.update(part)
+        digest.update(part.encode() if isinstance(part, str) else part)
     return f"{base_version().rsplit('-', 1)[0]}-b{digest.hexdigest()[:7]}"
+
+
+def publication_ready(version):
+    """Whether the publication of this version is already on disk."""
+    if not manifest_path(version).is_file():
+        return False
+    try:
+        names = json.loads(asset_path(version, "files.json").read_bytes())
+    except (FileNotFoundError, ValueError):
+        return False
+    return all(asset_path(version, name).is_file() for name in names)
 
 
 def entry_name_by_hash(manifest, source_name):
@@ -145,7 +162,7 @@ def publish(manifest, source, schedule, banners):
     if name is None:
         raise ValueError("PC 热更新清单里找不到卡池数据资源。")
     member = build_asset(source, name, schedule, banners)
-    asset = gacha_bundle.pack_archive(name, member)
+    asset = gacha_bundle.pack_archive(name, member, stable=True)
     digest = md5(member).hexdigest()
     for entry in manifest["abInfos"]:
         if entry["name"] == name:

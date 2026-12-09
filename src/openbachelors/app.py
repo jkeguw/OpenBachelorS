@@ -80,7 +80,9 @@ from .util.const_json_loader import const_json_loader
 from .util import lan_admin
 from .util.db_manager import get_db_conn_or_pool, IS_DB_READY, clear_db_pool
 from .util.helper import get_httpx_client, is_android, is_app_frozen
-from .util.opening_startup import clear_embedded_startup, prepare_embedded_startup, warm_android_assets
+from .util.opening_startup import (
+    clear_embedded_startup, prepare_embedded_startup, warm_android_assets, warm_windows_assets,
+)
 from .util.player_data import migrate_opening_profiles
 from .util.request_diagnostics import add_request_diagnostics
 from .util.resource_runtime import require_resource_jobs, runtime_for_app
@@ -106,6 +108,9 @@ async def lifespan(app: FastAPI):
             if runtime is None:
                 await bp_admin.migrate_pool_schedules()
                 await warm_android_assets()
+                # The PC publication is built in the background: the client waits
+                # for the version of the resources.
+                app.state.windows_warmup = asyncio.create_task(warm_windows_assets())
             else:
                 await runtime.start()
             await migrate_opening_profiles()

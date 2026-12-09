@@ -4,7 +4,7 @@ from zipfile import BadZipFile
 
 from fastapi import HTTPException
 
-from ..bp import bp_admin, bp_config
+from ..bp import bp_admin, bp_assetbundle, bp_config
 from . import gacha_schedule, runtime_assets, startup_progress, stock_base
 from .opening_state_epoch import (
     LEGACY_OPENING_STATE_EPOCH, OPENING_STATE_EPOCH, complete_opening_state_upgrade, read_opening_state_epoch,
@@ -67,6 +67,13 @@ async def warm_android_assets():
     except Exception:
         # Best-effort warm-up: the version request repeats the preparation and surfaces any error.
         logger.warning("Startup asset preparation deferred to the first version request", exc_info=True)
+
+
+async def warm_windows_assets():
+    try:
+        await bp_assetbundle.warm_windows_publication()
+    except Exception:
+        logger.warning("PC 资源预发布失败，改由首次版本请求重试。", exc_info=True)
 
 
 def clear_embedded_startup(app):

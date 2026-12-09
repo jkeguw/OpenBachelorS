@@ -54,6 +54,9 @@ HOT_UPDATE_LIST_JSON = runtime_assets.MANIFEST_NAME
 publication_locks = defaultdict(asyncio.Lock)
 ORIG_ASSET_URL_PREFIX_CN = "https://ak.hycdn.cn"
 ORIG_ASSET_URL_PREFIX_EN = "https://ark-us-static-online.yo-star.com"
+# The activity table of the client is published with the season of the garrison
+# protocol open, so the publication carries it.
+AUTO_CHESS_PUBLICATION = (b"auto-chess-stage-page",)
 
 
 match GAME_REGION:
@@ -375,7 +378,7 @@ async def publish_windows_auto_chess(src_res_version, manifest):
     except (ValueError, stock_base.StockError) as error:
         logger.warning("PC 卫戍协议发布失败：%s", error)
         return None
-    asset = gacha_bundle.pack_archive(name, member)
+    asset = gacha_bundle.pack_archive(name, member, stable=True)
     digest = md5(member).hexdigest()
     for entry in manifest["abInfos"]:
         if entry["name"] == name:
@@ -384,6 +387,20 @@ async def publish_windows_auto_chess(src_res_version, manifest):
 
 
 async def prepare_windows_publication(src_res_version, schedule):
+    """Publish the local gacha schedule for the PC client, once at a time."""
+    async with publication_locks[f"windows-{src_res_version}"]:
+        return await _prepare_windows_publication(src_res_version, schedule)
+
+
+async def warm_windows_publication():
+    """Publish the PC resources before the client asks for them."""
+    if not gacha_schedule.schedule_supported():
+        return None
+    version = const_json_loader[VERSION_WINDOWS_JSON]["version"]["resVersion"]
+    return await prepare_windows_publication(version, gacha_schedule.load_schedule())
+
+
+async def _prepare_windows_publication(src_res_version, schedule):
     """Publish the local gacha schedule for the PC client."""
     requested = schedule
     manifest_bytes = await download_windows_stock(src_res_version, HOT_UPDATE_LIST_JSON)
@@ -425,6 +442,14 @@ async def prepare_windows_publication(src_res_version, schedule):
     if not schedule and not pools:
         logger.warning("PC 卡池发布失败：当前 PC 资源没有可发布的卡池。")
         return None
+    # The client waits for the version of the resources, so a publication that
+    # is already on disk is served without rebuilding it.  The version follows
+    # the inputs of the publication, so the client keeps the same one as long
+    # as the published files do not change.
+    extra = AUTO_CHESS_PUBLICATION + tuple(sorted(pool.id for pool in pools))
+    version = gacha_windows.publication_version(schedule, banners, extra)
+    if gacha_windows.publication_ready(version):
+        return version
     try:
         published, asset, member = gacha_windows.publish(manifest, source, schedule, banners)
     except (ValueError, stock_base.StockError) as error:
@@ -458,7 +483,6 @@ async def prepare_windows_publication(src_res_version, schedule):
     activity = await publish_windows_auto_chess(src_res_version, published)
     if activity is not None:
         files.update(activity)
-    version = gacha_windows.published_version(member, [files[key] for key in sorted(files)])
     published["versionId"] = version
     index_entry = next((entry for entry in published["abInfos"] if entry["name"] == published["manifestName"]), None)
     if index_entry is not None:
