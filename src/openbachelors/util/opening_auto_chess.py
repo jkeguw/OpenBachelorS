@@ -38,6 +38,9 @@ RESULT_NO_SCENE_INFO = 6
 BAND_LOCKED = 0
 BAND_UNLOCKED = 1
 
+# Torappu.VoiceLangType: NONE, JP, CN_MANDARIN, EN, KR, ...
+VOICE_LANG_NONE = 0
+
 
 def _table():
     return const_json_loader[ACTIVITY_TABLE]["autoChessData"]
@@ -135,47 +138,46 @@ def band_unlock_rows():
 def skin_rows():
     """Every skin of the activity, in the shape the client reads it.
 
-    The client reads the skins of the activity into its own class, so every
-    skin is the row of the table of the activity: the name of the skin, the
-    pictures of it and the times it is shown.
+    The client reads the skins of the activity into its own class, which holds
+    the time the skin was unlocked and the voice of it.  The rest of a skin
+    comes from the table of the activity, so only the two parts of the class
+    are sent.
     """
     rows = {}
     for skin_id, row in _read(_table(), "skinDataDict", {}):
-        rows[skin_id] = row.copy()
+        rows[skin_id] = {
+            "unlockTs": _read(row, "skinStartTime", 0),
+            "voiceLan": VOICE_LANG_NONE,
+        }
     return rows
 
 
-def season_data():
+def season_data(version_id):
     """The data of a season of the activity, in the shape the client reads it.
 
-    The client reads the season of the activity into the class it shares with
-    the other seasons of the game, so the data of a season of a player that
-    has not played still holds every part of it.
+    The client reads a season of the activity into the class of a season of
+    the game, so the data of a season of a player that has not played still
+    holds every part of it.
     """
     return {
-        "globalBan": False,
-        "collection": {
-            "info": {"finishCnt": 0, "mentorCnt": 0, "likeCnt": 0},
-            "title": {"unlock": [], "select": []},
-            "photo": {"template": {}, "album": {}},
-        },
-        "milestone": {"point": 0, "got": []},
-        "daily": {"process": 0, "state": 0},
-        "troop": {"buff": {"unlock": [], "coin": 0, "star": 0}, "squads": {}},
-        "stage": {},
-        "match": {
-            "bannedUntilTs": 0,
-            "lastModeList": [],
-            "lastMentorType": 0,
-            "lastReverse": 0,
-        },
-        "scene": {},
+        "versionId": version_id,
+        "chessSquad": {},
+        "mode": {},
+        "band": {},
+        "protectTs": 0,
+        "trophyNum": 0,
+        "team": {"teamId": "", "serverAddress": "", "serverToken": ""},
+        "match": {"bannedUntilTs": 0},
+        "scene": {"lastMate": []},
+        "farmCoin": 0,
+        "soldOut": False,
+        "missionPoint": {"point": 0, "recv": []},
     }
 
 
 def season_rows():
     """The data of every season of the activity."""
-    return {version_id: season_data() for version_id in version_ids()}
+    return {version_id: season_data(version_id) for version_id in version_ids()}
 
 
 def shop_template():
@@ -253,7 +255,39 @@ def sync_section(player_data, timestamp):
                 band[band_id] = row
                 changed = True
     changed |= _sync_rows(section, "skins", template["skins"], replace=True)
-    changed |= _sync_rows(section, "seasons", template["seasons"])
+    changed |= _sync_seasons(section, template["seasons"])
+    return changed
+
+
+def _sync_seasons(section, rows):
+    """Write the seasons of the section, and report the change.
+
+    A season of an earlier build was held in another shape, so the season is
+    written again; a season the client reads keeps what the player did and
+    gains the parts an earlier build left out.
+    """
+    if "seasons" not in section:
+        section["seasons"] = rows
+        return True
+    held = section["seasons"]
+    changed = False
+    for version_id, row in rows.items():
+        if version_id not in held:
+            held[version_id] = row
+            changed = True
+            continue
+        current = _plain(held[version_id])
+        if not isinstance(current, dict) or "versionId" not in current:
+            # An earlier build held the season in another shape, so the season
+            # is written again and the old one is taken away.
+            del held[version_id]
+            held[version_id] = row
+            changed = True
+            continue
+        for key, value in row.items():
+            if key not in held[version_id]:
+                held[version_id][key] = value
+                changed = True
     return changed
 
 
