@@ -55,6 +55,42 @@ BAND_UNLOCKED = 1
 # Torappu.VoiceLangType: NONE, JP, CN_MANDARIN, EN, KR, ...
 VOICE_LANG_NONE = 0
 
+# A non-empty squad is required before the client builds the deploy card pool.
+# This is a real normal chess row from the bundled client activity table.
+# Normal rows are read from that table directly; the squad entry only opens
+# the player's collection for the deploy page.
+DEFAULT_CHESS_SQUAD = {
+    "chess_char_6_20_a": {
+        "chessId": "chess_char_6_20_a",
+        "charId": "char_485_pallas",
+        "tmplId": "",
+        "diyBackupChessId": "",
+        "cultivateEffect": "",
+        "currentEquip": "uniequip_002_pallas",
+        "skin": "",
+        "type": 0,
+        "potentialRank": 0,
+        "skillIndex": 2,
+        "assistInfo": {
+            "uid": "",
+            "nickName": "",
+            "nickNumber": "",
+            "alias": "",
+        },
+    }
+}
+
+
+def default_chess_squad():
+    """A fresh copy of the starter chess row for a player's season."""
+    return {
+        chess_id: {
+            **slot,
+            "assistInfo": slot["assistInfo"].copy(),
+        }
+        for chess_id, slot in DEFAULT_CHESS_SQUAD.items()
+    }
+
 
 def _table():
     return const_json_loader[ACTIVITY_TABLE]["autoChessData"]
@@ -211,7 +247,7 @@ def season_data(timestamp):
     """
     return {
         "versionId": latest_version(timestamp),
-        "chessSquad": {},
+        "chessSquad": default_chess_squad(),
         "mode": mode_rows(),
         "band": {},
         "protectTs": 0,
@@ -401,6 +437,15 @@ def _sync_seasons(section, rows):
         for key, value in row.items():
             if key not in held[season_id]:
                 held[season_id][key] = value
+                changed = True
+        if not isinstance(_plain(held[season_id]["chessSquad"]), dict):
+            del held[season_id]["chessSquad"]
+            held[season_id]["chessSquad"] = {}
+            changed = True
+        squad = held[season_id]["chessSquad"]
+        for chess_id, slot in default_chess_squad().items():
+            if chess_id not in squad:
+                squad[chess_id] = slot
                 changed = True
         for key in ("versionId", "mode"):
             if held[season_id][key] != row[key]:
