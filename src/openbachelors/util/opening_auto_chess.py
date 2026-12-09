@@ -17,6 +17,13 @@ from .const_json_loader import const_json_loader
 # The name of the section of the player data the client reads.
 SECTION = "autochessPerm"
 
+# The group of the player data the client reads the state of the activity
+# under, and the name of the activity in it.  The group is the type of the
+# activity in the table of the activity, and the type of the garrison protocol
+# is the one of ``act3autochess``.
+ACTIVITY_GROUP = "AUTOCHESS"
+ACTIVITY_ID = "act3autochess"
+
 # The names of the entries of the extra store that hold the state of a player.
 RUN_KEY = "autoChessRun"
 POOL_KEY = "autoChessPool"
@@ -152,6 +159,20 @@ def skin_rows():
     return rows
 
 
+def mode_rows():
+    """The state of every mode of the activity.
+
+    The client reads the state of a mode into its own class, which holds
+    whether the mode is unlocked, how many games the player finished with it
+    and whether the mode is open.  The names of the modes come from the table
+    of the activity, and a private server lets the player use all of them.
+    """
+    return {
+        mode_id: {"unlock": True, "completeCnt": 0, "open": True}
+        for mode_id in mode_ids()
+    }
+
+
 def season_data(version_id):
     """The data of a season of the activity, in the shape the client reads it.
 
@@ -162,7 +183,7 @@ def season_data(version_id):
     return {
         "versionId": version_id,
         "chessSquad": {},
-        "mode": {},
+        "mode": mode_rows(),
         "band": {},
         "protectTs": 0,
         "trophyNum": 0,
@@ -216,6 +237,36 @@ def section_template(timestamp):
     }
 
 
+def activity_state():
+    """The state of the activity of the protocol, in the shape the client reads.
+
+    The client reads the state of every activity out of the player data, under
+    the group of the type of the activity, and it holds the activity closed
+    while the state of the activity is not there.  The state of a player that
+    has not played the activity holds its daily missions and its milestones.
+    """
+    return {
+        "dailyMission": {"process": 0, "state": 0},
+        "milestone": {"point": 0, "got": []},
+    }
+
+
+def sync_activity(player_data):
+    """Write the state of the activity of the protocol into the player data.
+
+    The state of the activity is kept in the player data, under the group of
+    the type of the activity, so it is written there every time.
+    """
+    activity = player_data["activity"]
+    if ACTIVITY_GROUP not in activity:
+        activity[ACTIVITY_GROUP] = {}
+    group = activity[ACTIVITY_GROUP]
+    if ACTIVITY_ID not in group:
+        group[ACTIVITY_ID] = activity_state()
+        return True
+    return False
+
+
 def sync_section(player_data, timestamp):
     """Write the section of the player data the way the client reads it.
 
@@ -256,6 +307,7 @@ def sync_section(player_data, timestamp):
                 changed = True
     changed |= _sync_rows(section, "skins", template["skins"], replace=True)
     changed |= _sync_seasons(section, template["seasons"])
+    changed |= sync_activity(player_data)
     return changed
 
 
@@ -288,6 +340,10 @@ def _sync_seasons(section, rows):
             if key not in held[version_id]:
                 held[version_id][key] = value
                 changed = True
+        if "mode" in held[version_id] and not held[version_id]["mode"]:
+            # An earlier build left the modes of the season out.
+            held[version_id]["mode"] = row["mode"]
+            changed = True
     return changed
 
 
