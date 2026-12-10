@@ -187,18 +187,15 @@ class AutoChessTeamServer:
                         await self._write_packet(
                             writer,
                             6,
-                            struct.pack(">i", 1)
-                            + _string("")
-                            + struct.pack(">q", int(time.time())),
+                            struct.pack(">qi", int(time.time()), 1) + _string(""),
                         )
                         return
                     team.clients.add(writer)
                     await self._write_packet(
                         writer,
                         6,
-                        struct.pack(">i", 0)
-                        + _string("")
-                        + struct.pack(">q", int(time.time())),
+                        # CommonJoinDn.OnRead reads time before code and reason.
+                        struct.pack(">qi", int(time.time()), 0) + _string(""),
                     )
                     await self._send_status(writer, team)
                 elif team is not None:
@@ -296,11 +293,12 @@ class AutoChessTeamServer:
         body += struct.pack(">?", identity.get("secretarySkinSp", False))
         body += _string(identity.get("nameCardSkinId"))
         # nameCardSkinTmpl, title list, strategy
-        body += struct.pack(">iH", 0, 0) + _string("")
+        # MsgAutoChessPlayerStatus.Read uses a signed byte for the template.
+        body += struct.pack(">bH", 0, 0) + _string("")
         # level, player state, connection state, jointTs, medalCount,
         # gsChannel, currentOptionId, banned options, DIY identifiers
         body += struct.pack(
-            ">ibbiiiiH",
+            ">ibbiiBbHH",
             identity.get("level", 1),
             team.player_state,
             0,
@@ -308,15 +306,15 @@ class AutoChessTeamServer:
             0,
             0,
             0,
-            1,
+            0,
+            0,
         )
-        body += struct.pack(">H", 0)
-        body += struct.pack(">H", 0)
         return body
 
     @classmethod
     def _status_body(cls, team):
-        body = struct.pack(">qbb", int(time.time()) + 600, team.state, 0)
+        # AutoChessTeamStatus.Read places matchFlag before modeRange.
+        body = struct.pack(">qb?b", int(time.time()) + 600, team.state, False, 0)
         body += _string(team.mode_id) + _string(team.uid)
         body += struct.pack(">H", 0) + _string("boss_1")
         body += struct.pack(">H", 1) + cls._player_body(team)
