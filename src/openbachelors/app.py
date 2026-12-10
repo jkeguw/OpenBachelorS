@@ -78,6 +78,7 @@ from .const.filepath import CONFIG_JSON
 from .bp.bp_resource_jobs import create_resource_jobs_router
 from .util.const_json_loader import const_json_loader
 from .util import lan_admin
+from .util.auto_chess_team import AutoChessTeamServer
 from .util.db_manager import get_db_conn_or_pool, IS_DB_READY, clear_db_pool
 from .util.helper import get_httpx_client, is_android, is_app_frozen
 from .util.opening_startup import (
@@ -99,7 +100,10 @@ async def lifespan(app: FastAPI):
 
     embedded = getattr(app.state, "obc_embedded_runtime", False)
     runtime = None
+    auto_chess_team_service = AutoChessTeamServer()
     try:
+        await auto_chess_team_service.start()
+        app.state.auto_chess_team_service = auto_chess_team_service
         runtime = runtime_for_app(app)
         app.state.opening_resources = runtime
         if embedded:
@@ -118,6 +122,7 @@ async def lifespan(app: FastAPI):
         yield
     finally:
         await lan_admin.close_listener()
+        await auto_chess_team_service.close()
         if embedded:
             clear_embedded_startup(app)
         try:

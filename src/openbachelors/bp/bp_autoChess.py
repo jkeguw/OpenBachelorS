@@ -1,13 +1,13 @@
-"""The service of the garrison protocol.
+"""HTTP state and room setup for the garrison protocol.
 
-The client asks for the state of the activity under the name
-``autoChessPerm``.  A player plays the game on the client itself, so the
-service holds the state of the player and answers the requests of the client
-without a battle server.
+The client asks for activity state under ``autoChessPerm``. Solo matches also
+need a team socket for room and strategy messages; the battle itself runs on
+the client.
 """
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from ..util.faketime import faketime
+from ..util.auto_chess_team import AutoChessTeamServer
 from ..util.opening_auto_chess import (
     DIY_POOL_KEY,
     GAME_IN_GAMING,
@@ -322,28 +322,37 @@ async def auto_chess_finish_guide_battle(player_data, request: Request):
 @router.post("/autoChessPerm/createTeam")
 @player_data_decorator
 async def auto_chess_create_team(player_data, request: Request):
-    await _payload(request)
-    return {"result": RESULT_OK, "team": _team_info()}
+    payload = await _payload(request)
+    service = getattr(request.app.state, "auto_chess_team_service", None)
+    if service is None:
+        service = AutoChessTeamServer()
+        await service.start()
+        request.app.state.auto_chess_team_service = service
+    mode_id = payload.get("modeId")
+    team = service.create_team(player_data, mode_id)
+    return {"result": RESULT_OK, "team": service.team_info(team)}
 
 
 @router.post("/autoChessPerm/joinTeam")
 @player_data_decorator
 async def auto_chess_join_team(player_data, request: Request):
-    await _payload(request)
-    return {"result": RESULT_OK, "team": _team_info()}
+    payload = await _payload(request)
+    service = getattr(request.app.state, "auto_chess_team_service", None)
+    team = service.find_team(payload.get("teamId")) if service is not None else None
+    if team is None or team.uid != str(player_data["uid"]):
+        return {"result": RESULT_OK, "team": _team_info()}
+    return {"result": RESULT_OK, "team": service.team_info(team)}
 
 
 @router.post("/autoChessPerm/queryMatch")
 @player_data_decorator
 async def auto_chess_query_match(player_data, request: Request):
     await _payload(request)
-    return {"result": RESULT_OK, "team": _team_info()}
+    service = getattr(request.app.state, "auto_chess_team_service", None)
+    team = service.find_player_team(player_data["uid"]) if service is not None else None
+    info = service.team_info(team) if team is not None else _team_info()
+    return {"result": RESULT_OK, "team": info}
 
 
 def _team_info():
-    """The team of the player, in the shape the client reads it.
-
-    A private account plays the game alone, so the team holds no address of a
-    battle server.
-    """
     return {"teamId": "", "serverAddress": "", "serverToken": ""}
