@@ -176,7 +176,9 @@ class AutoChessTeamServer:
                 if packet is None:
                     return
                 message_id, body = packet
-                if message_id == 5:
+                if message_id == 1:
+                    await self._write_packet(writer, 2, body)
+                elif message_id == 5:
                     uid, offset = self._read_string(body, 0)
                     team_id, offset = self._read_string(body, offset)
                     token, _ = self._read_string(body, offset)
