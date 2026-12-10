@@ -13,6 +13,7 @@ from ..util.opening_auto_chess import (
     GAME_IN_GAMING,
     GAME_SETTLE,
     POOL_KEY,
+    RESULT_NO_SCENE_INFO,
     RESULT_OK,
     battle_info,
     chess_pool,
@@ -148,6 +149,8 @@ async def auto_chess_start_match(player_data, request: Request):
     payload = await _payload(request)
     timestamp = int(faketime())
     mode = _mode_of(payload)
+    if mode.startswith("mode_multi_"):
+        return {"result": RESULT_NO_SCENE_INFO}
     game_id = f"auto_chess_{timestamp}"
     store_run(
         player_data,
