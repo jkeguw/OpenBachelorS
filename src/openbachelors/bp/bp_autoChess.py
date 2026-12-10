@@ -198,8 +198,8 @@ async def auto_chess_settle_game(player_data, request: Request):
 async def auto_chess_quit_game(player_data, request: Request):
     await _payload(request)
     timestamp = int(faketime())
-    info = battle_info(player_data, timestamp)
     clear_run(player_data)
+    info = battle_info(player_data, timestamp)
     return {"result": RESULT_OK, "battleInfo": info}
 
 
