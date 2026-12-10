@@ -187,14 +187,18 @@ class AutoChessTeamServer:
                         await self._write_packet(
                             writer,
                             6,
-                            struct.pack(">qiH", int(time.time()), 1, 0),
+                            struct.pack(">i", 1)
+                            + _string("")
+                            + struct.pack(">q", int(time.time())),
                         )
                         return
                     team.clients.add(writer)
                     await self._write_packet(
                         writer,
                         6,
-                        struct.pack(">qiH", int(time.time()), 0, 0),
+                        struct.pack(">i", 0)
+                        + _string("")
+                        + struct.pack(">q", int(time.time())),
                     )
                     await self._send_status(writer, team)
                 elif team is not None:
@@ -291,9 +295,12 @@ class AutoChessTeamServer:
         body += _string(identity.get("secretarySkinId"))
         body += struct.pack(">?", identity.get("secretarySkinSp", False))
         body += _string(identity.get("nameCardSkinId"))
-        body += struct.pack(">bH", 0, 0) + _string("")
+        # nameCardSkinTmpl, title list, strategy
+        body += struct.pack(">iH", 0, 0) + _string("")
+        # level, player state, connection state, jointTs, medalCount,
+        # gsChannel, currentOptionId, banned options, DIY identifiers
         body += struct.pack(
-            ">ibbiiBbH",
+            ">ibbiiiiH",
             identity.get("level", 1),
             team.player_state,
             0,
@@ -303,12 +310,13 @@ class AutoChessTeamServer:
             0,
             1,
         )
-        body += struct.pack(">bHH", 0, 0, 0)
+        body += struct.pack(">H", 0)
+        body += struct.pack(">H", 0)
         return body
 
     @classmethod
     def _status_body(cls, team):
-        body = struct.pack(">qb?b", int(time.time()) + 600, team.state, False, 0)
+        body = struct.pack(">qbb", int(time.time()) + 600, team.state, 0)
         body += _string(team.mode_id) + _string(team.uid)
         body += struct.pack(">H", 0) + _string("boss_1")
         body += struct.pack(">H", 1) + cls._player_body(team)
