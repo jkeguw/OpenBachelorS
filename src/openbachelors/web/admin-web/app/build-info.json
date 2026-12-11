@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "repo": "obs-admin-web",
+  "commit": "240126851776799ba5264fe6e96701cda0a1e405",
+  "dirty": false,
+  "files": {
+    "gacha.html": "aa694dedad840db014b58f9e974f745acf9b07c7ffb1f8580c244e33c0b8ec0a",
+    "index.html": "b2e5421657568e7a9a9f9bf071542614d70acc251073461343f121f32db24b13",
+    "static/index-DXL_qiev.js": "bb2e1c37e360f1a34b763150252d3eaf5070c5b4e6462dbd3e2446aab4124ebd",
+    "static/index-relHYLtt.css": "0b2e736ceb4c4375b5782deb31f5b9d1fed8e329c58ed2e97ca27bcdbacd40d2",
+    "static/obc-corner.js": "485597276679c1b05bec453fd6301a4ed68b6090ee0c1bcc1ac15bae8e2064cb"
+  }
+}

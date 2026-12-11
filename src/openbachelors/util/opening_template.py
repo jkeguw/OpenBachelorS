@@ -128,6 +128,7 @@ def build_opening_player_data_template(timestamp):
     template["retro"]["coin"] = const_json_loader[RETRO_TABLE]["initRetroCoin"]
     max_ap = const_json_loader[GAMEDATA_CONST]["playerApMap"][0]
     template["status"].update(
+        nickName="",
         level=1,
         gachaTicket=0,
         instantFinishTicket=0,
@@ -144,8 +145,8 @@ def build_opening_player_data_template(timestamp):
         mainStageProgress=OPENING_STAGE_ID,
     )
     template["dungeon"]["stages"] = {
-        OPENING_STAGE_ID: {
-            "stageId": OPENING_STAGE_ID,
+        stage_id: {
+            "stageId": stage_id,
             "completeTimes": 0,
             "startTimes": 0,
             "practiceTimes": 0,
@@ -153,6 +154,7 @@ def build_opening_player_data_template(timestamp):
             "hasBattleReplay": 0,
             "noCostCnt": 0,
         }
+        for stage_id in ("guide_01", OPENING_STAGE_ID)
     }
     # The hidden stages keep their unlock progress in ``dungeon.cowLevel``. The
     # client only shows a hidden stage when the record of the stage is there.
