@@ -1,0 +1,2 @@
+# Historical delta receipts describe the CRLF bytes served at runtime.
+data/side_story_resources/*/delta.json text eol=crlf
