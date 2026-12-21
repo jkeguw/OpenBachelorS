@@ -561,6 +561,14 @@ async def download_asset_overlay(res_version, asset_filename, platform_name, *, 
         # not found in mod, fall back to src res version
         res_version = src_res_version
 
+    if platform_name == "Windows" and res_version != src_res_version:
+        # A published PC version carries only the files it publishes, and the
+        # manifest of the publication declares the stock hash of the bundles it
+        # does not publish.  Those bundles are still the ones of the stock
+        # version, so they are served from there instead of being redirected to
+        # the official CDN, which does not know the local version id.
+        res_version = src_res_version
+
     return await download_stock_asset(
         res_version, asset_filename, platform_name, force_local=force_local, local_only=local_only,
     )
