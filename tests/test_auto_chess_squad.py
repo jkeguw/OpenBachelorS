@@ -45,11 +45,87 @@ def test_the_squad_holds_every_piece_of_the_table():
         chess_id
         for chess_id, row in auto_chess._items(chess)
         if not auto_chess._read(row, "isHidden", False)
-        and auto_chess._read(row, "chessType", "") != "DIY"
     }
 
     assert expected
     assert set(rows) == expected
+
+
+def test_the_slots_of_the_own_lineup_of_the_player_are_in_the_squad():
+    rows = auto_chess.chess_squad_rows(TIMESTAMP)
+    chess = auto_chess._read(
+        auto_chess._version_block(auto_chess.latest_version(TIMESTAMP)),
+        "charShopChessDatas",
+        {},
+    )
+    slots = [
+        chess_id
+        for chess_id, row in auto_chess._items(chess)
+        if auto_chess._read(row, "chessType", "") == "DIY"
+    ]
+
+    assert len(slots) == 12
+    for slot_id in slots:
+        slot = rows[slot_id]
+        # The client tells a slot of the own lineup from the other pieces by
+        # its type, and reads the operator of it out of the squad.
+        assert slot["type"] == auto_chess.CHESS_TYPE_DIY
+        assert slot["charId"] == ""
+    # The slots hold no operator, so they are not part of the pool of cards.
+    assert not set(slots) & set(auto_chess.card_pool_ids(TIMESTAMP))
+
+
+def test_the_operator_the_player_picked_is_written_into_the_squad():
+    player_data = _player_data()
+    auto_chess.sync_section(player_data, TIMESTAMP)
+
+    auto_chess.set_diy_pool(
+        player_data,
+        {
+            "chess_char_5_diy1_a": {
+                "skillIndex": 2,
+                "currentEquip": "uniequip_002_chen3",
+                "diyChar": "char_1050_chen3",
+                "origChessId": None,
+            }
+        },
+    )
+
+    squad = player_data[auto_chess.SECTION]["seasons"][auto_chess.ACTIVITY_ID]["chessSquad"]
+    slot = squad["chess_char_5_diy1_a"]
+    assert slot["type"] == auto_chess.CHESS_TYPE_DIY
+    assert slot["charId"] == "char_1050_chen3"
+    assert slot["currentEquip"] == "uniequip_002_chen3"
+    assert slot["skillIndex"] == 2
+
+
+def test_the_sync_keeps_the_operator_the_player_picked():
+    player_data = _player_data()
+    auto_chess.sync_section(player_data, TIMESTAMP)
+    auto_chess.set_diy_pool(
+        player_data,
+        {"chess_char_5_diy1_a": {"diyChar": "char_1050_chen3", "skillIndex": 2}},
+    )
+
+    auto_chess.sync_section(player_data, TIMESTAMP)
+
+    squad = player_data[auto_chess.SECTION]["seasons"][auto_chess.ACTIVITY_ID]["chessSquad"]
+    assert squad["chess_char_5_diy1_a"]["charId"] == "char_1050_chen3"
+
+
+def test_the_client_sends_only_the_slot_it_changed():
+    player_data = _player_data()
+    auto_chess.sync_section(player_data, TIMESTAMP)
+    auto_chess.set_diy_pool(
+        player_data, {"chess_char_5_diy1_a": {"diyChar": "char_1050_chen3"}}
+    )
+
+    auto_chess.set_diy_pool(
+        player_data, {"chess_char_6_diy1_a": {"diyChar": "char_485_pallas"}}
+    )
+
+    pool = auto_chess.diy_pool(player_data)
+    assert sorted(pool) == ["chess_char_5_diy1_a", "chess_char_6_diy1_a"]
 
 
 def test_a_piece_of_the_squad_has_the_shape_the_client_reads():

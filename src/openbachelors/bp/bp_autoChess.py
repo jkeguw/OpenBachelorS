@@ -9,7 +9,6 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from ..util.faketime import faketime
 from ..util.auto_chess_team import AutoChessTeamServer
 from ..util.opening_auto_chess import (
-    DIY_POOL_KEY,
     GAME_IN_GAMING,
     GAME_SETTLE,
     POOL_KEY,
@@ -22,6 +21,7 @@ from ..util.opening_auto_chess import (
     pool_changes,
     remove_pool_char,
     run_of,
+    set_diy_pool,
     set_pool,
     set_skin,
     skin_voice,
@@ -230,7 +230,13 @@ async def auto_chess_set_chess_pool(player_data, request: Request):
 async def auto_chess_set_diy_pool(player_data, request: Request):
     payload = await _payload(request)
     pool = payload.get("diyChessPool")
-    set_pool(player_data, DIY_POOL_KEY, pool if isinstance(pool, dict) else {})
+    # The client reads the picks of the player out of the squad of the
+    # player, so the squad is written first: the slots of the own lineup of
+    # the player are part of it.
+    sync_section(player_data, int(faketime()))
+    # The client sends only the slot it changed, so the slots the player
+    # filled before are kept.
+    set_diy_pool(player_data, pool if isinstance(pool, dict) else {})
     return {}
 
 

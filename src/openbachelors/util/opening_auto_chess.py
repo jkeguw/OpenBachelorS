@@ -71,7 +71,13 @@ BANNED_BOND_COUNT = 5
 # of them come from the table of the activity, so every piece of the table
 # is given to the player.  The state of a piece is the one of the table: the
 # operator of it, the module of it and the skill of it.
+#
+# The type of a piece tells the client where the piece comes from:
+# Torappu.AutoChessCharType: OWN, BACK_UP, ASSIST_BY_FRIEND, DIY.  A piece of
+# the own lineup of the player is a slot the player fills by hand, so the
+# operator of it is the one the player picked.
 CHESS_TYPE_OWN = 0
+CHESS_TYPE_DIY = 3
 
 
 def _table():
@@ -82,6 +88,7 @@ def _read(node, key, default=None):
     """The value of a key of a table, or the default when it is not there."""
     if node is None:
         return default
+    value = default
     try:
         if key in node:
             value = node[key]
@@ -185,6 +192,10 @@ def chess_squad_rows(timestamp):
     it.  The names of the pieces and the operators of them come from the
     table of the activity, so a private server gives every piece of the
     table to the player.
+
+    The pieces of the own lineup of the player are in the squad as well:
+    the client tells them from the others by their type, and it reads the
+    operator the player picked for them out of the squad.
     """
     version = latest_version(timestamp)
     chess = _read(_version_block(version), "charShopChessDatas", {})
@@ -193,9 +204,27 @@ def chess_squad_rows(timestamp):
         if _read(row, "isHidden", False):
             continue
         if _read(row, "chessType", "") == "DIY":
-            # The pieces of the own squad are the ones the player writes by
-            # hand, and the player holds them in a pool of his own, so they
-            # are not part of the collection of the player.
+            # A piece of the own lineup is a slot the player fills by hand,
+            # so the operator of it is the one the player picked, and the
+            # slot is empty until the player picks one.
+            rows[chess_id] = {
+                "chessId": chess_id,
+                "charId": "",
+                "tmplId": "",
+                "diyBackupChessId": "",
+                "cultivateEffect": "",
+                "currentEquip": "",
+                "skin": "",
+                "type": CHESS_TYPE_DIY,
+                "potentialRank": 0,
+                "skillIndex": 0,
+                "assistInfo": {
+                    "uid": "",
+                    "nickName": "",
+                    "nickNumber": "",
+                    "alias": "",
+                },
+            }
             continue
         rows[chess_id] = {
             "chessId": chess_id,
@@ -223,9 +252,15 @@ def card_pool_ids(timestamp):
 
     The client reads the pool of the cards as the list of the names of the
     chess pieces of the mode, and the table of the activity holds the pieces
-    of every version of the activity.
+    of every version of the activity.  The slots of the own lineup of the
+    player hold no operator until the player picks one, so they are not part
+    of the pool of the cards.
     """
-    return list(chess_squad_rows(timestamp))
+    return [
+        chess_id
+        for chess_id, row in chess_squad_rows(timestamp).items()
+        if row.get("type") != CHESS_TYPE_DIY
+    ]
 
 
 def mode_bond_ids(mode_id, timestamp):
@@ -503,6 +538,7 @@ def sync_section(player_data, timestamp):
                 changed = True
     changed |= _sync_rows(section, "skins", template["skins"], replace=True)
     changed |= _sync_seasons(section, template["seasons"])
+    changed |= apply_diy_pool(player_data)
     changed |= sync_activity(player_data)
     return changed
 
@@ -653,6 +689,61 @@ def diy_pool(player_data):
     return pool_of(player_data, DIY_POOL_KEY)
 
 
+def squad_of(player_data):
+    """The squad of the player, out of the player data.
+
+    The client reads the pieces of the player out of the squad of the season
+    of the activity, so the picks of the player are written into it.
+    """
+    section = _read(player_data, SECTION, {})
+    seasons = _read(section, "seasons", {})
+    season = _read(seasons, ACTIVITY_ID, {})
+    return _read(season, "chessSquad", {})
+
+
+def apply_diy_pool(player_data):
+    """Write the operators the player picked into the squad of the player.
+
+    The client tells a slot of the own lineup of the player from the other
+    pieces by its type and reads the operator the player picked for it out
+    of the squad, so the picks of the player have to be written into the
+    squad and not only into the store of the save.
+    """
+    squad = squad_of(player_data)
+    if not squad:
+        return False
+    changed = False
+    for slot_id, deploy in _items(diy_pool(player_data)):
+        if not isinstance(deploy, dict):
+            continue
+        if slot_id not in squad:
+            continue
+        slot = squad[slot_id]
+        for key, value in (
+            ("charId", str(_read(deploy, "diyChar", "") or "")),
+            ("currentEquip", str(_read(deploy, "currentEquip", "") or "")),
+            ("diyBackupChessId", str(_read(deploy, "origChessId", "") or "")),
+            ("skillIndex", int(_read(deploy, "skillIndex", 0) or 0)),
+        ):
+            if _read(slot, key, None) != value:
+                slot[key] = value
+                changed = True
+    return changed
+
+
+def set_diy_pool(player_data, pool):
+    """Hold the slots of the own lineup the player filled.
+
+    The client sends only the slot it changed, so the slots the player
+    filled before are kept.
+    """
+    stored = dict(diy_pool(player_data))
+    for slot_id, deploy in _items(pool):
+        stored[slot_id] = deploy
+    set_pool(player_data, DIY_POOL_KEY, stored)
+    apply_diy_pool(player_data)
+
+
 def remove_pool_char(player_data, chess_id) -> bool:
     """Take a chess piece out of the pools of the player."""
     removed = False
@@ -667,6 +758,10 @@ def remove_pool_char(player_data, chess_id) -> bool:
         if len(kept) != len(pool):
             set_pool(player_data, key, kept)
             removed = True
+    if removed:
+        # The squad of the player holds the picks of the player, so it is
+        # written again after a piece was taken out.
+        apply_diy_pool(player_data)
     return removed
 
 
