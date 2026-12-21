@@ -94,7 +94,7 @@ def _read_player(reader):
     uid = reader.string()
     nick_name = reader.string()
     reader.string()
-    avatar_type = reader.int32()
+    avatar_type = reader.string()
     avatar_id = reader.string()
     reader.string()
     reader.string()
@@ -160,8 +160,9 @@ def test_the_body_of_the_room_lines_up_with_the_reader_of_the_client():
     players = reader.list(_read_player)
     assert len(players) == 1
     player = players[0]
-    # The avatar of a player is a number and not a name.
-    assert player["avatarType"] == 2
+    # The avatar of a player is the name of the type of it, and the client
+    # turns the name into the enum of its own.
+    assert player["avatarType"] == "ICON"
     assert player["avatarId"] == "avatar_def_10"
     assert player["nickName"] == "Doctor"
     assert player["level"] == 120

@@ -54,14 +54,12 @@ MSG_CHANGE_BOND_GROUP = 829  # MsgAutoChessTeamChangeBondGroupUp
 MSG_CHANGE_BOND_GROUP_RET = 830  # MsgAutoChessTeamChangeBondGroupDn
 
 # Torappu.PlayerAvatarType: NONE, ASSISTANT, ICON, DEFAULT.  The client
-# reads the avatar of a player as a number and not as a name, so the name
-# of the player data is turned into the number of the enum.
-AVATAR_TYPES = {
-    "NONE": 0,
-    "ASSISTANT": 1,
-    "ICON": 2,
-    "DEFAULT": 3,
-}
+# reads the avatar of a player as a name and turns the name into the enum
+# of its own, so the name of the player data is sent as it is.  A name the
+# enum does not know makes the client fail to read the whole state of the
+# room, so an unknown name becomes the name of the default avatar.
+AVATAR_TYPES = ("NONE", "ASSISTANT", "ICON", "DEFAULT")
+DEFAULT_AVATAR_TYPE = "DEFAULT"
 
 
 def _string(value):
@@ -369,9 +367,13 @@ class AutoChessTeamServer:
             _string(value)
             for value in (AutoChessTeamServer._uid_of(team), identity.get("nickName"), identity.get("nickNumber"))
         )
-        # The avatar of a player is a number and not a name: the client reads
-        # it into the enum of the avatar types.
-        body += struct.pack(">i", AVATAR_TYPES.get(str(avatar.get("type", "ICON")), 0))
+        # The avatar of a player is the name of the type of it and not a
+        # number: the client turns the name into the enum of the types of
+        # the avatars.
+        avatar_type = str(avatar.get("type", "ICON")).upper()
+        if avatar_type not in AVATAR_TYPES:
+            avatar_type = DEFAULT_AVATAR_TYPE
+        body += _string(avatar_type)
         body += _string(avatar.get("id", "avatar_def_10"))
         body += _string(identity.get("secretary"))
         body += _string(identity.get("secretarySkinId"))
