@@ -6,8 +6,9 @@ import secrets
 import struct
 import time
 from dataclasses import dataclass, field
+from pathlib import Path
 
-from .opening_auto_chess import banned_bond_groups
+from .opening_auto_chess import banned_bond_units
 
 
 logger = logging.getLogger(__name__)
@@ -15,8 +16,37 @@ logger = logging.getLogger(__name__)
 # keeping even when the server itself runs quietly.
 logger.setLevel(logging.DEBUG)
 
+# The server runs quietly, so the trace of the room goes into a file of its
+# own: the room is the only place where the shape of the messages of the
+# client can be read.
+ROOM_LOG_PATH = Path(__file__).resolve().parents[3] / "tmp" / "auto-chess-room.log"
+
+
+def _attach_room_log():
+    if logger.handlers:
+        return
+    try:
+        ROOM_LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+        handler = logging.FileHandler(ROOM_LOG_PATH, encoding="utf-8")
+    except OSError:
+        return
+    handler.setFormatter(logging.Formatter("%(asctime)s %(message)s"))
+    logger.addHandler(handler)
+
+
+_attach_room_log()
+
 TEAM_HOST = "127.0.0.1"
 TEAM_PORT = 8765
+
+# The length of the countdown the room waits before it starts the battle.
+# The client counts the seconds down on its own, and the room ends the
+# countdown by moving the state of the room to the battle.
+COUNTDOWN_SECONDS = 15
+
+# The time the room gives the player to decide, on the steps that are not
+# the countdown.
+DECIDE_SECONDS = 600
 
 # Values from Torappu.UI.AutoChess.Server.AutoChessTeamState.
 TEAM_BUILDING = 1
@@ -119,6 +149,11 @@ class _Team:
     created_at: int = field(default_factory=lambda: int(time.time()))
     clients: set = field(default_factory=set)
     room_uid: str = ""
+    # The moment the state of the room ends.  The client shows the seconds
+    # that are left of it and waits for them before it goes on.
+    state_end_ts: int = 0
+    # The task that moves the room from the countdown into the battle.
+    battle_task: object = None
 
 
 class AutoChessTeamServer:
@@ -162,6 +197,7 @@ class AutoChessTeamServer:
         server.close()
         await server.wait_closed()
         for team in self._teams.values():
+            self._cancel_battle_start(team)
             for writer in list(team.clients):
                 writer.close()
                 try:
@@ -200,6 +236,7 @@ class AutoChessTeamServer:
             # straight to the screen of the banned bonds.
             team.state = INFO_SHOW
             team.player_state = PLAYER_INFO_NOT_CONFIRM
+        team.state_end_ts = int(time.time()) + DECIDE_SECONDS
         self._teams[team.team_id] = team
         self._token_to_team[team.token] = team
         self._team_id_by_player[team.uid] = team.team_id
@@ -232,8 +269,9 @@ class AutoChessTeamServer:
                 if packet is None:
                     return
                 message_id, body = packet
-                logger.info("auto-chess room <- %d (%d bytes)", message_id, len(body))
-                logger.debug("auto-chess room <- %d %s", message_id, body[:96].hex())
+                logger.info(
+                    "auto-chess room <- %d (%d bytes) %s", message_id, len(body), body.hex()
+                )
                 if message_id == MSG_PROBE:
                     await self._write_packet(writer, MSG_PROBE_RET, body)
                 elif message_id == MSG_JOIN:
@@ -278,17 +316,14 @@ class AutoChessTeamServer:
         if message_id == MSG_READY:
             ready = bool(body[-1]) if body else False
             if ready:
-                team.state = INFO_SHOW
-                team.player_state = PLAYER_INFO_NOT_CONFIRM
+                self._enter_state(team, INFO_SHOW, PLAYER_INFO_NOT_CONFIRM)
             else:
-                team.state = TEAM_BUILDING
-                team.player_state = PLAYER_BUILDING_NOT_READY
+                self._enter_state(team, TEAM_BUILDING, PLAYER_BUILDING_NOT_READY)
             await self._broadcast_status(team)
         elif message_id == MSG_ENEMY_ASSIGN_READY:
             ready = bool(body[-1]) if body else False
             if ready:
-                team.state = STRATEGY_CHOOSE
-                team.player_state = PLAYER_STRATEGY_NOT_CHOOSE
+                self._enter_state(team, STRATEGY_CHOOSE, PLAYER_STRATEGY_NOT_CHOOSE)
             await self._broadcast_status(team)
         elif message_id == MSG_CHOOSE_STRATEGY:
             skip = bool(body[0]) if body else False
@@ -299,40 +334,50 @@ class AutoChessTeamServer:
             # The lineup of the player comes after the strategy: the client
             # goes from the step of the strategy to the step of the own
             # lineup of the player.
-            team.player_state = PLAYER_DIY_NOT_CHOOSE
-            team.state = DIY_CHOOSE
+            self._enter_state(team, DIY_CHOOSE, PLAYER_DIY_NOT_CHOOSE)
             await self._write_packet(writer, MSG_CHOOSE_STRATEGY_RET, self._strategy_body(team))
             await self._broadcast_status(team)
         elif message_id == MSG_CHANGE_BOND_GROUP:
             # The player takes one of the two groups of the banned bonds, the
-            # other group stays banned.
+            # other group stays banned.  A group the room does not have is
+            # ignored: the client looks for the group of the option it holds
+            # by its id, and a group that is not there leaves the client
+            # without any bond at all.
             option = struct.unpack_from(">i", body, 0)[0] if len(body) >= 4 else 0
-            team.option_id = option
-            team.state = STRATEGY_CHOOSE
-            team.player_state = PLAYER_STRATEGY_NOT_CHOOSE
+            if option in self._option_ids(team):
+                team.option_id = option
+            else:
+                logger.info(
+                    "auto-chess room: the group %d is not known, the group %d stays",
+                    option,
+                    team.option_id,
+                )
+            self._enter_state(team, STRATEGY_CHOOSE, PLAYER_STRATEGY_NOT_CHOOSE)
             await self._write_packet(
-                writer, MSG_CHANGE_BOND_GROUP_RET, struct.pack(">i", option)
+                writer, MSG_CHANGE_BOND_GROUP_RET, struct.pack(">i", team.option_id)
             )
             await self._broadcast_status(team)
         elif message_id == MSG_DIY_CHOOSE_READY:
             # The player tells the room which of the operators of his own
             # lineup he brings into the run, and the room tells the pick of
-            # every player to the client.
+            # every player to the client.  The pick is sent back the way it
+            # came in, because the client reads it with a reader of its own.
             team.diy_identifiers = self._read_int_list(body)
-            team.player_state = PLAYER_DIY_CHOSEN
-            team.state = ENTER_BATTLE_COUNT_DOWN
-            await self._write_packet(
-                writer, MSG_DIY_CHOOSE_READY_RET, self._int_list_body(team.diy_identifiers)
+            self._enter_state(
+                team, ENTER_BATTLE_COUNT_DOWN, PLAYER_DIY_CHOSEN, COUNTDOWN_SECONDS
             )
+            await self._write_packet(writer, MSG_DIY_CHOOSE_READY_RET, body)
             await self._broadcast_status(team)
+            # The client goes into the battle when the state of the room says
+            # that the battle is on, so the room moves itself into it when the
+            # countdown is over.
+            self._schedule_battle_start(team)
         elif message_id == MSG_START_MATCH:
             if team.state == ENTER_BATTLE_COUNT_DOWN:
                 # The run begins once the countdown is over.
-                team.state = IN_BATTLE
-                team.player_state = PLAYER_IN_BATTLE
+                self._enter_state(team, IN_BATTLE, PLAYER_IN_BATTLE)
             else:
-                team.state = ENTER_BATTLE_COUNT_DOWN
-                team.player_state = PLAYER_STRATEGY_CHOSEN
+                self._enter_state(team, ENTER_BATTLE_COUNT_DOWN, PLAYER_STRATEGY_CHOSEN)
             await self._broadcast_status(team)
         elif message_id == MSG_TEAM_LEAVE:
             # The client waits for the answer of the server to leave the room,
@@ -341,6 +386,30 @@ class AutoChessTeamServer:
             self.remove_team(team)
         elif message_id == MSG_BACK_TEAM:
             await self._write_packet(writer, MSG_BACK_TEAM, b"")
+
+    def _enter_state(self, team, state, player_state, seconds=DECIDE_SECONDS):
+        """Move the room into a state and give it the time of it."""
+        self._cancel_battle_start(team)
+        team.state = state
+        team.player_state = player_state
+        team.state_end_ts = int(time.time()) + seconds
+
+    def _schedule_battle_start(self, team):
+        self._cancel_battle_start(team)
+        team.battle_task = asyncio.ensure_future(self._battle_start(team))
+
+    def _cancel_battle_start(self, team):
+        task = team.battle_task
+        team.battle_task = None
+        if task is not None and not task.done():
+            task.cancel()
+
+    async def _battle_start(self, team):
+        await asyncio.sleep(COUNTDOWN_SECONDS)
+        if team.state != ENTER_BATTLE_COUNT_DOWN:
+            return
+        self._enter_state(team, IN_BATTLE, PLAYER_IN_BATTLE)
+        await self._broadcast_status(team)
 
     async def _broadcast_status(self, team):
         for writer in list(team.clients):
@@ -354,8 +423,9 @@ class AutoChessTeamServer:
 
     @staticmethod
     async def _write_packet(writer, message_id, body):
-        logger.info("auto-chess room -> %d (%d bytes)", message_id, len(body))
-        logger.debug("auto-chess room -> %d %s", message_id, body[:96].hex())
+        logger.info(
+            "auto-chess room -> %d (%d bytes) %s", message_id, len(body), body.hex()
+        )
         writer.write(struct.pack(">II", len(body), message_id) + body)
         await writer.drain()
 
@@ -381,29 +451,51 @@ class AutoChessTeamServer:
 
     @staticmethod
     def _read_int_list(body):
-        """The numbers of a message, in the shape the client writes them."""
+        """The numbers of a message, in the shape the client writes them.
+
+        The client writes the numbers of the pick of the player either as
+        short or as int, and the length of the message tells which one it
+        is: the numbers take two bytes each or four bytes each.
+        """
         if len(body) < 2:
             return []
         count = struct.unpack_from(">H", body, 0)[0]
-        values = []
-        for index in range(count):
-            offset = 2 + index * 4
-            if offset + 4 > len(body):
-                break
-            values.append(struct.unpack_from(">i", body, offset)[0])
-        return values
+        for width in (2, 4):
+            if len(body) != 2 + count * width:
+                continue
+            if width == 2:
+                return [
+                    struct.unpack_from(">h", body, 2 + index * 2)[0]
+                    for index in range(count)
+                ]
+            return [
+                struct.unpack_from(">i", body, 2 + index * 4)[0]
+                for index in range(count)
+            ]
+        return []
 
     @staticmethod
-    def _int_list_body(values):
-        """The numbers of a message, in the shape the client reads them."""
+    def _short_list_body(values):
+        """The numbers of the state of the room, in the shape the client reads them.
+
+        The client reads the lists of the numbers of the state of the room
+        as short: every number of them takes two bytes, not four.  A number
+        that is written in four bytes shifts everything that follows it, and
+        the client then reads the rest of the state of the room as garbage.
+        """
         body = struct.pack(">H", len(values))
         for value in values:
-            body += struct.pack(">i", value)
+            body += struct.pack(">h", max(-32768, min(32767, int(value))))
         return body
 
     @staticmethod
     def _uid_of(team):
-        """The uid the client uses in the room."""
+        """The uid of the player in the room.
+
+        The client looks for its own player status among the players of the
+        room by the uid it uses in the room, and that uid is the one it
+        sends when it joins the room.
+        """
         return team.room_uid or team.uid
 
     @staticmethod
@@ -443,8 +535,20 @@ class AutoChessTeamServer:
         )
         # The groups of the banned bonds and the DIY identifiers.
         body += AutoChessTeamServer._banned_options_body(team)
-        body += AutoChessTeamServer._int_list_body(team.diy_identifiers)
+        body += AutoChessTeamServer._short_list_body(team.diy_identifiers)
         return body
+
+    @staticmethod
+    def _option_ids(team):
+        """The ids of the groups of the banned bonds the room offers."""
+        return range(len(AutoChessTeamServer._banned_units(team)))
+
+    @staticmethod
+    def _banned_units(team):
+        """The groups of the banned bonds, with the pieces of every bond."""
+        return banned_bond_units(
+            team.mode_id, f"{team.team_id}:{team.mode_id}", int(time.time())
+        )
 
     @staticmethod
     def _banned_options_body(team):
@@ -452,30 +556,33 @@ class AutoChessTeamServer:
 
         The client reads the groups of the banned bonds into a list of the
         options, and every option holds the id of it and the bonds of it.
+        Every bond holds the pieces of it, and the client drops a bond
+        without any piece out of the group, so the pieces are named.
         """
-        groups = banned_bond_groups(
-            team.mode_id, f"{team.team_id}:{team.mode_id}", int(time.time())
-        )
+        groups = AutoChessTeamServer._banned_units(team)
         body = struct.pack(">H", len(groups))
         for option_id, bonds in enumerate(groups):
             body += struct.pack(">b", option_id)
             body += struct.pack(">H", len(bonds))
-            for bond_id in bonds:
+            for bond_id, chess_ids in bonds:
                 body += _string(bond_id)
-                # The pieces of the chess that the bond touches.
-                body += struct.pack(">H", 0)
+                # The pieces of the chess that the bond touches.  The client
+                # reads the numbers of the pieces as short.
+                body += struct.pack(">H", len(chess_ids))
+                for chess_id in chess_ids:
+                    body += struct.pack(">h", chess_id)
         return body
 
     @classmethod
     def _status_body(cls, team):
         # AutoChessTeamStatus.Read places matchFlag before modeRange.
         uid = cls._uid_of(team)
-        body = struct.pack(">qb?b", int(time.time()) + 600, team.state, False, 0)
+        body = struct.pack(">qb?b", team.state_end_ts, team.state, False, 0)
         body += _string(team.mode_id) + _string(uid)
         body += struct.pack(">H", 0) + _string("boss_1")
         body += struct.pack(">H", 1) + cls._player_body(team)
         body += _string("") * 3
-        body += struct.pack(">q?", int(time.time()) + 600, True)
+        body += struct.pack(">q?", team.state_end_ts, True)
         body += _string(uid) + struct.pack(">H", 1)
         body += _string(uid) + _string(team.strategy) + struct.pack(">i", 0)
         body += _string("act3autochess_m02")
