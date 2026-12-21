@@ -328,6 +328,30 @@ def band_unlock_rows():
     return {band_id: BAND_UNLOCKED for band_id in band_ids()}
 
 
+def band_progress_rows(timestamp):
+    """The state of every band in the season of the activity.
+
+    The client reads the bands of a season into a dictionary of its own, and
+    every entry of it holds the number of the games the player finished with
+    the band and the progress of the band.  The client looks a band up in
+    this dictionary before it offers the band to the player, so a season
+    without a band leaves the page of the choice of the band empty.
+
+    The number of the games a band needs comes from the block of the version
+    of the activity, so every band of the table is given to the player with
+    the number of the games it needs.
+    """
+    block = _version_block(latest_version(timestamp))
+    rows = {}
+    for band_id, row in _items(_read(block, "bandDataListDict", {})):
+        count = int(_read(row, "victorCount", 0) or 0)
+        rows[band_id] = {
+            "progress": {"value": count, "target": count},
+            "passCnt": count,
+        }
+    return rows
+
+
 def skin_rows():
     """Every skin of the activity, in the shape the client reads it.
 
@@ -386,7 +410,7 @@ def season_data(timestamp):
         "versionId": latest_version(timestamp),
         "chessSquad": chess_squad_rows(timestamp),
         "mode": mode_rows(),
-        "band": {},
+        "band": band_progress_rows(timestamp),
         "protectTs": 0,
         "trophyNum": 0,
         "team": {"teamId": "", "serverAddress": "", "serverToken": ""},
@@ -547,8 +571,8 @@ def _sync_seasons(section, rows):
     activity, so the seasons of an earlier build, which were held under the
     name of the version, are taken away.  A season the client reads keeps
     what the player did and gains the parts an earlier build left out; the
-    version and the modes of a season come from the table of the activity, so
-    they are written every time.
+    version, the modes and the bands of a season come from the table of the
+    activity, so they are written every time.
     """
     if "seasons" not in section:
         section["seasons"] = rows
@@ -588,7 +612,7 @@ def _sync_seasons(section, rows):
                 # with it.
                 squad[chess_id] = deepcopy(slot)
                 changed = True
-        for key in ("versionId", "mode"):
+        for key in ("versionId", "mode", "band"):
             if held[season_id][key] != row[key]:
                 held[season_id][key] = row[key]
                 changed = True
