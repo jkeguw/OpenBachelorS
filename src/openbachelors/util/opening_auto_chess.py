@@ -62,7 +62,7 @@ BAND_UNLOCKED = 1
 VOICE_LANG_NONE = 0
 
 # The number of the bonds that are banned in a run.  The official server
-# bans five of the bonds of the mode and splits them into two groups.
+# bans five of the core bonds and five of the extra bonds in every group.
 BANNED_BOND_COUNT = 5
 
 # A non-empty squad is required before the client builds the deploy card pool.
@@ -263,30 +263,89 @@ def card_pool_ids(timestamp):
     ]
 
 
-def mode_bond_ids(mode_id, timestamp):
-    """The names of the bonds a mode uses, in the order of the table."""
+def _is_core_bond(row):
+    """Whether a bond of the table is a core bond.
+
+    The core bonds are the bonds of the races of the operators: they need
+    three operators of one race to be active, while the extra bonds need
+    two of them or one.  The bond of the investor needs three operators as
+    well, but it is not one of the races, and it is not in the pool of the
+    bonds of a run.
+    """
+    return _read(row, "activeCount", 0) == 3 and _read(row, "weight", 0) > 0
+
+
+def mode_bond_rows(mode_id, timestamp):
+    """The bonds of a mode, with their rows of the table, in the order of it.
+
+    The order of the table is the order of the numbers of the bonds, and the
+    core bonds come before the extra ones in it.
+    """
     block = _version_block(latest_version(timestamp))
     modes = _read(block, "modeDataDict", {})
     row = _read(modes, mode_id, {})
-    bonds = _read(row, "activeBondIdList", [])
-    return [str(bond) for bond in _rows(bonds)]
+    table = _read(block, "bondInfoDict", {})
+    rows = [(str(bond), _read(table, bond, {})) for bond in _rows(_read(row, "activeBondIdList", []))]
+    rows.sort(key=lambda item: _read(item[1], "identifier", 0))
+    return rows
 
 
 def banned_bond_groups(mode_id, seed, timestamp):
     """The two groups of the bonds that are banned in a run.
 
-    The official server bans five of the bonds of the mode and splits them
-    into two groups, and the player takes one of the groups, so the other
-    one stays banned.  A private server bans the same number of bonds, and
-    the seed keeps the groups of a run the same while it goes on.
+    The bonds of a mode come in two kinds: the core bonds are the bonds of
+    the races of the operators, and the other bonds are the extra ones.  The
+    official server bans five of the core bonds and five of the extra bonds
+    in every group, and the player takes one of the two groups, so the bonds
+    of the other group stay banned.  A private server bans the same number
+    of bonds, and the seed keeps the groups of a run the same while it goes
+    on.
     """
-    bonds = mode_bond_ids(mode_id, timestamp)
-    if len(bonds) > BANNED_BOND_COUNT:
-        picked = random.Random(seed).sample(bonds, BANNED_BOND_COUNT)
-    else:
-        picked = list(bonds)
-    middle = (len(picked) + 1) // 2
-    return [picked[:middle], picked[middle:]]
+    rows = mode_bond_rows(mode_id, timestamp)
+    # A bond that cannot be picked is never banned, and the client drops a
+    # bond without any piece out of the group of the bonds of it.
+    rows = [(bond, row) for bond, row in rows if not _read(row, "noSelect", False)]
+    core = [bond for bond, row in rows if _is_core_bond(row)]
+    extra = [bond for bond, row in rows if not _is_core_bond(row)]
+    picker = random.Random(seed)
+    core_picked = picker.sample(core, min(len(core), 2 * BANNED_BOND_COUNT))
+    extra_picked = picker.sample(extra, min(len(extra), 2 * BANNED_BOND_COUNT))
+    groups = []
+    for index in range(2):
+        start = index * BANNED_BOND_COUNT
+        groups.append(
+            core_picked[start : start + BANNED_BOND_COUNT]
+            + extra_picked[start : start + BANNED_BOND_COUNT]
+        )
+    return groups
+
+
+def bond_chess_ids(bond_id, timestamp):
+    """The numbers of the chess pieces a bond touches.
+
+    The client reads the pieces of a bond as numbers, and the number of a
+    piece is the identifier of it among the pieces of the activity.  A bond
+    without any piece is not read by the client at all: it drops the bond
+    out of the group of the bonds, so a bond that is banned has to name the
+    pieces of it.
+    """
+    block = _version_block(latest_version(timestamp))
+    row = _read(_read(block, "bondInfoDict", {}), bond_id, {})
+    pieces = _read(block, "charChessDataDict", {})
+    numbers = []
+    for piece in _rows(_read(row, "chessIdList", [])):
+        number = _read(_read(pieces, piece, {}), "identifier")
+        if number is not None:
+            numbers.append(int(number))
+    return numbers
+
+
+def banned_bond_units(mode_id, seed, timestamp):
+    """The groups of the banned bonds, with the pieces of every bond."""
+    return [
+        [(bond, bond_chess_ids(bond, timestamp)) for bond in group]
+        for group in banned_bond_groups(mode_id, seed, timestamp)
+    ]
 
 
 def pool_changes(timestamp):
