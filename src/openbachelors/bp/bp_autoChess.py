@@ -75,6 +75,14 @@ def _mode_of(payload):
     return modes[0] if modes else ""
 
 
+def _player_uid(player_data):
+    """The uid of the player, which the status of the player data carries."""
+    try:
+        return str(player_data["status"]["uid"])
+    except (KeyError, TypeError):
+        return "123456789"
+
+
 def _settle_data(player_data, timestamp):
     """The record of a finished run, in the shape the client reads it."""
     run = run_of(player_data) or {}
@@ -339,7 +347,7 @@ async def auto_chess_join_team(player_data, request: Request):
     payload = await _payload(request)
     service = getattr(request.app.state, "auto_chess_team_service", None)
     team = service.find_team(payload.get("teamId")) if service is not None else None
-    if team is None or team.uid != str(player_data["uid"]):
+    if team is None or team.uid != _player_uid(player_data):
         return {"result": RESULT_OK, "team": _team_info()}
     return {"result": RESULT_OK, "team": service.team_info(team)}
 
@@ -349,7 +357,7 @@ async def auto_chess_join_team(player_data, request: Request):
 async def auto_chess_query_match(player_data, request: Request):
     await _payload(request)
     service = getattr(request.app.state, "auto_chess_team_service", None)
-    team = service.find_player_team(player_data["uid"]) if service is not None else None
+    team = service.find_player_team(_player_uid(player_data)) if service is not None else None
     info = service.team_info(team) if team is not None else _team_info()
     return {"result": RESULT_OK, "team": info}
 

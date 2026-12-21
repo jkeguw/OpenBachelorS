@@ -9,6 +9,9 @@ from dataclasses import dataclass, field
 
 
 logger = logging.getLogger(__name__)
+# The room protocol is spoken by the client only, so the trace of it is worth
+# keeping even when the server itself runs quietly.
+logger.setLevel(logging.DEBUG)
 
 TEAM_HOST = "127.0.0.1"
 TEAM_PORT = 8765
@@ -71,6 +74,7 @@ class _Team:
     strategy: str = ""
     created_at: int = field(default_factory=lambda: int(time.time()))
     clients: set = field(default_factory=set)
+    room_uid: str = ""
 
 
 class AutoChessTeamServer:
@@ -125,16 +129,19 @@ class AutoChessTeamServer:
         self._team_id_by_player.clear()
 
     def create_team(self, player_data, mode_id):
-        uid = str(_field(player_data, "uid", "123456789"))
+        status = _field(player_data, "status", {})
+        if not isinstance(status, dict):
+            status = {}
+        uid = str(status.get("uid") or "123456789")
         identity = {
             "uid": uid,
-            "nickName": str(_field(player_data, "nickName", "博士")),
-            "nickNumber": str(_field(player_data, "nickNumber", "0000")),
-            "level": int(_field(player_data, "level", 1) or 1),
-            "avatar": _plain(_field(player_data, "avatar", {})) or {},
-            "secretary": str(_field(player_data, "secretary", "")),
-            "secretarySkinId": str(_field(player_data, "secretarySkinId", "")),
-            "secretarySkinSp": bool(_field(player_data, "secretarySkinSp", False)),
+            "nickName": str(status.get("nickName") or "博士"),
+            "nickNumber": str(status.get("nickNumber") or "0000"),
+            "level": int(status.get("level") or 1),
+            "avatar": _plain(status.get("avatar")) or {},
+            "secretary": str(status.get("secretary") or ""),
+            "secretarySkinId": str(status.get("secretarySkinId") or ""),
+            "secretarySkinSp": bool(status.get("secretarySkinSp", False)),
             "nameCardSkinId": _name_card_skin(player_data),
         }
         team = _Team(
@@ -176,6 +183,8 @@ class AutoChessTeamServer:
                 if packet is None:
                     return
                 message_id, body = packet
+                logger.info("auto-chess room <- %d (%d bytes)", message_id, len(body))
+                logger.debug("auto-chess room <- %d %s", message_id, body[:96].hex())
                 if message_id == 1:
                     await self._write_packet(writer, 2, body)
                 elif message_id == 5:
@@ -183,13 +192,18 @@ class AutoChessTeamServer:
                     team_id, offset = self._read_string(body, offset)
                     token, _ = self._read_string(body, offset)
                     team = self._token_to_team.get(token) or self._teams.get(team_id)
-                    if team is None or team.uid != uid:
+                    if team is None:
                         await self._write_packet(
                             writer,
                             6,
                             struct.pack(">qi", int(time.time()), 1) + _string(""),
                         )
                         return
+                    # The client joins the room with the uid it uses in the
+                    # room, which is not the uid of the account, so the token
+                    # of the room is the proof of the join.  The uid of the
+                    # client is the one the room answers with.
+                    team.room_uid = uid
                     team.clients.add(writer)
                     await self._write_packet(
                         writer,
@@ -255,6 +269,8 @@ class AutoChessTeamServer:
 
     @staticmethod
     async def _write_packet(writer, message_id, body):
+        logger.info("auto-chess room -> %d (%d bytes)", message_id, len(body))
+        logger.debug("auto-chess room -> %d %s", message_id, body[:96].hex())
         writer.write(struct.pack(">II", len(body), message_id) + body)
         await writer.drain()
 
@@ -279,12 +295,17 @@ class AutoChessTeamServer:
         return body[start:end].decode("utf-8"), end
 
     @staticmethod
+    def _uid_of(team):
+        """The uid the client uses in the room."""
+        return team.room_uid or team.uid
+
+    @staticmethod
     def _player_body(team):
         identity = team.identity
         avatar = identity.get("avatar") or {}
         body = b"".join(
-            _string(identity.get(key))
-            for key in ("uid", "nickName", "nickNumber")
+            _string(value)
+            for value in (AutoChessTeamServer._uid_of(team), identity.get("nickName"), identity.get("nickNumber"))
         )
         body += _string(avatar.get("type", "ICON"))
         body += _string(avatar.get("id", "avatar_def_10"))
@@ -314,20 +335,22 @@ class AutoChessTeamServer:
     @classmethod
     def _status_body(cls, team):
         # AutoChessTeamStatus.Read places matchFlag before modeRange.
+        uid = cls._uid_of(team)
         body = struct.pack(">qb?b", int(time.time()) + 600, team.state, False, 0)
-        body += _string(team.mode_id) + _string(team.uid)
+        body += _string(team.mode_id) + _string(uid)
         body += struct.pack(">H", 0) + _string("boss_1")
         body += struct.pack(">H", 1) + cls._player_body(team)
         body += _string("") * 3
         body += struct.pack(">q?", int(time.time()) + 600, True)
-        body += _string(team.uid) + struct.pack(">H", 1)
-        body += _string(team.uid) + _string(team.strategy) + struct.pack(">i", 0)
+        body += _string(uid) + struct.pack(">H", 1)
+        body += _string(uid) + _string(team.strategy) + struct.pack(">i", 0)
         body += _string("act3autochess_m02")
         return body
 
-    @staticmethod
-    def _strategy_body(team):
+    @classmethod
+    def _strategy_body(cls, team):
+        uid = cls._uid_of(team)
         body = struct.pack(">q?", int(time.time()) + 600, True)
-        body += _string(team.uid) + struct.pack(">H", 1)
-        body += _string(team.uid) + _string(team.strategy) + struct.pack(">i", 0)
+        body += _string(uid) + struct.pack(">H", 1)
+        body += _string(uid) + _string(team.strategy) + struct.pack(">i", 0)
         return body
