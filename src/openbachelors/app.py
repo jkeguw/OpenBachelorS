@@ -1,5 +1,6 @@
 import sys
 import asyncio
+import logging
 
 if sys.platform == "win32":
     asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
@@ -8,6 +9,8 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Request
 import uvicorn
+
+logger = logging.getLogger(__name__)
 
 from .bp import (
     bp_account,
@@ -81,6 +84,7 @@ from .const.filepath import CONFIG_JSON
 from .bp.bp_resource_jobs import create_resource_jobs_router
 from .util.const_json_loader import const_json_loader
 from .util import lan_admin
+from .util.auto_chess_battle import AutoChessBattleServer
 from .util.auto_chess_team import AutoChessTeamServer
 from .util.db_manager import get_db_conn_or_pool, IS_DB_READY, clear_db_pool
 from .util.helper import get_httpx_client, is_android, is_app_frozen
@@ -103,7 +107,15 @@ async def lifespan(app: FastAPI):
 
     embedded = getattr(app.state, "obc_embedded_runtime", False)
     runtime = None
-    auto_chess_team_service = AutoChessTeamServer()
+    auto_chess_battle_service = AutoChessBattleServer()
+    try:
+        await auto_chess_battle_service.start()
+    except OSError:
+        logger.warning("The battle service of the auto-chess does not run")
+    app.state.auto_chess_battle_service = auto_chess_battle_service
+    auto_chess_team_service = AutoChessTeamServer(
+        battle_address=auto_chess_battle_service.address
+    )
     try:
         await auto_chess_team_service.start()
         app.state.auto_chess_team_service = auto_chess_team_service
@@ -126,6 +138,7 @@ async def lifespan(app: FastAPI):
     finally:
         await lan_admin.close_listener()
         await auto_chess_team_service.close()
+        await auto_chess_battle_service.close()
         if embedded:
             clear_embedded_startup(app)
         try:

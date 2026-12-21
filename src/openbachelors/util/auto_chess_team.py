@@ -159,10 +159,14 @@ class _Team:
 class AutoChessTeamServer:
     """Serve the room handshake required before a solo match starts."""
 
-    def __init__(self, host=TEAM_HOST, port=TEAM_PORT):
+    def __init__(self, host=TEAM_HOST, port=TEAM_PORT, battle_address=""):
         self.host = host
         self.requested_port = int(port)
         self.port = int(port)
+        # The address of the scene the client enters when the run begins.
+        # The client reads it out of the state of the room and opens a socket
+        # to it, so it is written as "host:port".
+        self.battle_address = str(battle_address or "")
         self._server = None
         self._teams = {}
         self._token_to_team = {}
@@ -573,15 +577,29 @@ class AutoChessTeamServer:
                     body += struct.pack(">h", chess_id)
         return body
 
-    @classmethod
-    def _status_body(cls, team):
+    def _scene_body(self, team):
+        """The scene the client enters when the run begins.
+
+        The scene is read as three strings: the id of the scene, the address
+        of the server of it and the token of the player on it.  The client
+        splits the address on a colon and takes the host out of the first
+        part and the port out of the second one, so the address is written
+        as "host:port".
+        """
+        return (
+            _string(team.team_id)
+            + _string(self.battle_address)
+            + _string(team.token)
+        )
+
+    def _status_body(self, team):
         # AutoChessTeamStatus.Read places matchFlag before modeRange.
-        uid = cls._uid_of(team)
+        uid = self._uid_of(team)
         body = struct.pack(">qb?b", team.state_end_ts, team.state, False, 0)
         body += _string(team.mode_id) + _string(uid)
         body += struct.pack(">H", 0) + _string("boss_1")
-        body += struct.pack(">H", 1) + cls._player_body(team)
-        body += _string("") * 3
+        body += struct.pack(">H", 1) + self._player_body(team)
+        body += self._scene_body(team)
         body += struct.pack(">q?", team.state_end_ts, True)
         body += _string(uid) + struct.pack(">H", 1)
         body += _string(uid) + _string(team.strategy) + struct.pack(">i", 0)
