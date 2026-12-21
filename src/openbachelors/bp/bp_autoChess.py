@@ -16,10 +16,10 @@ from ..util.opening_auto_chess import (
     RESULT_NO_SCENE_INFO,
     RESULT_OK,
     battle_info,
-    chess_pool,
     clear_run,
     diy_pool,
     mode_ids,
+    pool_changes,
     remove_pool_char,
     run_of,
     set_pool,
@@ -109,7 +109,7 @@ async def auto_chess_sync_info(player_data, request: Request):
     timestamp = int(faketime())
     sync_section(player_data, timestamp)
     return {
-        "changed": _cards(chess_pool(player_data)),
+        "changed": pool_changes(player_data, timestamp),
         "diyChanged": _cards(diy_pool(player_data)),
         "battleInfo": battle_info(player_data, timestamp),
     }

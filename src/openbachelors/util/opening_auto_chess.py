@@ -10,6 +10,8 @@ of the activity in ``activity_table.json``.  The state of a run is not part of
 the section: it changes while the player plays, so it is kept in the extra
 store of the save instead.
 """
+from copy import deepcopy
+
 from ..const.filepath import ACTIVITY_TABLE
 from .const_json_loader import const_json_loader
 
@@ -37,6 +39,9 @@ POOL_KEY = "autoChessPool"
 DIY_POOL_KEY = "autoChessDiyPool"
 SKIN_VOICE_KEY = "autoChessSkinVoices"
 
+# The names of the chess pieces the player was told about the last time.
+REPORTED_POOL_KEY = "autoChessReportedPool"
+
 # Torappu.ActAutoChessGameStatus: NO_GAME, IN_GAMING, SETTLE.
 GAME_NO_GAME = 0
 GAME_IN_GAMING = 1
@@ -56,40 +61,12 @@ BAND_UNLOCKED = 1
 VOICE_LANG_NONE = 0
 
 # A non-empty squad is required before the client builds the deploy card pool.
-# This is a real normal chess row from the bundled client activity table.
-# Normal rows are read from that table directly; the squad entry only opens
-# the player's collection for the deploy page.
-DEFAULT_CHESS_SQUAD = {
-    "chess_char_6_20_a": {
-        "chessId": "chess_char_6_20_a",
-        "charId": "char_485_pallas",
-        "tmplId": "",
-        "diyBackupChessId": "",
-        "cultivateEffect": "",
-        "currentEquip": "uniequip_002_pallas",
-        "skin": "",
-        "type": 0,
-        "potentialRank": 0,
-        "skillIndex": 2,
-        "assistInfo": {
-            "uid": "",
-            "nickName": "",
-            "nickNumber": "",
-            "alias": "",
-        },
-    }
-}
-
-
-def default_chess_squad():
-    """A fresh copy of the starter chess row for a player's season."""
-    return {
-        chess_id: {
-            **slot,
-            "assistInfo": slot["assistInfo"].copy(),
-        }
-        for chess_id, slot in DEFAULT_CHESS_SQUAD.items()
-    }
+# The squad of the player is the collection of the chess pieces the player
+# brings into the simulation, and the names of the pieces and the operators
+# of them come from the table of the activity, so every piece of the table
+# is given to the player.  The state of a piece is the one of the table: the
+# operator of it, the module of it and the skill of it.
+CHESS_TYPE_OWN = 0
 
 
 def _table():
@@ -115,6 +92,15 @@ def _rows(node):
     if node is None:
         return []
     return [value for _, value in node]
+
+
+def _items(node):
+    """The entries of a table of the activity, as pairs."""
+    if node is None:
+        return []
+    if isinstance(node, dict):
+        return list(node.items())
+    return [(key, value) for key, value in node]
 
 
 def version_rows():
@@ -163,6 +149,94 @@ def latest_version(timestamp):
     if displayed and displayed == open_version:
         return displayed
     return open_version or displayed
+
+
+def _version_block(version):
+    """The block of the activity of a version of the garrison protocol.
+
+    The chess pieces of the mode are not part of the data of the mode but of
+    the block of the version of the activity, so they are read from there.
+    """
+    table = const_json_loader[ACTIVITY_TABLE]
+    if "activity" not in table:
+        return {}
+    activity = table["activity"]
+    if "AUTOCHESS" not in activity:
+        return {}
+    groups = activity["AUTOCHESS"]
+    if ACTIVITY_ID not in groups:
+        return {}
+    versions = groups[ACTIVITY_ID]
+    if version not in versions:
+        return {}
+    return versions[version]
+
+
+def chess_squad_rows(timestamp):
+    """The chess pieces of the player, in the shape the client reads.
+
+    The client reads the pieces of the player into its own class, which
+    holds the piece, the operator of it, the module of it and the skill of
+    it.  The names of the pieces and the operators of them come from the
+    table of the activity, so a private server gives every piece of the
+    table to the player.
+    """
+    version = latest_version(timestamp)
+    chess = _read(_version_block(version), "charShopChessDatas", {})
+    rows = {}
+    for chess_id, row in _items(chess):
+        if _read(row, "isHidden", False):
+            continue
+        if _read(row, "chessType", "") == "DIY":
+            # The pieces of the own squad are the ones the player writes by
+            # hand, and the player holds them in a pool of his own, so they
+            # are not part of the collection of the player.
+            continue
+        rows[chess_id] = {
+            "chessId": chess_id,
+            "charId": _read(row, "charId", ""),
+            "tmplId": _read(row, "tmplId", ""),
+            "diyBackupChessId": "",
+            "cultivateEffect": "",
+            "currentEquip": _read(row, "defaultUniEquipId", ""),
+            "skin": "",
+            "type": CHESS_TYPE_OWN,
+            "potentialRank": 0,
+            "skillIndex": _read(row, "defaultSkillIndex", 0),
+            "assistInfo": {
+                "uid": "",
+                "nickName": "",
+                "nickNumber": "",
+                "alias": "",
+            },
+        }
+    return rows
+
+
+def card_pool_ids(timestamp):
+    """The names of the chess pieces the player can bring into the simulation.
+
+    The client reads the pool of the cards as the list of the names of the
+    chess pieces of the mode, and the table of the activity holds the pieces
+    of every version of the activity.
+    """
+    return list(chess_squad_rows(timestamp))
+
+
+def pool_changes(player_data, timestamp):
+    """The chess pieces the player did not hear about the last time.
+
+    The client shows the pieces that changed on the page of the activity, so
+    a private server tells the player about the pieces it gives once and
+    stays quiet afterwards.
+    """
+    ids = card_pool_ids(timestamp)
+    store = _store(player_data)
+    reported = store.get(REPORTED_POOL_KEY)
+    reported = set(reported) if isinstance(reported, list) else set()
+    changed = [chess_id for chess_id in ids if chess_id not in reported]
+    store[REPORTED_POOL_KEY] = list(ids)
+    return changed
 
 
 def activity_id(timestamp):
@@ -247,7 +321,7 @@ def season_data(timestamp):
     """
     return {
         "versionId": latest_version(timestamp),
-        "chessSquad": default_chess_squad(),
+        "chessSquad": chess_squad_rows(timestamp),
         "mode": mode_rows(),
         "band": {},
         "protectTs": 0,
@@ -417,7 +491,7 @@ def _sync_seasons(section, rows):
         return True
     held = section["seasons"]
     changed = False
-    for season_id, _value in list(held):
+    for season_id, _value in _items(held):
         if season_id not in rows:
             del held[season_id]
             changed = True
@@ -443,9 +517,12 @@ def _sync_seasons(section, rows):
             held[season_id]["chessSquad"] = {}
             changed = True
         squad = held[season_id]["chessSquad"]
-        for chess_id, slot in default_chess_squad().items():
+        for chess_id, slot in (row.get("chessSquad") or {}).items():
             if chess_id not in squad:
-                squad[chess_id] = slot
+                # The pieces of the table are given to the player, and a
+                # piece the player already has keeps what the player did
+                # with it.
+                squad[chess_id] = deepcopy(slot)
                 changed = True
         for key in ("versionId", "mode"):
             if held[season_id][key] != row[key]:
