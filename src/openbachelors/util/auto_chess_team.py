@@ -1,6 +1,7 @@
 """Local single-player room service for the auto-chess client protocol."""
 
 import asyncio
+import json
 import logging
 import secrets
 import struct
@@ -20,6 +21,12 @@ logger.setLevel(logging.DEBUG)
 # own: the room is the only place where the shape of the messages of the
 # client can be read.
 ROOM_LOG_PATH = Path(__file__).resolve().parents[3] / "tmp" / "auto-chess-room.log"
+
+# The rooms of the auto-chess live in the memory of the server, but the client
+# holds on to the room it joined and joins it again after the server comes
+# back.  The rooms are written down here, so the client finds its room again
+# after a restart of the server instead of being told that the room is gone.
+ROOM_STATE_PATH = Path(__file__).resolve().parents[3] / "tmp" / "auto-chess-teams.json"
 
 
 def _attach_room_log():
@@ -192,6 +199,7 @@ class AutoChessTeamServer:
             )
             self._server = await asyncio.start_server(self._handle_client, self.host, 0)
         self.port = self._server.sockets[0].getsockname()[1]
+        self._restore_rooms()
         logger.info("Auto-chess team service listening on %s", self.address)
 
     async def close(self):
@@ -244,7 +252,78 @@ class AutoChessTeamServer:
         self._teams[team.team_id] = team
         self._token_to_team[team.token] = team
         self._team_id_by_player[team.uid] = team.team_id
+        self._save_rooms()
         return team
+
+    def _restore_rooms(self):
+        """Bring the rooms of the last run of the server back.
+
+        The client joins the room it is in again after the server comes back,
+        so a room that is not written down would be lost to the client.
+        """
+        try:
+            records = json.loads(ROOM_STATE_PATH.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return
+        if not isinstance(records, list):
+            return
+        for record in records:
+            if not isinstance(record, dict):
+                continue
+            try:
+                team = _Team(
+                    team_id=str(record["team_id"]),
+                    token=str(record["token"]),
+                    uid=str(record["uid"]),
+                    mode_id=str(record["mode_id"]),
+                    identity=dict(record.get("identity") or {}),
+                    state=int(record.get("state", INFO_SHOW)),
+                    player_state=int(record.get("player_state", PLAYER_INFO_NOT_CONFIRM)),
+                    strategy=str(record.get("strategy") or ""),
+                    option_id=int(record.get("option_id", 0)),
+                    diy_identifiers=list(record.get("diy_identifiers") or []),
+                    created_at=int(record.get("created_at", 0)) or int(time.time()),
+                )
+            except (KeyError, TypeError, ValueError):
+                continue
+            if team.state == ENTER_BATTLE_COUNT_DOWN:
+                # The countdown of the room starts again with the client that
+                # joins it, so the run begins either way.
+                team.state_end_ts = int(time.time()) + COUNTDOWN_SECONDS
+            else:
+                team.state_end_ts = int(time.time()) + DECIDE_SECONDS
+            self._teams[team.team_id] = team
+            self._token_to_team[team.token] = team
+            self._team_id_by_player[team.uid] = team.team_id
+        if self._teams:
+            logger.info("Auto-chess: %d rooms came back", len(self._teams))
+
+    def _save_rooms(self):
+        """Write the rooms of the auto-chess down, so they outlive the server."""
+        records = []
+        for team in self._teams.values():
+            records.append(
+                {
+                    "team_id": team.team_id,
+                    "token": team.token,
+                    "uid": team.uid,
+                    "mode_id": team.mode_id,
+                    "identity": team.identity,
+                    "state": team.state,
+                    "player_state": team.player_state,
+                    "strategy": team.strategy,
+                    "option_id": team.option_id,
+                    "diy_identifiers": list(team.diy_identifiers),
+                    "created_at": team.created_at,
+                }
+            )
+        try:
+            ROOM_STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
+            ROOM_STATE_PATH.write_text(
+                json.dumps(records, ensure_ascii=False, indent=1), encoding="utf-8"
+            )
+        except OSError:
+            logger.warning("The rooms of the auto-chess could not be written down")
 
     def find_team(self, team_id):
         return self._teams.get(str(team_id))
@@ -257,6 +336,7 @@ class AutoChessTeamServer:
         self._token_to_team.pop(team.token, None)
         if self._team_id_by_player.get(team.uid) == team.team_id:
             self._team_id_by_player.pop(team.uid, None)
+        self._save_rooms()
 
     def team_info(self, team):
         return {
@@ -303,6 +383,11 @@ class AutoChessTeamServer:
                         struct.pack(">qi", int(time.time()), 0) + _string(""),
                     )
                     await self._send_status(writer, team)
+                    if team.state == ENTER_BATTLE_COUNT_DOWN:
+                        # The room was in the countdown when the server was
+                        # restarted, so the run begins with the client that
+                        # joins it now.
+                        self._schedule_battle_start(team)
                 elif team is not None:
                     await self._handle_team_message(team, writer, message_id, body)
         except (ConnectionError, OSError, asyncio.IncompleteReadError) as error:
@@ -397,6 +482,7 @@ class AutoChessTeamServer:
         team.state = state
         team.player_state = player_state
         team.state_end_ts = int(time.time()) + seconds
+        self._save_rooms()
 
     def _schedule_battle_start(self, team):
         self._cancel_battle_start(team)
@@ -409,7 +495,11 @@ class AutoChessTeamServer:
             task.cancel()
 
     async def _battle_start(self, team):
-        await asyncio.sleep(COUNTDOWN_SECONDS)
+        # The countdown of the room ends at the moment it was given, so the
+        # wait is the time that is left of it and not a fixed one.
+        wait = team.state_end_ts - int(time.time())
+        if wait > 0:
+            await asyncio.sleep(wait)
         if team.state != ENTER_BATTLE_COUNT_DOWN:
             return
         self._enter_state(team, IN_BATTLE, PLAYER_IN_BATTLE)
