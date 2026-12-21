@@ -21,6 +21,7 @@ TEAM_BUILDING = 1
 INFO_SHOW = 5
 STRATEGY_CHOOSE = 6
 ENTER_BATTLE_COUNT_DOWN = 7
+DIY_CHOOSE = 10
 
 # Values from Torappu.UI.AutoChess.Server.AutoChessPlayerState.
 PLAYER_BUILDING_NOT_READY = 0
@@ -28,6 +29,27 @@ PLAYER_BUILDING_READY = 1
 PLAYER_INFO_NOT_CONFIRM = 5
 PLAYER_STRATEGY_NOT_CHOOSE = 7
 PLAYER_STRATEGY_CHOSEN = 8
+PLAYER_DIY_NOT_CHOOSE = 11
+
+# The ids of the messages of the room protocol.  Every message class of the
+# client writes its own id into the base class, so the ids are read out of the
+# constructors of the classes of the client.
+MSG_PROBE = 1
+MSG_PROBE_RET = 2
+MSG_JOIN = 5
+MSG_JOIN_RET = 6
+MSG_TEAM_LEAVE = 603  # TeamLeave
+MSG_TEAM_LEAVE_RET = 604  # TeamLeaveRet
+MSG_STATUS = 802  # MsgAutoChessTeamStatusDn
+MSG_PLAYER_STATE = 804  # AutoChessTeamPlayerStateDn
+MSG_READY = 805  # AutoChessTeamReadyInRoomUp
+MSG_ENEMY_ASSIGN_READY = 807  # AutoChessTeamEnemyAssignReadyUp
+MSG_CHOOSE_STRATEGY = 809  # AutoChessTeamChooseStrategyUp
+MSG_CHOOSE_STRATEGY_RET = 810  # AutoChessTeamChooseStrategyDn
+MSG_START_MATCH = 813  # AutoChessTeamStartMatchUp
+MSG_BACK_TEAM = 815  # BackTeamUp
+MSG_CHANGE_BOND_GROUP = 829  # MsgAutoChessTeamChangeBondGroupUp
+MSG_CHANGE_BOND_GROUP_RET = 830  # MsgAutoChessTeamChangeBondGroupDn
 
 
 def _string(value):
@@ -60,6 +82,11 @@ def _name_card_skin(player_data):
         return str(_plain(skin["selected"]) or "")
     except (KeyError, TypeError):
         return ""
+
+
+def _is_solo(mode_id):
+    """The solo modes are played alone, so they never wait for a teammate."""
+    return str(mode_id or "").startswith("mode_single")
 
 
 @dataclass
@@ -151,6 +178,11 @@ class AutoChessTeamServer:
             mode_id=str(mode_id or "mode_single_1"),
             identity=identity,
         )
+        if _is_solo(team.mode_id):
+            # A solo run never waits for a second player: the client goes
+            # straight to the screen of the banned bonds.
+            team.state = INFO_SHOW
+            team.player_state = PLAYER_INFO_NOT_CONFIRM
         self._teams[team.team_id] = team
         self._token_to_team[team.token] = team
         self._team_id_by_player[team.uid] = team.team_id
@@ -185,9 +217,9 @@ class AutoChessTeamServer:
                 message_id, body = packet
                 logger.info("auto-chess room <- %d (%d bytes)", message_id, len(body))
                 logger.debug("auto-chess room <- %d %s", message_id, body[:96].hex())
-                if message_id == 1:
-                    await self._write_packet(writer, 2, body)
-                elif message_id == 5:
+                if message_id == MSG_PROBE:
+                    await self._write_packet(writer, MSG_PROBE_RET, body)
+                elif message_id == MSG_JOIN:
                     uid, offset = self._read_string(body, 0)
                     team_id, offset = self._read_string(body, offset)
                     token, _ = self._read_string(body, offset)
@@ -195,7 +227,7 @@ class AutoChessTeamServer:
                     if team is None:
                         await self._write_packet(
                             writer,
-                            6,
+                            MSG_JOIN_RET,
                             struct.pack(">qi", int(time.time()), 1) + _string(""),
                         )
                         return
@@ -207,7 +239,7 @@ class AutoChessTeamServer:
                     team.clients.add(writer)
                     await self._write_packet(
                         writer,
-                        6,
+                        MSG_JOIN_RET,
                         # CommonJoinDn.OnRead reads time before code and reason.
                         struct.pack(">qi", int(time.time()), 0) + _string(""),
                     )
@@ -226,22 +258,22 @@ class AutoChessTeamServer:
                 pass
 
     async def _handle_team_message(self, team, writer, message_id, body):
-        if message_id == 805:
+        if message_id == MSG_READY:
             ready = bool(body[-1]) if body else False
-            team.player_state = (
-                PLAYER_BUILDING_READY if ready else PLAYER_BUILDING_NOT_READY
-            )
             if ready:
                 team.state = INFO_SHOW
                 team.player_state = PLAYER_INFO_NOT_CONFIRM
+            else:
+                team.state = TEAM_BUILDING
+                team.player_state = PLAYER_BUILDING_NOT_READY
             await self._broadcast_status(team)
-        elif message_id == 807:
+        elif message_id == MSG_ENEMY_ASSIGN_READY:
             ready = bool(body[-1]) if body else False
             if ready:
                 team.state = STRATEGY_CHOOSE
                 team.player_state = PLAYER_STRATEGY_NOT_CHOOSE
             await self._broadcast_status(team)
-        elif message_id == 809:
+        elif message_id == MSG_CHOOSE_STRATEGY:
             skip = bool(body[0]) if body else False
             try:
                 team.strategy, _ = self._read_string(body, 1)
@@ -249,13 +281,29 @@ class AutoChessTeamServer:
                 team.strategy = ""
             team.player_state = PLAYER_STRATEGY_CHOSEN
             team.state = ENTER_BATTLE_COUNT_DOWN
-            await self._write_packet(writer, 810, self._strategy_body(team))
+            await self._write_packet(writer, MSG_CHOOSE_STRATEGY_RET, self._strategy_body(team))
             await self._broadcast_status(team)
-        elif message_id == 831:
+        elif message_id == MSG_CHANGE_BOND_GROUP:
+            # The player takes one of the two groups of the banned bonds, the
+            # other group stays banned.
+            option = struct.unpack_from(">i", body, 0)[0] if len(body) >= 4 else 0
+            team.state = STRATEGY_CHOOSE
+            team.player_state = PLAYER_STRATEGY_NOT_CHOOSE
+            await self._write_packet(
+                writer, MSG_CHANGE_BOND_GROUP_RET, struct.pack(">i", option)
+            )
+            await self._broadcast_status(team)
+        elif message_id == MSG_START_MATCH:
+            team.state = ENTER_BATTLE_COUNT_DOWN
             team.player_state = PLAYER_STRATEGY_CHOSEN
             await self._broadcast_status(team)
-        elif message_id in (603, 815):
+        elif message_id == MSG_TEAM_LEAVE:
+            # The client waits for the answer of the server to leave the room,
+            # without it the screen of the room stays open.
+            await self._write_packet(writer, MSG_TEAM_LEAVE_RET, b"")
             self.remove_team(team)
+        elif message_id == MSG_BACK_TEAM:
+            await self._write_packet(writer, MSG_BACK_TEAM, b"")
 
     async def _broadcast_status(self, team):
         for writer in list(team.clients):
@@ -265,7 +313,7 @@ class AutoChessTeamServer:
                 team.clients.discard(writer)
 
     async def _send_status(self, writer, team):
-        await self._write_packet(writer, 802, self._status_body(team))
+        await self._write_packet(writer, MSG_STATUS, self._status_body(team))
 
     @staticmethod
     async def _write_packet(writer, message_id, body):

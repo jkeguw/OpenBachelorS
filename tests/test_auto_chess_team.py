@@ -58,11 +58,7 @@ def test_single_player_room_handshake_and_strategy_flow():
             assert struct.unpack(">qiH", joined)[1:] == (0, 0)
             message_id, status = await _read_packet(reader)
             assert message_id == 802
-            assert _team_state(status) == 1
-
-            await _send_packet(writer, 805, b"\x01")
-            message_id, status = await _read_packet(reader)
-            assert message_id == 802
+            # A solo run goes straight to the screen of the banned bonds.
             assert _team_state(status) == INFO_SHOW
 
             await _send_packet(writer, 807, b"\x01")
@@ -77,6 +73,70 @@ def test_single_player_room_handshake_and_strategy_flow():
             message_id, status = await _read_packet(reader)
             assert message_id == 802
             assert _team_state(status) == ENTER_BATTLE_COUNT_DOWN
+            writer.close()
+            await writer.wait_closed()
+        finally:
+            await service.close()
+
+    asyncio.run(run())
+
+
+def test_the_player_picks_a_group_of_the_banned_bonds():
+    async def run():
+        service = AutoChessTeamServer(port=0)
+        await service.start()
+        try:
+            team = service.create_team({"uid": "player-1"}, "mode_single_20")
+            reader, writer = await asyncio.open_connection(service.host, service.port)
+            await _send_packet(
+                writer,
+                5,
+                _wire_string(team.uid)
+                + _wire_string(team.team_id)
+                + _wire_string(team.token),
+            )
+            await _read_packet(reader)
+            await _read_packet(reader)
+
+            await _send_packet(writer, 829, struct.pack(">i", 7))
+            message_id, answer = await _read_packet(reader)
+            assert message_id == 830
+            assert answer == struct.pack(">i", 7)
+            message_id, status = await _read_packet(reader)
+            assert message_id == 802
+            assert _team_state(status) == STRATEGY_CHOOSE
+            writer.close()
+            await writer.wait_closed()
+        finally:
+            await service.close()
+
+    asyncio.run(run())
+
+
+def test_the_client_can_leave_the_room():
+    async def run():
+        service = AutoChessTeamServer(port=0)
+        await service.start()
+        try:
+            team = service.create_team({"uid": "player-1"}, "mode_single_20")
+            reader, writer = await asyncio.open_connection(service.host, service.port)
+            await _send_packet(
+                writer,
+                5,
+                _wire_string(team.uid)
+                + _wire_string(team.team_id)
+                + _wire_string(team.token),
+            )
+            await _read_packet(reader)
+            await _read_packet(reader)
+
+            # The client waits for the answer of the server, without it the
+            # screen of the room stays open.
+            await _send_packet(writer, 603)
+            message_id, answer = await _read_packet(reader)
+            assert message_id == 604
+            assert answer == b""
+            assert service.find_team(team.team_id) is None
             writer.close()
             await writer.wait_closed()
         finally:
