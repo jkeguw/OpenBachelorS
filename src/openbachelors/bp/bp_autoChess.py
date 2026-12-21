@@ -115,7 +115,7 @@ async def auto_chess_sync_info(player_data, request: Request):
     timestamp = int(faketime())
     sync_section(player_data, timestamp)
     return {
-        "changed": pool_changes(player_data, timestamp),
+        "changed": pool_changes(timestamp),
         "diyChanged": _cards(diy_pool(player_data)),
         "battleInfo": battle_info(player_data, timestamp),
     }

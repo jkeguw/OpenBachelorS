@@ -174,14 +174,13 @@ def test_the_sync_keeps_what_the_player_did_with_a_piece():
     assert squad["chess_char_6_20_a"]["skin"] == "skin_of_the_player"
 
 
-def test_the_player_hears_about_the_pieces_only_once():
-    player_data = _player_data()
-
-    first = auto_chess.pool_changes(player_data, TIMESTAMP)
-    second = auto_chess.pool_changes(player_data, TIMESTAMP)
+def test_the_player_hears_about_the_whole_pool_every_time():
+    first = auto_chess.pool_changes(TIMESTAMP)
+    second = auto_chess.pool_changes(TIMESTAMP)
 
     assert first == auto_chess.card_pool_ids(TIMESTAMP)
-    assert second == []
+    assert second == auto_chess.card_pool_ids(TIMESTAMP)
+    assert first, "the client builds the page of the activity out of the pool"
 
 
 @pytest.mark.parametrize("version", ["V3_1", "V3_1_1"])

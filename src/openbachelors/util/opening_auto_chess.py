@@ -41,7 +41,7 @@ DIY_POOL_KEY = "autoChessDiyPool"
 SKIN_VOICE_KEY = "autoChessSkinVoices"
 
 # The names of the chess pieces the player was told about the last time.
-REPORTED_POOL_KEY = "autoChessReportedPool"
+# The client is told about the whole pool every time, so nothing is kept.
 
 # Torappu.ActAutoChessGameStatus: NO_GAME, IN_GAMING, SETTLE.
 GAME_NO_GAME = 0
@@ -289,20 +289,17 @@ def banned_bond_groups(mode_id, seed, timestamp):
     return [picked[:middle], picked[middle:]]
 
 
-def pool_changes(player_data, timestamp):
-    """The chess pieces the player did not hear about the last time.
+def pool_changes(timestamp):
+    """The chess pieces the player may bring into the simulation.
 
-    The client shows the pieces that changed on the page of the activity, so
-    a private server tells the player about the pieces it gives once and
-    stays quiet afterwards.
+    The client reads the list as the pool of the cards it may use and builds
+    the pages of the activity out of it.  A pool that comes back empty leaves
+    the page of the activity without a single piece, the client never finishes
+    that page and it stays behind the transition cover, which takes every
+    click.  So the whole pool is sent every time, the same way the pieces the
+    player picked by hand are sent.
     """
-    ids = card_pool_ids(timestamp)
-    store = _store(player_data)
-    reported = store.get(REPORTED_POOL_KEY)
-    reported = set(reported) if isinstance(reported, list) else set()
-    changed = [chess_id for chess_id in ids if chess_id not in reported]
-    store[REPORTED_POOL_KEY] = list(ids)
-    return changed
+    return card_pool_ids(timestamp)
 
 
 def activity_id(timestamp):
