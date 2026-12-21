@@ -65,13 +65,19 @@ def _cards(pool):
 
 
 def _mode_of(payload):
-    """The mode the player wants to play."""
+    """The mode the player wants to play.
+
+    The client sends the mode of the run in the option of the request, and the
+    name of it is the name of the mode of the table of the activity.
+    """
     option = payload.get("option")
     option = option if isinstance(option, dict) else {}
-    mode = option.get("mode")
-    if isinstance(mode, str) and mode in mode_ids():
-        return mode
     modes = mode_ids()
+    for source in (option, payload):
+        for key in ("mode", "modeId", "mode_id"):
+            mode = source.get(key)
+            if isinstance(mode, str) and mode in modes:
+                return mode
     return modes[0] if modes else ""
 
 
