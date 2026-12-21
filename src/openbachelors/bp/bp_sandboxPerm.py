@@ -1,6 +1,6 @@
 from enum import Enum
 import random
-from functools import cmp_to_key
+from functools import cmp_to_key, partial
 from copy import deepcopy
 import logging
 
@@ -632,9 +632,9 @@ def _opening_v2_battle_action(player_data, request_json, action):
     return _opening_v2_action(player_data, request_json, perform)
 
 
-def _opening_v2_economy_action(player_data, request_json, action, *, challenge=False):
+def _opening_v2_economy_action(player_data, request_json, action, *, challenge=False, rift=False):
     def perform(world, body):
-        error = economy_precondition(world, challenge=challenge)
+        error = economy_precondition(world, challenge=challenge, rift=rift)
         return error if error else action(world, body)
 
     return _opening_v2_action(player_data, request_json, perform)
@@ -772,7 +772,7 @@ async def sandboxPerm_sandboxV2_homeBuildSave(player_data, request: Request):
 @router.post("/sandboxPerm/sandboxV2/extract")
 @player_data_decorator
 async def sandboxPerm_sandboxV2_extract(player_data, request: Request):
-    return _opening_v2_economy_action(player_data, await request.json(), extract_drinks, challenge=True)
+    return _opening_v2_economy_action(player_data, await request.json(), extract_drinks, challenge=True, rift=True)
 
 
 @router.post("/sandboxPerm/sandboxV2/cook")
@@ -1920,7 +1920,7 @@ async def sandboxPerm_sandboxV3_getDailyRecruitList(player_data, request: Reques
     request_json = await request.json()
     if player_data.is_opening:
         return opening_v3.handle_opening_expedition(
-            player_data, request_json, opening_v3.get_daily_recruits
+            player_data, request_json, partial(opening_v3.get_daily_recruits, http_request=request)
         )
     response = {}
 

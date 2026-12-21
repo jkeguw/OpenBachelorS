@@ -5,14 +5,21 @@ from .const_json_loader import const_json_loader
 from .helper import decode_battle_log
 from .opening_mission import copy_mission_state, grant_mission_reward
 from .opening_quest import COMPLETE, FAILED, PASSED
-from .opening_reclamation_v2_progress import PROSPERITY_ITEM, credit_v2_prosperity
-from .opening_reclamation_v2_raids import advance_reclamation_raids
+from .opening_reclamation_v2_progress import PROSPERITY_ITEM, credit_v2_prosperity, record_v2_achievement
+from .opening_reclamation_v2_raids import INHERITED_SOURCE, NATURAL_SOURCE, advance_reclamation_raids
 
 
 SPECIAL_KEY = "opening_reclamation_v2_special"
 BATTLE_ATTEMPT_KEY = "opening_reclamation_v2_battle"
 CHALLENGE_PARENT = "challenge_parent"
 _CHALLENGE_SEASON = 3
+ZONE_UNLOCK_ACHIEVEMENTS = {
+    "z_1_1": "achieve_3_4",
+    "z_1_2": "achieve_3_5",
+    "z_1_3": "achieve_3_6",
+    "z_1_4": "achieve_3_7",
+    "z_1_5": "achieve_3_23",
+}
 
 
 def special_error(message):
@@ -22,6 +29,7 @@ def special_error(message):
 def reveal_v2_neighbors(map_data, node_id):
     nodes = map_data["node"]
     zones = map_data["zone"]
+    opened_zones = []
     for _, neighbor in nodes[node_id]["relate"]["adj"]:
         node = nodes[neighbor]
         if node["state"] < 2:
@@ -29,6 +37,14 @@ def reveal_v2_neighbors(map_data, node_id):
         zone = zones[node["zone"]]
         if not zone["state"]:
             zone["state"] = 1
+            opened_zones.append(node["zone"])
+    return opened_zones
+
+
+def record_v2_zone_unlock(world, zone_id):
+    achievement = ZONE_UNLOCK_ACHIEVEMENTS.get(zone_id)
+    if achievement is not None:
+        record_v2_achievement(world, achievement)
 
 
 def side_state(extra):
@@ -104,24 +120,22 @@ def active_challenge(world):
 
 def _prepare_challenge_environment(world, projected, start_day):
     from .opening_reclamation_v2 import _daily_report, _season
-    from .opening_reclamation_v2_challenge_environment import challenge_entry_returns
-    from .opening_reclamation_v2_economy import add_balance
-    from .opening_reclamation_v2_missions import WOOD_ITEM
+    from .opening_reclamation_v2_missions import advance_v2_missions
 
     main = projected["main"]
+    # A main-world wave keeps its route, but its birth day belongs to the suspended calendar.
+    for raid in main.get("enemy", {}).get("enemyRush", {}).values():
+        if raid.get("src", {}).get("id") == NATURAL_SOURCE:
+            raid["src"]["id"] = INHERITED_SOURCE
+    for key in ("npc", "event"):
+        main.get(key, {}).get("node", {}).pop("n918E", None)
     region = main["map"]
     season = region.get("season") or _season(world.game_const, start_day)
     region["season"] = {**season, "type": _CHALLENGE_SEASON}
     daily = _daily_report(0, season_change=True)
     main.setdefault("report", {})["daily"] = daily
 
-    mission = projected.get("mission")
-    if mission:
-        squads, wood, returned = challenge_entry_returns(mission["squad"])
-        if wood:
-            mission["squad"] = squads
-            add_balance(projected["bag"]["material"], WOOD_ITEM, wood)
-            daily["mission"] = returned
+    advance_v2_missions(projected, start_day, world.detail, challenge=True)
 
 
 def enter_challenge(world, _request):
@@ -222,6 +236,8 @@ def settle_challenge(world, _request):
         tracker["best"] = record
     tracker["status"] = 2
     _restore_challenge_parent(world)
+    if record["day"] >= 18:
+        record_v2_achievement(world, "achieve_3_24")
     return {}
 
 

@@ -455,6 +455,14 @@ def _backfill_opening_auto_chess(player_data, timestamp):
     sync_section(player_data, timestamp)
 
 
+def _backfill_battle_reports(player_data, _timestamp):
+    if player_data.opening_profile_path is None:
+        return
+    from .battle_reports import migrate_profile_reports
+
+    migrate_profile_reports(player_data.opening_profile_path)
+
+
 # The profile marker is the number of migrations applied. Append new entries.
 OPENING_PROFILE_MIGRATIONS = (
     _backfill_opening_cosmetics,
@@ -481,6 +489,7 @@ OPENING_PROFILE_MIGRATIONS = (
     _backfill_opening_six_star_scores,
     _rewrite_explore_run_shape,
     _backfill_opening_auto_chess,
+    _backfill_battle_reports,
 )
 
 

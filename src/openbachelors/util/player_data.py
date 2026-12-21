@@ -54,6 +54,7 @@ from ..const.filepath import (
     CHAR_META_TABLE,
 )
 from .const_json_loader import const_json_loader, ConstJson, ConstJsonLike, SavableThing
+from .opening_action_receipts import store_opening_action
 from .opening_building_medals import opening_furniture_stock_increases, refresh_opening_furniture_acquisition_medals
 from .opening_medal_progress import (
     opening_medal_progress_changed,
@@ -61,6 +62,8 @@ from .opening_medal_progress import (
     publish_opening_medal_progress,
 )
 from .opening_medals import has_earned_medal
+from .opening_reclamation_v2 import project_v2_for_client
+from .opening_reclamation_v3_dispatch import project_v3_rest_for_client
 from .battle_replay_manager import BattleReplayManager, DBBattleReplayManager
 from . import battle_reports
 from .extra_save import BasicExtraSave, ExtraSave, DBExtraSave
@@ -1631,9 +1634,17 @@ def player_data_decorator(func):
         handle_opening_medal_message(player_data, json_response, previous_pending_awards)
 
         delta_response = player_data.build_delta_response()
+        if player_data.is_opening:
+            project_v2_for_client(
+                delta_response["modified"], profile=player_data, deleted=delta_response["deleted"],
+            )
+            project_v3_rest_for_client(delta_response["modified"], profile=player_data)
+        json_response["playerDataDelta"] = delta_response
+        if player_data.is_opening and request is not None:
+            # Publish the receipt and gameplay changes together, including the original UI delta.
+            store_opening_action(player_data, request, json_response)
         await player_data.save()
 
-        json_response["playerDataDelta"] = delta_response
         if request is not None and "errorCode" in json_response:
             request.state.diagnostic_error_code = json_response["errorCode"]
 

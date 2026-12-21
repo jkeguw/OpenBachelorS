@@ -4,6 +4,7 @@ from ..const.filepath import RLV2_DATA, ROGUELIKE_TOPIC_TABLE
 from .const_json_loader import const_json_loader
 from .faketime import faketime
 from .opening_roguelike_band_unlock import refresh_opening_roguelike_bands
+from .opening_roguelike_blackflow import BLACKFLOW_RULES
 from .opening_roguelike_phantom_mizuki_squads import squad_buff_fields
 from .opening_roguelike_shop_event import is_shop_event, shop_content
 
@@ -16,6 +17,7 @@ BLACKFLOW_FOREHEAD = "rogue_6_outbuff_11"
 BLACKFLOW_SPINE = "rogue_6_outbuff_10"
 BLACKFLOW_TONGUE = "rogue_6_outbuff_60"
 BANK_WITHDRAWN = "opening_roguelike_bank_withdrawn"
+BLACKFLOW_MAX_WITHDRAW_COST = 7
 BATTLE_ATTRIBUTES = {
     "display_bat_attack": "atk",
     "display_bat_def": "def",
@@ -102,7 +104,11 @@ def initialize_opening_roguelike_meta(theme, progress):
         _sync_talent_points(theme, progress)
 
 
-def _bank_fields(current, theme, bank, withdrawn):
+def _bank_fields(current, theme, bank, withdrawal, *, shop=None):
+    if shop is not None and "id" in shop and shop["id"].startswith("blackflow_scrap_"):
+        return {"open": False, "canPut": False, "canWithdraw": False, "withdraw": 0, "cost": 1}
+    withdrawn, shop_key = withdrawal
+    cost = min(withdrawn + 1, BLACKFLOW_MAX_WITHDRAW_COST) if shop_key is not None else 1
     game = current["game"]
     config = _theme_config(theme)
     constants = config["gameConst"]
@@ -121,11 +127,11 @@ def _bank_fields(current, theme, bank, withdrawn):
             and current["player"]["property"]["gold"] > 0
         ),
         "canWithdraw": (
-            open_bank and can_withdraw and bank["current"] > 0
+            open_bank and can_withdraw and bank["current"] >= cost
             and (not limit or withdrawn < limit)
         ),
         "withdraw": withdrawn,
-        "cost": 1,
+        "cost": cost,
     }
 
 
@@ -134,8 +140,7 @@ def opening_roguelike_shop_bank(player_data, theme):
     progress = rogue["outer"][theme]
     initialize_opening_roguelike_meta(theme, progress)
     current = rogue["current"]
-    withdrawn = player_data.extra_save.save_obj.get(BANK_WITHDRAWN, 0)
-    return _bank_fields(current, theme, progress["bank"], withdrawn)
+    return _bank_fields(current, theme, progress["bank"], _bank_withdrawal(player_data, current))
 
 
 def _open_shop(current):
@@ -149,11 +154,16 @@ def _open_shop(current):
     return None if "_done" in shop and shop["_done"] else shop
 
 
-def _bank_withdrawn(player_data, shop):
-    bank = shop["bank"] if "bank" in shop else {}
-    return player_data.extra_save.save_obj.get(
-        BANK_WITHDRAWN, bank["withdraw"] if "withdraw" in bank else 0
-    )
+def _bank_withdrawal(player_data, current, shop=None):
+    bank = shop["bank"] if shop is not None and "bank" in shop else {}
+    fallback = bank["withdraw"] if "withdraw" in bank else 0
+    withdrawn = player_data.extra_save.save_obj.get(BANK_WITHDRAWN, fallback)
+    if not isinstance(withdrawn, dict):
+        return withdrawn, None
+    cursor = current["player"]["cursor"]
+    position = cursor["position"]
+    shop_key = f"{cursor['zone']}:{position['x']}:{position['y']}"
+    return withdrawn.get(shop_key, 0), shop_key
 
 
 def _write_shop_bank(player, fields):
@@ -170,7 +180,7 @@ def refresh_opening_roguelike_shop_bank(player_data):
         return
     theme = current["game"]["theme"]
     bank = rogue["outer"][theme]["bank"]
-    fields = _bank_fields(current, theme, bank, _bank_withdrawn(player_data, shop))
+    fields = _bank_fields(current, theme, bank, _bank_withdrawal(player_data, current, shop), shop=shop)
     existing = shop["bank"] if "bank" in shop else {}
     if any(key not in existing or existing[key] != value for key, value in fields.items()):
         _write_shop_bank(current["player"], fields)
@@ -187,26 +197,32 @@ def transfer_opening_roguelike_gold(player_data, deposit):
     theme = current["game"]["theme"]
     progress = rogue["outer"][theme]
     bank = progress["bank"]
-    withdrawn = _bank_withdrawn(player_data, shop)
-    fields = _bank_fields(current, theme, bank, withdrawn)
+    withdrawal = _bank_withdrawal(player_data, current, shop)
+    fields = _bank_fields(current, theme, bank, withdrawal, shop=shop)
     prop = player["property"]
     if deposit:
         if not fields["canPut"]:
             return {"result": 1, "error": "Integrated Strategies bank cannot accept a deposit"}
-        bank["current"] += fields["cost"]
-        bank["totalPut"] += fields["cost"]
+        bank["current"] += 1
+        bank["totalPut"] += 1
         bank["record"] = max(bank["record"], bank["current"])
-        prop["gold"] -= fields["cost"]
-        player["status"]["bankPut"] += fields["cost"]
+        prop["gold"] -= 1
+        player["status"]["bankPut"] += 1
         _bank_reward_progress(bank, theme)
     else:
         if not fields["canWithdraw"]:
             return {"result": 1, "error": "Integrated Strategies bank cannot make a withdrawal"}
         bank["current"] -= fields["cost"]
-        prop["gold"] += fields["cost"]
-        withdrawn += fields["cost"]
-        player_data.extra_save.save_obj[BANK_WITHDRAWN] = withdrawn
-    _write_shop_bank(player, _bank_fields(current, theme, bank, withdrawn))
+        prop["gold"] += 1
+        withdrawn, shop_key = withdrawal
+        withdrawn += 1
+        extra = player_data.extra_save.save_obj
+        if shop_key is None:
+            extra[BANK_WITHDRAWN] = withdrawn
+        else:
+            extra[BANK_WITHDRAWN][shop_key] = withdrawn
+        withdrawal = (withdrawn, shop_key)
+    _write_shop_bank(player, _bank_fields(current, theme, bank, withdrawal))
     return {}
 
 
@@ -310,10 +326,13 @@ def _talent_values(player_data, theme, game):
     return dict(values)
 
 
-def opening_blackflow_life_game_snapshot(unlocked):
+def opening_blackflow_life_game_snapshot(unlocked, grade=0):
+    config = _talent_config("rogue_6")
+    gates = config["developmentsDifficultyNodeInfos"]
     return [
-        node_id for node_id in (BLACKFLOW_WINGS, BLACKFLOW_EYE, BLACKFLOW_FOREHEAD, BLACKFLOW_SPINE, BLACKFLOW_TONGUE)
-        if node_id in unlocked and unlocked[node_id]
+        node_id for node_id, node in config["developments"]
+        if node_id in unlocked and unlocked[node_id] and node["nodeType"] in ("KEY", "DIFFICULTY")
+        and (node["nodeType"] != "DIFFICULTY" or grade >= gates[node_id]["enableGrade"])
     ]
 
 
@@ -321,11 +340,66 @@ def has_opening_blackflow_life_game_node(progress, node_id):
     return node_id in progress.get(BLACKFLOW_LIFE_GAME, ())
 
 
+def blackflow_extra_shop_slots(run):
+    if run.get(BLACKFLOW_RULES, {}).get("layoutVersion") != 2:
+        return 0
+    return 2 if has_opening_blackflow_life_game_node(run, "rogue_6_difficulty_2") else 0
+
+
+def blackflow_starting_seeds(run):
+    if run.get(BLACKFLOW_RULES, {}).get("layoutVersion") != 2:
+        return 0
+    return sum(
+        has_opening_blackflow_life_game_node(run, node)
+        for node in ("rogue_6_outbuff_25", "rogue_6_outbuff_35")
+    )
+
+
+def apply_blackflow_zone_change(current, run, previous_zone, *, via_exit):
+    rules = run.get(BLACKFLOW_RULES, {})
+    if rules.get("layoutVersion") != 2 or current["game"]["mode"] != "NORMAL":
+        return
+    player = current["player"]
+    destination = player["cursor"]["zone"]
+    if destination == previous_zone or destination in rules.get("enteredZones", ()):
+        return
+    rules.setdefault("enteredZones", []).append(destination)
+    prop = player["property"]
+    if current["game"]["modeGrade"] >= 9:
+        # zone_into_cost_ratio is 0.1. Round the cost down like other local Blackflow ingot adjustments.
+        prop["gold"] -= prop["gold"] // 10
+    if via_exit and has_opening_blackflow_life_game_node(run, "rogue_6_difficulty_3"):
+        from .opening_roguelike_items import apply_run_resource
+
+        apply_run_resource(prop, "HPMAX", 2)
+
+
+def apply_blackflow_squad_battle_reward(current, run, earn):
+    if run.get(BLACKFLOW_RULES, {}).get("layoutVersion") != 2:
+        return
+    theme = _theme_config("rogue_6")
+    prop = current["player"]["property"]
+    for fields in squad_buff_fields(theme, current, "battle_extra_reward"):
+        if fields["id"]["valueStr"] == "rogue_6_hp":
+            hp = prop["hp"]
+            healed = min(int(fields["count"]["value"]), max(0, hp["max"] - hp["current"]))
+            hp["current"] += healed
+            earn["hp"] += healed
+    for fields in squad_buff_fields(theme, current, "battle_extra_drop"):
+        if fields["id"]["valueStr"] == "rogue_6_shield" and prop["shield"] < fields["has_less"]["value"]:
+            gained = int(fields["count"]["value"])
+            prop["shield"] += gained
+            earn["shield"] += gained
+
+
 def apply_opening_roguelike_talents(player_data, theme, run):
     values = _talent_values(player_data, theme, run["game"])
     extra = player_data.extra_save.save_obj
     extra[RUN_TALENTS] = values
     extra.pop(BANK_WITHDRAWN, None)
+    if theme == "rogue_6" and run["game"]["mode"] == "NORMAL" and not run["game"]["predefined"]:
+        # Only new ordinary Blackflow runs use counts keyed by shop.
+        extra[BANK_WITHDRAWN] = {}
     prop = run["player"]["property"]
     prop["gold"] += values.get("display_gold", 0)
     prop["hp"]["current"] += values.get("display_hp", 0)
@@ -367,14 +441,51 @@ def opening_roguelike_experience_gain(player_data, experience):
     values = player_data.extra_save.save_obj.get(RUN_TALENTS, {})
     bonus = values.get("display_exp", 0) / 100
     current = player_data["rlv2"]["current"]
-    theme = current["game"]["theme"]
+    game = current["game"]
+    theme = game["theme"]
     if theme in ("rogue_1", "rogue_2"):
         bonus += sum(
             fields["up"]["value"]
             for fields in squad_buff_fields(_theme_config(theme), current, "up_reward")
             if fields["id"]["valueStr"] == f"{theme}_exp" and fields["mask"]["valueStr"] == "battle"
         )
+    elif (
+        theme == "rogue_6" and game["mode"] == "NORMAL"
+        and ("predefined" not in game or game["predefined"] is None)
+    ):
+        badge = "rogue_6_relic_legacy_92"
+        if any(item["id"] == badge for _, item in current["inventory"]["relic"]):
+            for _, buff in _theme_config(theme)["relics"][badge]["buffs"]:
+                if buff["key"] != "up_reward":
+                    continue
+                fields = {field["key"]: field for _, field in buff["blackboard"]}
+                if fields["id"]["valueStr"] == "rogue_6_exp" and fields["mask"]["valueStr"] == "battle":
+                    bonus += fields["up"]["value"]
     return int(experience * (1 + bonus) + 0.5)
+
+
+def _blackflow_ending_deposit(extra, progress, ending):
+    from .opening_roguelike import RUN_PROGRESS
+
+    run = extra.get(RUN_PROGRESS, {})
+    if run.get(BLACKFLOW_RULES, {}).get("layoutVersion") != 2:
+        return
+    theme = _theme_config("rogue_6")
+    if ending not in theme["endings"]:
+        return
+    nodes = _talent_config("rogue_6")["developments"]
+    count = sum(
+        node in nodes and nodes[node]["buffName"] == "瘤胃"
+        for node in run.get(BLACKFLOW_LIFE_GAME, ())
+    )
+    if not count:
+        return
+    # Each unlocked node credits the balance. Only manual investments count toward TOTAL_SUM.
+    bank = progress["bank"]
+    limit = theme["gameConst"]["bankMaxGold"]
+    if bank["current"] < limit:
+        bank["current"] = min(limit, bank["current"] + 5 * count)
+        bank["record"] = max(bank["record"], bank["current"])
 
 
 def settle_opening_roguelike_meta(player_data, brief, score):
@@ -384,6 +495,7 @@ def settle_opening_roguelike_meta(player_data, brief, score):
     score_before = buff["score"]
     points_before = buff["pointOwned"]
     extra = player_data.extra_save.save_obj
+    had_talent_snapshot = RUN_TALENTS in extra
     values = extra.pop(RUN_TALENTS, {})
     extra.pop(BANK_WITHDRAWN, None)
     if score > 0:
@@ -395,6 +507,8 @@ def settle_opening_roguelike_meta(player_data, brief, score):
         _sync_talent_points(theme, progress)
 
     if brief["success"] and brief["mode"] == "NORMAL" and not brief["predefined"]:
+        if theme == "rogue_6" and had_talent_snapshot:
+            _blackflow_ending_deposit(extra, progress, brief["ending"])
         grade = brief["modeGrade"]
         grades = progress["collect"]["modeGrade"]["NORMAL"]
         grade_id = str(grade)

@@ -55,6 +55,8 @@ def refresh_opening_roguelike_mode_progress(theme, progress):
 
     mode_counts = record["modeCnt"]
     endings = record["endingCnt"]
+    if "endings" in theme and "ro6_ending_1" in theme["endings"]:
+        refresh_blackflow_endbooks(theme, progress, endings)
     explored = any(mode in mode_counts and mode_counts[mode] > 0 for mode in available_modes)
     cleared = any(
         mode in endings and any(count > 0 for _, count in opening_items(endings[mode]))
@@ -90,6 +92,27 @@ def restore_opening_roguelike_band(theme, current):
     if initial is None or relic_id not in initial["initialBandRelic"].copy():
         return ""
     return opening_roguelike_band(theme, relic_id)
+
+
+def refresh_blackflow_endbooks(theme, progress, endings):
+    if "NORMAL" not in endings:
+        return
+    counts = endings["NORMAL"]
+    for _, book in theme["archiveComp"]["endbook"]["endbook"]:
+        ending = book["endingId"]
+        if ending not in theme["endings"] or ending not in counts:
+            continue
+        count = counts[ending]
+        if type(count) is not int or count < 3:
+            continue
+        # Only the third chapter is backed by a clear-count requirement.
+        chapter = book["clientEndbookItemDatas"][2]
+        if chapter["unlockDesc"] != f'见证3次“{book["title"]}”':
+            continue
+        entries = _nested(progress["collect"], "endBook")
+        chapter_id = chapter["endBookId"]
+        if chapter_id not in entries or entries[chapter_id]["state"] < 1:
+            entries[chapter_id] = {"state": 1, "progress": None}
 
 
 def _increment(mapping, key, count=1):
