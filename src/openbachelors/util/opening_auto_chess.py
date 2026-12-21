@@ -11,6 +11,7 @@ the section: it changes while the player plays, so it is kept in the extra
 store of the save instead.
 """
 from copy import deepcopy
+import random
 
 from ..const.filepath import ACTIVITY_TABLE
 from .const_json_loader import const_json_loader
@@ -59,6 +60,10 @@ BAND_UNLOCKED = 1
 
 # Torappu.VoiceLangType: NONE, JP, CN_MANDARIN, EN, KR, ...
 VOICE_LANG_NONE = 0
+
+# The number of the bonds that are banned in a run.  The official server
+# bans five of the bonds of the mode and splits them into two groups.
+BANNED_BOND_COUNT = 5
 
 # A non-empty squad is required before the client builds the deploy card pool.
 # The squad of the player is the collection of the chess pieces the player
@@ -221,6 +226,32 @@ def card_pool_ids(timestamp):
     of every version of the activity.
     """
     return list(chess_squad_rows(timestamp))
+
+
+def mode_bond_ids(mode_id, timestamp):
+    """The names of the bonds a mode uses, in the order of the table."""
+    block = _version_block(latest_version(timestamp))
+    modes = _read(block, "modeDataDict", {})
+    row = _read(modes, mode_id, {})
+    bonds = _read(row, "activeBondIdList", [])
+    return [str(bond) for bond in _rows(bonds)]
+
+
+def banned_bond_groups(mode_id, seed, timestamp):
+    """The two groups of the bonds that are banned in a run.
+
+    The official server bans five of the bonds of the mode and splits them
+    into two groups, and the player takes one of the groups, so the other
+    one stays banned.  A private server bans the same number of bonds, and
+    the seed keeps the groups of a run the same while it goes on.
+    """
+    bonds = mode_bond_ids(mode_id, timestamp)
+    if len(bonds) > BANNED_BOND_COUNT:
+        picked = random.Random(seed).sample(bonds, BANNED_BOND_COUNT)
+    else:
+        picked = list(bonds)
+    middle = (len(picked) + 1) // 2
+    return [picked[:middle], picked[middle:]]
 
 
 def pool_changes(player_data, timestamp):

@@ -31,6 +31,155 @@ def _team_state(body):
     return struct.unpack_from(">qb?b", body)[1]
 
 
+class _Reader:
+    """The reader of the client of the room protocol."""
+
+    def __init__(self, body):
+        self.body = body
+        self.offset = 0
+
+    def string(self):
+        length = struct.unpack_from(">H", self.body, self.offset)[0]
+        self.offset += 2
+        value = self.body[self.offset:self.offset + length].decode("utf-8")
+        self.offset += length
+        return value
+
+    def byte(self):
+        value = struct.unpack_from(">b", self.body, self.offset)[0]
+        self.offset += 1
+        return value
+
+    def ubyte(self):
+        value = self.body[self.offset]
+        self.offset += 1
+        return value
+
+    def int32(self):
+        value = struct.unpack_from(">i", self.body, self.offset)[0]
+        self.offset += 4
+        return value
+
+    def int64(self):
+        value = struct.unpack_from(">q", self.body, self.offset)[0]
+        self.offset += 8
+        return value
+
+    def boolean(self):
+        value = self.body[self.offset]
+        self.offset += 1
+        return bool(value)
+
+    def list(self, read):
+        size = struct.unpack_from(">H", self.body, self.offset)[0]
+        self.offset += 2
+        return [read(self) for _ in range(size)]
+
+
+def _read_banned_unit(reader):
+    """A bond of a group of the banned bonds."""
+    bond_id = reader.string()
+    reader.list(lambda r: r.int32())
+    return bond_id
+
+
+def _read_banned_option(reader):
+    """A group of the banned bonds."""
+    option_id = reader.byte()
+    return option_id, reader.list(_read_banned_unit)
+
+
+def _read_player(reader):
+    """The state of a player of the room."""
+    uid = reader.string()
+    nick_name = reader.string()
+    reader.string()
+    avatar_type = reader.int32()
+    avatar_id = reader.string()
+    reader.string()
+    reader.string()
+    reader.boolean()
+    reader.string()
+    reader.byte()
+    reader.list(lambda r: r.string())
+    strategy = reader.string()
+    level = reader.int32()
+    state = reader.byte()
+    reader.byte()
+    reader.int32()
+    reader.int32()
+    reader.ubyte()
+    option_id = reader.byte()
+    banned = reader.list(_read_banned_option)
+    reader.list(lambda r: r.int32())
+    return {
+        "uid": uid,
+        "nickName": nick_name,
+        "avatarType": avatar_type,
+        "avatarId": avatar_id,
+        "strategy": strategy,
+        "level": level,
+        "state": state,
+        "optionId": option_id,
+        "bannedOptions": banned,
+    }
+
+
+def _read_choice(reader):
+    """The strategy a player took."""
+    reader.string()
+    reader.string()
+    reader.int32()
+
+
+def test_the_body_of_the_room_lines_up_with_the_reader_of_the_client():
+    service = AutoChessTeamServer(port=0)
+    team = service.create_team(
+        {
+            "status": {
+                "uid": "player-1",
+                "nickName": "Doctor",
+                "nickNumber": "0001",
+                "level": 120,
+                "avatar": {"type": "ICON", "id": "avatar_def_10"},
+            }
+        },
+        "mode_single_20",
+    )
+    team.room_uid = "1"
+
+    reader = _Reader(AutoChessTeamServer._status_body(team))
+    assert reader.int64() > 0
+    assert reader.byte() == INFO_SHOW
+    reader.boolean()
+    reader.byte()
+    assert reader.string() == "mode_single_20"
+    reader.string()
+    reader.list(lambda r: r.string())
+    reader.string()
+    players = reader.list(_read_player)
+    assert len(players) == 1
+    player = players[0]
+    # The avatar of a player is a number and not a name.
+    assert player["avatarType"] == 2
+    assert player["avatarId"] == "avatar_def_10"
+    assert player["nickName"] == "Doctor"
+    assert player["level"] == 120
+    # The two groups of the banned bonds.
+    assert [option for option, _bonds in player["bannedOptions"]] == [0, 1]
+    assert all(bonds for _option, bonds in player["bannedOptions"])
+    reader.string()
+    reader.string()
+    reader.string()
+    reader.int64()
+    reader.boolean()
+    reader.string()
+    reader.list(_read_choice)
+    reader.string()
+    # The body holds nothing but the fields the client reads.
+    assert reader.offset == len(reader.body)
+
+
 def test_single_player_room_handshake_and_strategy_flow():
     async def run():
         service = AutoChessTeamServer(port=0)

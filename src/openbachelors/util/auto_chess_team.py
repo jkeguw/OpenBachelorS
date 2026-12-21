@@ -7,6 +7,8 @@ import struct
 import time
 from dataclasses import dataclass, field
 
+from .opening_auto_chess import banned_bond_groups
+
 
 logger = logging.getLogger(__name__)
 # The room protocol is spoken by the client only, so the trace of it is worth
@@ -50,6 +52,16 @@ MSG_START_MATCH = 813  # AutoChessTeamStartMatchUp
 MSG_BACK_TEAM = 815  # BackTeamUp
 MSG_CHANGE_BOND_GROUP = 829  # MsgAutoChessTeamChangeBondGroupUp
 MSG_CHANGE_BOND_GROUP_RET = 830  # MsgAutoChessTeamChangeBondGroupDn
+
+# Torappu.PlayerAvatarType: NONE, ASSISTANT, ICON, DEFAULT.  The client
+# reads the avatar of a player as a number and not as a name, so the name
+# of the player data is turned into the number of the enum.
+AVATAR_TYPES = {
+    "NONE": 0,
+    "ASSISTANT": 1,
+    "ICON": 2,
+    "DEFAULT": 3,
+}
 
 
 def _string(value):
@@ -99,6 +111,7 @@ class _Team:
     state: int = TEAM_BUILDING
     player_state: int = PLAYER_BUILDING_NOT_READY
     strategy: str = ""
+    option_id: int = 0
     created_at: int = field(default_factory=lambda: int(time.time()))
     clients: set = field(default_factory=set)
     room_uid: str = ""
@@ -287,6 +300,7 @@ class AutoChessTeamServer:
             # The player takes one of the two groups of the banned bonds, the
             # other group stays banned.
             option = struct.unpack_from(">i", body, 0)[0] if len(body) >= 4 else 0
+            team.option_id = option
             team.state = STRATEGY_CHOOSE
             team.player_state = PLAYER_STRATEGY_NOT_CHOOSE
             await self._write_packet(
@@ -355,7 +369,9 @@ class AutoChessTeamServer:
             _string(value)
             for value in (AutoChessTeamServer._uid_of(team), identity.get("nickName"), identity.get("nickNumber"))
         )
-        body += _string(avatar.get("type", "ICON"))
+        # The avatar of a player is a number and not a name: the client reads
+        # it into the enum of the avatar types.
+        body += struct.pack(">i", AVATAR_TYPES.get(str(avatar.get("type", "ICON")), 0))
         body += _string(avatar.get("id", "avatar_def_10"))
         body += _string(identity.get("secretary"))
         body += _string(identity.get("secretarySkinId"))
@@ -365,19 +381,40 @@ class AutoChessTeamServer:
         # MsgAutoChessPlayerStatus.Read uses a signed byte for the template.
         body += struct.pack(">bH", 0, 0) + _string("")
         # level, player state, connection state, jointTs, medalCount,
-        # gsChannel, currentOptionId, banned options, DIY identifiers
+        # gsChannel, currentOptionId
         body += struct.pack(
-            ">ibbiiBbHH",
+            ">ibbiiBb",
             identity.get("level", 1),
             team.player_state,
             0,
             int(time.time()),
             0,
             0,
-            0,
-            0,
-            0,
+            team.option_id,
         )
+        # The groups of the banned bonds and the DIY identifiers.
+        body += AutoChessTeamServer._banned_options_body(team)
+        body += struct.pack(">H", 0)
+        return body
+
+    @staticmethod
+    def _banned_options_body(team):
+        """The groups of the banned bonds, in the shape the client reads.
+
+        The client reads the groups of the banned bonds into a list of the
+        options, and every option holds the id of it and the bonds of it.
+        """
+        groups = banned_bond_groups(
+            team.mode_id, f"{team.team_id}:{team.mode_id}", int(time.time())
+        )
+        body = struct.pack(">H", len(groups))
+        for option_id, bonds in enumerate(groups):
+            body += struct.pack(">b", option_id)
+            body += struct.pack(">H", len(bonds))
+            for bond_id in bonds:
+                body += _string(bond_id)
+                # The pieces of the chess that the bond touches.
+                body += struct.pack(">H", 0)
         return body
 
     @classmethod
