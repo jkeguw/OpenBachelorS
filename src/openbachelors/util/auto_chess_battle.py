@@ -17,6 +17,12 @@ import struct
 import time
 from pathlib import Path
 
+from .auto_chess_battle_protocol import (
+    MSG_ALL_STATE_SYNC,
+    MSG_LOADING_READY,
+    all_state_sync,
+    player_runtime_info,
+)
 from .auto_chess_team import _string
 
 
@@ -139,10 +145,34 @@ class AutoChessBattleServer:
                 MSG_JOIN_RET,
                 struct.pack(">qi", int(time.time()), 0) + _string(""),
             )
+            # The client waits for the state of the run once it is in the
+            # scene, so the state of the run follows the answer of the join.
+            await self._send_all_state_sync(writer)
+        elif message_id == MSG_LOADING_READY:
+            # The client tells the scene that it has loaded.  The scene
+            # answers with the state of the preparation of the player, and
+            # that answer is written down until its shape is known.
+            logger.info(
+                "auto-chess battle: the client has loaded, the preparation is not answered yet"
+            )
         else:
             # Every other message of the scene is answered once the shape of
             # it is known; until then it is only written down.
             logger.info("auto-chess battle: the message %d is not answered yet", message_id)
+
+    async def _send_all_state_sync(self, writer):
+        """Send the state of the run to the client.
+
+        The state of the run is the first message of the scene: the client
+        fills the scene of the run with it and waits for it before it shows
+        the preparation of the run.
+        """
+        players = [player_runtime_info()]
+        await self._write_packet(
+            writer,
+            MSG_ALL_STATE_SYNC,
+            all_state_sync(players=players),
+        )
 
     @staticmethod
     async def _write_packet(writer, message_id, body):
