@@ -23,6 +23,7 @@ TEAM_BUILDING = 1
 INFO_SHOW = 5
 STRATEGY_CHOOSE = 6
 ENTER_BATTLE_COUNT_DOWN = 7
+IN_BATTLE = 8
 DIY_CHOOSE = 10
 
 # Values from Torappu.UI.AutoChess.Server.AutoChessPlayerState.
@@ -31,7 +32,9 @@ PLAYER_BUILDING_READY = 1
 PLAYER_INFO_NOT_CONFIRM = 5
 PLAYER_STRATEGY_NOT_CHOOSE = 7
 PLAYER_STRATEGY_CHOSEN = 8
+PLAYER_IN_BATTLE = 9
 PLAYER_DIY_NOT_CHOOSE = 11
+PLAYER_DIY_CHOSEN = 12
 
 # The ids of the messages of the room protocol.  Every message class of the
 # client writes its own id into the base class, so the ids are read out of the
@@ -52,6 +55,8 @@ MSG_START_MATCH = 813  # AutoChessTeamStartMatchUp
 MSG_BACK_TEAM = 815  # BackTeamUp
 MSG_CHANGE_BOND_GROUP = 829  # MsgAutoChessTeamChangeBondGroupUp
 MSG_CHANGE_BOND_GROUP_RET = 830  # MsgAutoChessTeamChangeBondGroupDn
+MSG_DIY_CHOOSE_READY = 831  # AutoChessTeamDiyChooseReadyUp
+MSG_DIY_CHOOSE_READY_RET = 832  # AutoChessTeamDiyChooseReadyDn
 
 # Torappu.PlayerAvatarType: NONE, ASSISTANT, ICON, DEFAULT.  The client
 # reads the avatar of a player as a name and turns the name into the enum
@@ -110,6 +115,7 @@ class _Team:
     player_state: int = PLAYER_BUILDING_NOT_READY
     strategy: str = ""
     option_id: int = 0
+    diy_identifiers: list = field(default_factory=list)
     created_at: int = field(default_factory=lambda: int(time.time()))
     clients: set = field(default_factory=set)
     room_uid: str = ""
@@ -290,8 +296,11 @@ class AutoChessTeamServer:
                 team.strategy, _ = self._read_string(body, 1)
             except (IndexError, struct.error, UnicodeDecodeError):
                 team.strategy = ""
-            team.player_state = PLAYER_STRATEGY_CHOSEN
-            team.state = ENTER_BATTLE_COUNT_DOWN
+            # The lineup of the player comes after the strategy: the client
+            # goes from the step of the strategy to the step of the own
+            # lineup of the player.
+            team.player_state = PLAYER_DIY_NOT_CHOOSE
+            team.state = DIY_CHOOSE
             await self._write_packet(writer, MSG_CHOOSE_STRATEGY_RET, self._strategy_body(team))
             await self._broadcast_status(team)
         elif message_id == MSG_CHANGE_BOND_GROUP:
@@ -305,9 +314,25 @@ class AutoChessTeamServer:
                 writer, MSG_CHANGE_BOND_GROUP_RET, struct.pack(">i", option)
             )
             await self._broadcast_status(team)
-        elif message_id == MSG_START_MATCH:
+        elif message_id == MSG_DIY_CHOOSE_READY:
+            # The player tells the room which of the operators of his own
+            # lineup he brings into the run, and the room tells the pick of
+            # every player to the client.
+            team.diy_identifiers = self._read_int_list(body)
+            team.player_state = PLAYER_DIY_CHOSEN
             team.state = ENTER_BATTLE_COUNT_DOWN
-            team.player_state = PLAYER_STRATEGY_CHOSEN
+            await self._write_packet(
+                writer, MSG_DIY_CHOOSE_READY_RET, self._int_list_body(team.diy_identifiers)
+            )
+            await self._broadcast_status(team)
+        elif message_id == MSG_START_MATCH:
+            if team.state == ENTER_BATTLE_COUNT_DOWN:
+                # The run begins once the countdown is over.
+                team.state = IN_BATTLE
+                team.player_state = PLAYER_IN_BATTLE
+            else:
+                team.state = ENTER_BATTLE_COUNT_DOWN
+                team.player_state = PLAYER_STRATEGY_CHOSEN
             await self._broadcast_status(team)
         elif message_id == MSG_TEAM_LEAVE:
             # The client waits for the answer of the server to leave the room,
@@ -355,6 +380,28 @@ class AutoChessTeamServer:
         return body[start:end].decode("utf-8"), end
 
     @staticmethod
+    def _read_int_list(body):
+        """The numbers of a message, in the shape the client writes them."""
+        if len(body) < 2:
+            return []
+        count = struct.unpack_from(">H", body, 0)[0]
+        values = []
+        for index in range(count):
+            offset = 2 + index * 4
+            if offset + 4 > len(body):
+                break
+            values.append(struct.unpack_from(">i", body, offset)[0])
+        return values
+
+    @staticmethod
+    def _int_list_body(values):
+        """The numbers of a message, in the shape the client reads them."""
+        body = struct.pack(">H", len(values))
+        for value in values:
+            body += struct.pack(">i", value)
+        return body
+
+    @staticmethod
     def _uid_of(team):
         """The uid the client uses in the room."""
         return team.room_uid or team.uid
@@ -396,7 +443,7 @@ class AutoChessTeamServer:
         )
         # The groups of the banned bonds and the DIY identifiers.
         body += AutoChessTeamServer._banned_options_body(team)
-        body += struct.pack(">H", 0)
+        body += AutoChessTeamServer._int_list_body(team.diy_identifiers)
         return body
 
     @staticmethod

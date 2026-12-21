@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 from openbachelors.bp.bp_autoChess import auto_chess_create_team
 from openbachelors.util.auto_chess_team import (
+    DIY_CHOOSE,
     ENTER_BATTLE_COUNT_DOWN,
     INFO_SHOW,
     STRATEGY_CHOOSE,
@@ -111,7 +112,7 @@ def _read_player(reader):
     reader.ubyte()
     option_id = reader.byte()
     banned = reader.list(_read_banned_option)
-    reader.list(lambda r: r.int32())
+    diy = reader.list(lambda r: r.int32())
     return {
         "uid": uid,
         "nickName": nick_name,
@@ -122,6 +123,7 @@ def _read_player(reader):
         "state": state,
         "optionId": option_id,
         "bannedOptions": banned,
+        "diyIdentifiers": diy,
     }
 
 
@@ -220,6 +222,17 @@ def test_single_player_room_handshake_and_strategy_flow():
             message_id, strategy = await _read_packet(reader)
             assert message_id == 810
             assert strategy.endswith(_wire_string("bond_amiya") + struct.pack(">i", 0))
+            message_id, status = await _read_packet(reader)
+            assert message_id == 802
+            # The lineup of the player comes after the strategy.
+            assert _team_state(status) == DIY_CHOOSE
+
+            # The player tells the room which of the operators of his own
+            # lineup he brings into the run.
+            await _send_packet(writer, 831, struct.pack(">H", 2) + struct.pack(">ii", 7, 9))
+            message_id, answer = await _read_packet(reader)
+            assert message_id == 832
+            assert answer == struct.pack(">H", 2) + struct.pack(">ii", 7, 9)
             message_id, status = await _read_packet(reader)
             assert message_id == 802
             assert _team_state(status) == ENTER_BATTLE_COUNT_DOWN
