@@ -302,7 +302,7 @@ def scene_status(
 
 def all_state_sync(
     mode_id="mode_single_20",
-    stage_id="act3autochess_m01",
+    stage_id="act3autochess_m02",
     boss_id="",
     hidden_boss_id="",
     stage_seed=0,

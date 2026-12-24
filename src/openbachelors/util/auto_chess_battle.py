@@ -25,8 +25,9 @@ from .auto_chess_battle_protocol import (
     player_card_info,
     player_runtime_info,
     player_static_info,
+    squad_slot,
 )
-from .auto_chess_team import _string
+from .auto_chess_team import DEFAULT_STAGE_ID, _string
 
 
 logger = logging.getLogger(__name__)
@@ -210,11 +211,25 @@ class AutoChessBattleServer:
         """
         player = self._player_of(body)
         card = player.get("card") or {}
+        squad = [
+            squad_slot(
+                chess_id=slot.get("chessId", ""),
+                char_id=slot.get("charId", ""),
+                tmpl_id=slot.get("tmplId", ""),
+                cultivate_effect_id=slot.get("cultivateEffect", ""),
+                current_equip=slot.get("currentEquip", ""),
+                skin_id=slot.get("skin", ""),
+                slot_type=slot.get("type", 0),
+                potential_rank=slot.get("potentialRank", 0),
+                skill_index=slot.get("skillIndex", 0),
+            )
+            for slot in (player.get("squad") or [])
+        ]
         static_players = [
             player_static_info(
                 uid=str(player.get("uid") or ""),
                 index=0,
-                squad=[],
+                squad=squad,
                 band_id="",
                 card_info=player_card_info(
                     nick_name=card.get("nickName", ""),
@@ -238,6 +253,7 @@ class AutoChessBattleServer:
             MSG_ALL_STATE_SYNC,
             all_state_sync(
                 mode_id=str(player.get("modeId") or "mode_single_20"),
+                stage_id=str(player.get("stageId") or DEFAULT_STAGE_ID),
                 static_players=static_players,
                 players=players,
             ),

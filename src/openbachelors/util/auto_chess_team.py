@@ -9,7 +9,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .opening_auto_chess import banned_bond_units
+from .opening_auto_chess import banned_bond_units, squad_of
 
 
 logger = logging.getLogger(__name__)
@@ -27,6 +27,41 @@ ROOM_LOG_PATH = Path(__file__).resolve().parents[3] / "tmp" / "auto-chess-room.l
 # back.  The rooms are written down here, so the client finds its room again
 # after a restart of the server instead of being told that the room is gone.
 ROOM_STATE_PATH = Path(__file__).resolve().parents[3] / "tmp" / "auto-chess-teams.json"
+
+# The stage a run of the third season of the auto-chess is played on.  The
+# stages of the season are the ones of the table of the activity, and the
+# client reads the stage out of the state of the room.
+DEFAULT_STAGE_ID = "act3autochess_m02"
+
+
+def _squad_of(player_data):
+    """The pieces the player brings into the run.
+
+    The pieces of the player are in the save of the player, and the battle
+    service puts them into the state of the run.
+    """
+    try:
+        squad = squad_of(player_data)
+    except (AttributeError, KeyError, TypeError):
+        return []
+    slots = []
+    for slot_id, slot in (squad or {}).items():
+        if not isinstance(slot, dict):
+            continue
+        slots.append(
+            {
+                "chessId": str(slot.get("chessId") or slot_id),
+                "charId": str(slot.get("charId") or ""),
+                "tmplId": str(slot.get("tmplId") or ""),
+                "cultivateEffect": str(slot.get("cultivateEffect") or ""),
+                "currentEquip": str(slot.get("currentEquip") or ""),
+                "skin": str(slot.get("skin") or ""),
+                "type": int(slot.get("type", 0) or 0),
+                "potentialRank": int(slot.get("potentialRank", 0) or 0),
+                "skillIndex": int(slot.get("skillIndex", 0) or 0),
+            }
+        )
+    return slots
 
 
 def _attach_room_log():
@@ -152,6 +187,11 @@ class _Team:
     player_state: int = PLAYER_BUILDING_NOT_READY
     strategy: str = ""
     option_id: int = 0
+    # The stage the run is played on.  The client reads it out of the state
+    # of the room, so the battle service has to use the same one.
+    stage_id: str = DEFAULT_STAGE_ID
+    # The pieces the player brings into the run.
+    squad: list = field(default_factory=list)
     diy_identifiers: list = field(default_factory=list)
     created_at: int = field(default_factory=lambda: int(time.time()))
     clients: set = field(default_factory=set)
@@ -242,6 +282,8 @@ class AutoChessTeamServer:
             uid=uid,
             mode_id=str(mode_id or "mode_single_1"),
             identity=identity,
+            stage_id=DEFAULT_STAGE_ID,
+            squad=_squad_of(player_data),
         )
         if _is_solo(team.mode_id):
             # A solo run never waits for a second player: the client goes
@@ -282,6 +324,8 @@ class AutoChessTeamServer:
                     strategy=str(record.get("strategy") or ""),
                     option_id=int(record.get("option_id", 0)),
                     diy_identifiers=list(record.get("diy_identifiers") or []),
+                    stage_id=str(record.get("stage_id") or DEFAULT_STAGE_ID),
+                    squad=list(record.get("squad") or []),
                     created_at=int(record.get("created_at", 0)) or int(time.time()),
                 )
             except (KeyError, TypeError, ValueError):
@@ -314,6 +358,8 @@ class AutoChessTeamServer:
                     "strategy": team.strategy,
                     "option_id": team.option_id,
                     "diy_identifiers": list(team.diy_identifiers),
+                    "stage_id": team.stage_id,
+                    "squad": list(team.squad),
                     "created_at": team.created_at,
                 }
             )
@@ -693,7 +739,7 @@ class AutoChessTeamServer:
         body += struct.pack(">q?", team.state_end_ts, True)
         body += _string(uid) + struct.pack(">H", 1)
         body += _string(uid) + _string(team.strategy) + struct.pack(">i", 0)
-        body += _string("act3autochess_m02")
+        body += _string(team.stage_id)
         return body
 
     def battle_player(self, team_id):
@@ -711,7 +757,9 @@ class AutoChessTeamServer:
         return {
             "uid": self._uid_of(team),
             "modeId": team.mode_id,
+            "stageId": team.stage_id,
             "strategy": team.strategy,
+            "squad": list(team.squad),
             "card": {
                 "nickName": str(identity.get("nickName") or "博士"),
                 "nickNumber": str(identity.get("nickNumber") or "0000"),
