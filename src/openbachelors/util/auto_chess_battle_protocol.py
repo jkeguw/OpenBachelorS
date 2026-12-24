@@ -447,13 +447,23 @@ def chess_bond_info(
 
     The layout is the one of
     Torappu.UI.AutoChess.Server.AutoChessBattleChessBondInfo.
+
+    The client writes the object in the order of the members of the class and
+    not in the order of the declaration of them: the state of the bond comes
+    first, then the two counters of the stacks, then the number of the bond
+    and the number of the pieces of the player of that bond.  Every one of
+    them is a byte or a short, so a bond is seven bytes long.
+
+    The number of a bond is the ``identifier`` of it in the table of the
+    activity, not its name: the names of the table are strings, and the
+    client reads the number of the bond as a single byte.
     """
     return (
-        u16(bond_identifier)
-        + i32(stack_persist_cnt)
-        + i32(stack_tmp_cnt)
+        u8(1 if is_active else 0)
+        + i16(stack_persist_cnt)
+        + i16(stack_tmp_cnt)
+        + u8(bond_identifier)
         + u8(char_cnt)
-        + u8(1 if is_active else 0)
     )
 
 
