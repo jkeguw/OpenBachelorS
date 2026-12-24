@@ -208,11 +208,13 @@ def store_good(chess_identifier=0, slot_id=0, price=0, is_frozen=False):
 
     The layout is the one of
     Torappu.UI.AutoChess.Server.AutoChessBattleStoreGoodInfo.
+    The client reads the place of the piece and its price before the number of
+    the piece, so the order of the fields is the order of the reading.
     """
     return (
-        i16(chess_identifier)
-        + u8(slot_id)
+        u8(slot_id)
         + u8(price)
+        + i16(chess_identifier)
         + u8(1 if is_frozen else 0)
     )
 
