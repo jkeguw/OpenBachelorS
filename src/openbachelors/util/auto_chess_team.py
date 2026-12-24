@@ -9,7 +9,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .opening_auto_chess import banned_bond_units, squad_of
+from .opening_auto_chess import _items, _read, banned_bond_units, squad_of
 
 
 logger = logging.getLogger(__name__)
@@ -38,30 +38,37 @@ def _squad_of(player_data):
     """The pieces the player brings into the run.
 
     The pieces of the player are in the save of the player, and the battle
-    service puts them into the state of the run.
+    service puts them into the state of the run.  The save holds nodes and
+    not plain dictionaries, so they are read the way the save is read.
     """
     try:
         squad = squad_of(player_data)
     except (AttributeError, KeyError, TypeError):
         return []
     slots = []
-    for slot_id, slot in (squad or {}).items():
-        if not isinstance(slot, dict):
-            continue
+    for slot_id, slot in _items(squad):
         slots.append(
             {
-                "chessId": str(slot.get("chessId") or slot_id),
-                "charId": str(slot.get("charId") or ""),
-                "tmplId": str(slot.get("tmplId") or ""),
-                "cultivateEffect": str(slot.get("cultivateEffect") or ""),
-                "currentEquip": str(slot.get("currentEquip") or ""),
-                "skin": str(slot.get("skin") or ""),
-                "type": int(slot.get("type", 0) or 0),
-                "potentialRank": int(slot.get("potentialRank", 0) or 0),
-                "skillIndex": int(slot.get("skillIndex", 0) or 0),
+                "chessId": str(_read(slot, "chessId", slot_id) or slot_id),
+                "charId": str(_read(slot, "charId", "") or ""),
+                "tmplId": str(_read(slot, "tmplId", "") or ""),
+                "cultivateEffect": str(_read(slot, "cultivateEffect", "") or ""),
+                "currentEquip": str(_read(slot, "currentEquip", "") or ""),
+                "skin": str(_read(slot, "skin", "") or ""),
+                "type": _number(_read(slot, "type", 0)),
+                "potentialRank": _number(_read(slot, "potentialRank", 0)),
+                "skillIndex": _number(_read(slot, "skillIndex", 0)),
             }
         )
     return slots
+
+
+def _number(value):
+    """A number of the save, or zero when it is not a number."""
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return 0
 
 
 def _attach_room_log():
