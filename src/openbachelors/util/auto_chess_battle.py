@@ -132,6 +132,7 @@ class AutoChessBattleServer:
         peer = writer.get_extra_info("peername")
         logger.info("auto-chess battle: the client connected from %s", peer)
         joined = False
+        state_sent = False
         try:
             while True:
                 packet = await self._read_packet(reader)
@@ -147,12 +148,17 @@ class AutoChessBattleServer:
                 await self._answer(writer, message_id, body)
                 if message_id == MSG_JOIN:
                     joined = True
-                elif message_id == MSG_PROBE and not joined:
+                    state_sent = True
+                elif message_id == MSG_PROBE and not joined and not state_sent:
                     # The client opens the socket of the scene again when it
                     # comes back from a lost connection, but it does not join
                     # the scene again, so the state of the run is sent to it
-                    # once more, or the client waits for it forever.
+                    # once more, or the client waits for it forever.  The
+                    # state is sent once per connection: sending it again with
+                    # every heartbeat would fill the client with the state of
+                    # a run it has already read.
                     await self._send_state_again(writer)
+                    state_sent = True
         except (ConnectionError, OSError, asyncio.IncompleteReadError) as error:
             logger.debug("Auto-chess battle connection ended: %s", error)
         finally:
@@ -189,6 +195,18 @@ class AutoChessBattleServer:
                 json.dump({"teamId": team_id}, handle)
         except OSError:
             logger.debug("auto-chess battle: the room was not written down")
+
+    def set_run(self, team_id):
+        """The room the run that is about to begin belongs to.
+
+        The room tells the scene which run it is when the countdown of the
+        room is over, so the state of the run is built out of the room the
+        player is in and not out of the room of an earlier run.
+        """
+        if not team_id:
+            return
+        logger.info("auto-chess battle: the run of the room %s begins", team_id)
+        self._write_team_id(team_id)
 
     async def _answer(self, writer, message_id, body):
         """Answer the messages the client sends on the socket of the scene."""
