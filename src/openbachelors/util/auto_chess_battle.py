@@ -232,7 +232,7 @@ class AutoChessBattleServer:
         static_players = [
             player_static_info(
                 uid=str(player.get("uid") or ""),
-                index=0,
+                index=1,
                 squad=squad,
                 band_id="",
                 card_info=player_card_info(

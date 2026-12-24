@@ -105,7 +105,7 @@ def items(values):
 
 
 def player_runtime_info(
-    uid_index=0,
+    uid_index=1,
     game_finish=False,
     connect_state=PLAYER_CONNECT_ONLINE,
     shop_level=1,
@@ -206,7 +206,7 @@ def player_card_info(
 
 def player_static_info(
     uid="",
-    index=0,
+    index=1,
     squad=(),
     band_id="",
     card_info=None,
@@ -315,7 +315,7 @@ def effect_status():
 
 
 def preparation_status(
-    uid_index=0,
+    uid_index=1,
     hp=100,
     round_number=1,
     max_deployment_cnt=8,
@@ -379,7 +379,7 @@ def all_state_sync(
     boss_id="",
     hidden_boss_id="",
     stage_seed=0,
-    uid_index=0,
+    uid_index=1,
     banned_bonds=(),
     static_players=(),
     players=(),
