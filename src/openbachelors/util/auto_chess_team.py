@@ -221,6 +221,10 @@ class AutoChessTeamServer:
         # The client reads it out of the state of the room and opens a socket
         # to it, so it is written as "host:port".
         self.battle_address = str(battle_address or "")
+        # The service of the scene: the room tells it which run begins when
+        # the countdown of the room is over, so the state of the run is built
+        # out of the room the player is in.
+        self.battle_service = None
         self._server = None
         self._teams = {}
         self._token_to_team = {}
@@ -556,6 +560,13 @@ class AutoChessTeamServer:
         if team.state != ENTER_BATTLE_COUNT_DOWN:
             return
         self._enter_state(team, IN_BATTLE, PLAYER_IN_BATTLE)
+        # The scene builds the state of the run out of the room, so it has to
+        # know which room the run belongs to before the client enters it.
+        if self.battle_service is not None:
+            try:
+                self.battle_service.set_run(team.team_id)
+            except Exception:  # noqa: BLE001 - the scene is optional
+                logger.debug("auto-chess room: the scene was not told of the run")
         await self._broadcast_status(team)
 
     async def _broadcast_status(self, team):
