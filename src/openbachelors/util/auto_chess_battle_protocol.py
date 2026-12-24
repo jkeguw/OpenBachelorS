@@ -314,6 +314,33 @@ def effect_status():
     return items([])  # progressStatuses
 
 
+def player_skill_status(
+    skill_id="",
+    is_active=False,
+    cost=0,
+    used_count=0,
+    limited_count=0,
+    available_round=0,
+    unlock_cur_value=0,
+    unlock_tar_value=0,
+):
+    """The skill of a player in the run.
+
+    The layout is the one of
+    Torappu.UI.AutoChess.Server.AutoChessPlayerSkillStatus.
+    """
+    return (
+        text(skill_id)
+        + u8(1 if is_active else 0)
+        + u8(cost)
+        + u8(used_count)
+        + u8(limited_count)
+        + u8(available_round)
+        + i32(unlock_cur_value)
+        + i32(unlock_tar_value)
+    )
+
+
 def preparation_status(
     uid_index=1,
     hp=100,
@@ -341,6 +368,7 @@ def preparation_status(
         + round_analytics()
         + effect_status()
         + items([])  # battleSpecialEffects
+        + player_skill_status()
     )
 
 
