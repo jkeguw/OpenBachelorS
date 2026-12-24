@@ -20,8 +20,11 @@ from pathlib import Path
 from .auto_chess_battle_protocol import (
     MSG_ALL_STATE_SYNC,
     MSG_LOADING_READY,
+    PLAYER_STATE_LOADING_NOT_READY,
     all_state_sync,
+    player_card_info,
     player_runtime_info,
+    player_static_info,
 )
 from .auto_chess_team import _string
 
@@ -69,6 +72,9 @@ class AutoChessBattleServer:
         self.port = int(port)
         self._server = None
         self._writers = set()
+        # The service of the rooms: the state of the run is built out of the
+        # room the player comes from.
+        self.team_service = None
 
     @property
     def address(self):
@@ -147,7 +153,7 @@ class AutoChessBattleServer:
             )
             # The client waits for the state of the run once it is in the
             # scene, so the state of the run follows the answer of the join.
-            await self._send_all_state_sync(writer)
+            await self._send_all_state_sync(writer, body)
         elif message_id == MSG_LOADING_READY:
             # The client tells the scene that it has loaded.  The scene
             # answers with the state of the preparation of the player, and
@@ -160,18 +166,81 @@ class AutoChessBattleServer:
             # it is known; until then it is only written down.
             logger.info("auto-chess battle: the message %d is not answered yet", message_id)
 
-    async def _send_all_state_sync(self, writer):
+    @staticmethod
+    def _join_strings(body):
+        """The strings the join of the client carries.
+
+        The join of the scene is the join of the room: the uid the player uses
+        in the room, the id of the room and the token of it.
+        """
+        values = []
+        offset = 0
+        while offset + 2 <= len(body):
+            length = struct.unpack_from(">H", body, offset)[0]
+            offset += 2
+            if offset + length > len(body):
+                break
+            values.append(body[offset:offset + length].decode("utf-8", "replace"))
+            offset += length
+            if len(values) >= 3:
+                break
+        return values
+
+    def _player_of(self, body):
+        """What the client of the scene plays: the room it comes from."""
+        strings = self._join_strings(body)
+        uid = strings[0] if strings else ""
+        team_id = strings[1] if len(strings) > 1 else ""
+        player = {}
+        if self.team_service is not None and team_id:
+            try:
+                player = self.team_service.battle_player(team_id) or {}
+            except Exception:  # noqa: BLE001 - the room is optional
+                player = {}
+        if not player:
+            player = {"uid": uid, "modeId": "", "strategy": "", "card": {}}
+        return player
+
+    async def _send_all_state_sync(self, writer, body=b""):
         """Send the state of the run to the client.
 
         The state of the run is the first message of the scene: the client
         fills the scene of the run with it and waits for it before it shows
         the preparation of the run.
         """
-        players = [player_runtime_info()]
+        player = self._player_of(body)
+        card = player.get("card") or {}
+        static_players = [
+            player_static_info(
+                uid=str(player.get("uid") or ""),
+                index=0,
+                squad=[],
+                band_id="",
+                card_info=player_card_info(
+                    nick_name=card.get("nickName", ""),
+                    nick_number=card.get("nickNumber", ""),
+                    avatar_type=card.get("avatarType", ""),
+                    avatar_id=card.get("avatarId", ""),
+                    secretary=card.get("secretary", ""),
+                    secretary_skin_id=card.get("secretarySkinId", ""),
+                    secretary_skin_sp=card.get("secretarySkinSp", False),
+                    level=card.get("level", 1),
+                    name_card_skin=card.get("nameCardSkin", ""),
+                    name_card_skin_tmpl=card.get("nameCardSkinTmpl", 0),
+                ),
+                auto_chess_skin="",
+                banned_units=[],
+            )
+        ]
+        players = [player_runtime_info(state=PLAYER_STATE_LOADING_NOT_READY)]
         await self._write_packet(
             writer,
             MSG_ALL_STATE_SYNC,
-            all_state_sync(players=players),
+            all_state_sync(
+                mode_id=str(player.get("modeId") or "mode_single_20"),
+                static_players=static_players,
+                players=players,
+            ),
         )
 
     @staticmethod

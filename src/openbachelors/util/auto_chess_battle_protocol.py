@@ -10,6 +10,10 @@ messages below is taken from the Read methods of the client:
 * every number of a message takes the width of the field of it: a byte for
   the small numbers, two bytes for the middling ones and four bytes for the
   large ones.
+
+The element of a list is the class the client reads the element with, and the
+class of the element is the one the field of the message holds, not the one
+the name of the field suggests.
 """
 
 import struct
@@ -35,20 +39,32 @@ MSG_QUICK_VIEW = 379
 MSG_PLAYER_KICK = 110
 
 # The states of the game of the auto-chess: Torappu.AutoChessGameStateType.
-GAME_STATE_NONE = 0
-GAME_STATE_LOADING = 1
-GAME_STATE_SP_PREPARE = 2
-GAME_STATE_PREPARE = 3
-GAME_STATE_BATTLE = 4
+GAME_STATE_NONE = 1
+GAME_STATE_LOADING = 2
+GAME_STATE_SP_PREPARE = 3
+GAME_STATE_PREPARE = 4
+GAME_STATE_BATTLE = 5
+GAME_STATE_HELP_BATTLE = 6
+GAME_STATE_BOSS_BATTLE = 7
+GAME_STATE_SETTLE = 8
+GAME_STATE_END = 9
 
 # The states of a player of the game: Torappu.AutoChessPlayerGameStateType.
-PLAYER_STATE_LOADING_NOT_READY = 0
-PLAYER_STATE_LOADING_READY = 1
-PLAYER_STATE_PREPARATION_NOT_READY = 2
-PLAYER_STATE_PREPARATION_READY = 3
+PLAYER_STATE_LOADING_NOT_READY = 1
+PLAYER_STATE_LOADING_READY = 2
+PLAYER_STATE_PREPARATION_NOT_READY = 3
+PLAYER_STATE_PREPARATION_READY = 4
+PLAYER_STATE_BATTLE_NOT_COMPLETE = 5
+PLAYER_STATE_BATTLE_COMPLETE = 6
 
 # The states of the connection of a player: Torappu.AutoChessPlayerConnectStateType.
-PLAYER_CONNECT_ONLINE = 0
+PLAYER_CONNECT_ONLINE = 1
+PLAYER_CONNECT_MISS_CONN = 2
+PLAYER_CONNECT_QUIT = 3
+
+# The states of the end of a run: Torappu.AutoChessSettleStateType.
+SETTLE_STATE_FAILED = 1
+SETTLE_STATE_SUCCESS = 2
 
 
 def u8(value):
@@ -88,22 +104,127 @@ def items(values):
     return body
 
 
-def player_runtime_info(uid_index=0, hp=100, shop_level=1, state=PLAYER_STATE_PREPARATION_NOT_READY):
+def player_runtime_info(
+    uid_index=0,
+    game_finish=False,
+    connect_state=PLAYER_CONNECT_ONLINE,
+    shop_level=1,
+    hp=100,
+    state=PLAYER_STATE_LOADING_NOT_READY,
+    streak=0,
+    hp_not_changed_streak=0,
+    hp_changed_streak=0,
+    boss_damage=0,
+):
     """The state of a player in the run.
 
     The layout is the one of Torappu.UI.AutoChess.Server.AutoChessBattlePlayerRuntimeInfo.
     """
     return (
         u8(uid_index)
-        + u8(0)  # gameFinish
-        + u8(PLAYER_CONNECT_ONLINE)  # connectState
+        + u8(1 if game_finish else 0)
+        + u8(connect_state)
         + u8(shop_level)
         + i16(hp)
         + u8(state)
-        + u8(0)  # streak
-        + u8(0)  # hpNotChangedStreak
-        + u8(0)  # hpChangedStreak
-        + i32(0)  # bossDamage
+        + u8(streak)
+        + u8(hp_not_changed_streak)
+        + u8(hp_changed_streak)
+        + i32(boss_damage)
+    )
+
+
+def squad_slot(
+    chess_id="",
+    char_id="",
+    tmpl_id="",
+    cultivate_effect_id="",
+    current_equip="",
+    skin_id="",
+    slot_type=0,
+    potential_rank=0,
+    skill_index=0,
+    bond_list=(),
+    is_banned=False,
+):
+    """A piece of the board of a player.
+
+    The layout is the one of Torappu.UI.AutoChess.Server.AutoChessBattleSquadSlot.
+    """
+    return (
+        text(chess_id)
+        + text(char_id)
+        + text(tmpl_id)
+        + text(cultivate_effect_id)
+        + text(current_equip)
+        + text(skin_id)
+        + u8(slot_type)
+        + s8(potential_rank)
+        + s8(skill_index)
+        + items([text(bond) for bond in bond_list])
+        + u8(1 if is_banned else 0)
+    )
+
+
+def banned_unit(bond_id="", chess_identifier=()):
+    """A bond the player may not take.
+
+    The layout is the one of Torappu.UI.AutoChess.Server.BannedUnit.
+    """
+    return text(bond_id) + items([i32(value) for value in chess_identifier])
+
+
+def player_card_info(
+    nick_name="",
+    nick_number="",
+    avatar_type="",
+    avatar_id="",
+    secretary="",
+    secretary_skin_id="",
+    secretary_skin_sp=False,
+    level=1,
+    name_card_skin="",
+    name_card_skin_tmpl=0,
+):
+    """The card of a player: the name and the picture of it.
+
+    The layout is the one of Torappu.UI.AutoChess.Server.AutoChessBattlePlayerCardInfo.
+    """
+    return (
+        text(nick_name)
+        + text(nick_number)
+        + text(avatar_type)
+        + text(avatar_id)
+        + text(secretary)
+        + text(secretary_skin_id)
+        + u8(1 if secretary_skin_sp else 0)
+        + i32(level)
+        + text(name_card_skin)
+        + u8(name_card_skin_tmpl)
+    )
+
+
+def player_static_info(
+    uid="",
+    index=0,
+    squad=(),
+    band_id="",
+    card_info=None,
+    auto_chess_skin="",
+    banned_units=(),
+):
+    """The state of a player that does not change during the run.
+
+    The layout is the one of Torappu.UI.AutoChess.Server.AutoChessBattlePlayerStaticInfo.
+    """
+    return (
+        text(uid)
+        + s8(index)
+        + items(list(squad))
+        + text(band_id)
+        + (card_info if card_info is not None else player_card_info())
+        + text(auto_chess_skin)
+        + items(list(banned_units))
     )
 
 
@@ -147,16 +268,21 @@ def boss_battle_info():
 
 def settle_info():
     """The result of the run of the scene."""
-    return u8(0) + items([])  # settleState, bossRecords
+    return u8(SETTLE_STATE_FAILED) + items([])  # settleState, bossRecords
 
 
-def scene_status(players=(), round_number=1, state=GAME_STATE_PREPARE):
+def scene_status(
+    players=(),
+    round_number=1,
+    state=GAME_STATE_LOADING,
+    ob_uid_index=0,
+):
     """The state of the scene of the run.
 
     The layout is the one of Torappu.UI.AutoChess.Server.AutoChessBattleSceneStatus.
     """
     return (
-        s8(0)  # obUidIndex
+        s8(ob_uid_index)  # obUidIndex
         + u8(state)
         + u8(round_number)
         + i64(0)  # forceEndTs
@@ -176,12 +302,13 @@ def scene_status(players=(), round_number=1, state=GAME_STATE_PREPARE):
 
 def all_state_sync(
     mode_id="mode_single_20",
-    stage_id="act3autochess_m02",
+    stage_id="act3autochess_m01",
     boss_id="",
     hidden_boss_id="",
     stage_seed=0,
     uid_index=0,
     banned_bonds=(),
+    static_players=(),
     players=(),
     enemy_types=(),
 ):
@@ -197,7 +324,7 @@ def all_state_sync(
         + i32(stage_seed)
         + u8(uid_index)
         + items([text(bond) for bond in banned_bonds])
-        + items(list(players))
+        + items(list(static_players))
         + scene_status(players)
         + items([text(enemy) for enemy in enemy_types])
     )

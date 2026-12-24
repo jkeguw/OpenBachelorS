@@ -116,6 +116,9 @@ async def lifespan(app: FastAPI):
     auto_chess_team_service = AutoChessTeamServer(
         battle_address=auto_chess_battle_service.address
     )
+    # The battle service builds the state of the run out of the room the
+    # player comes from.
+    auto_chess_battle_service.team_service = auto_chess_team_service
     try:
         await auto_chess_team_service.start()
         app.state.auto_chess_team_service = auto_chess_team_service

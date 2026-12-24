@@ -696,6 +696,36 @@ class AutoChessTeamServer:
         body += _string("act3autochess_m02")
         return body
 
+    def battle_player(self, team_id):
+        """What the battle service needs to know about the player of a room.
+
+        The battle service builds the state of the run out of it, so the room
+        gives the name of the player, the mode of the run and the card of the
+        player.
+        """
+        team = self._teams.get(str(team_id or ""))
+        if team is None:
+            return {}
+        identity = team.identity or {}
+        avatar = identity.get("avatar") or {}
+        return {
+            "uid": self._uid_of(team),
+            "modeId": team.mode_id,
+            "strategy": team.strategy,
+            "card": {
+                "nickName": str(identity.get("nickName") or "博士"),
+                "nickNumber": str(identity.get("nickNumber") or "0000"),
+                "avatarType": str(avatar.get("type") or "ICON").upper(),
+                "avatarId": str(avatar.get("id") or "avatar_def_10"),
+                "secretary": str(identity.get("secretary") or ""),
+                "secretarySkinId": str(identity.get("secretarySkinId") or ""),
+                "secretarySkinSp": bool(identity.get("secretarySkinSp", False)),
+                "level": int(identity.get("level", 1) or 1),
+                "nameCardSkin": str(identity.get("nameCardSkinId") or ""),
+                "nameCardSkinTmpl": 0,
+            },
+        }
+
     @classmethod
     def _strategy_body(cls, team):
         uid = cls._uid_of(team)
