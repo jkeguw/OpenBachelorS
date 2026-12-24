@@ -348,11 +348,15 @@ def scene_status(
     players=(),
     round_number=1,
     state=GAME_STATE_LOADING,
-    ob_uid_index=0,
+    ob_uid_index=1,
 ):
     """The state of the scene of the run.
 
     The layout is the one of Torappu.UI.AutoChess.Server.AutoChessBattleSceneStatus.
+
+    The index of the observer names a player of the run: the client builds a
+    player of its own for that index, and it refuses an index below 1, so the
+    index of the player of the run itself is sent.
     """
     return (
         s8(ob_uid_index)  # obUidIndex
@@ -398,6 +402,6 @@ def all_state_sync(
         + u8(uid_index)
         + items([text(bond) for bond in banned_bonds])
         + items(list(static_players))
-        + scene_status(players)
+        + scene_status(players, ob_uid_index=uid_index)
         + items([text(enemy) for enemy in enemy_types])
     )
