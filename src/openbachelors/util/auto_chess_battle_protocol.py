@@ -9,7 +9,11 @@ messages below is taken from the Read methods of the client:
 * a list takes two bytes of count and the elements of it;
 * every number of a message takes the width of the field of it: a byte for
   the small numbers, two bytes for the middling ones and four bytes for the
-  large ones.
+  large ones;
+* an object that may be there takes two bytes of head, and the object itself
+  follows only when the head is not zero.  The special preparation of the
+  scene, the boss of the round, the help battle, the boss battle, the result
+  of the run and the pick of the player are objects of that kind.
 
 The element of a list is the class the client reads the element with, and the
 class of the element is the one the field of the message holds, not the one
@@ -274,9 +278,20 @@ def player_static_info(
 
 
 def sp_preparation_info():
-    """The special preparation of the scene."""
+    """The special preparation of the scene.
+
+    The client reads the preparation as an object that may be there: the two
+    bytes of the head tell it if the object follows.  The object itself has a
+    list of the options, a list of the players in the queue, the id of the
+    preparation, the time it ends, the place of the player in the queue and
+    the sign of a choice of more than one player.
+
+    The head is what the preparation of the players follows, so the state of
+    the preparation of the players is read at the right place.
+    """
     return (
-        items([])  # options
+        u16(1)  # the object is there
+        + items([])  # options
         + items([])  # playersQueue
         + text("")  # spId
         + i64(0)  # finTs
@@ -285,25 +300,46 @@ def sp_preparation_info():
     )
 
 
-def boss_round_info():
-    """The boss of the round of the scene."""
+def boss_round_info(present=False):
+    """The boss of the round of the scene.
+
+    The client reads it as an object that may be there: the two bytes of the
+    head tell it if the object follows, so the object is only sent when the
+    round has a boss.
+    """
+    if not present:
+        return u16(0)
     return (
-        u8(0)  # isHiddenBoss
+        u16(1)
+        + u8(0)  # isHiddenBoss
         + text("")  # bossId
         + i16(0)  # hp
         + items([])  # groupInfos
     )
 
 
-def help_battle_info():
-    """The help battle of the scene."""
-    return items([]) + items([])  # escapedEnemies, players
+def help_battle_info(present=False):
+    """The help battle of the scene.
+
+    The client reads it as an object that may be there: the two bytes of the
+    head tell it if the object follows.
+    """
+    if not present:
+        return u16(0)
+    return u16(1) + items([]) + items([])  # escapedEnemies, players
 
 
-def boss_battle_info():
-    """The boss battle of the scene."""
+def boss_battle_info(present=False):
+    """The boss battle of the scene.
+
+    The client reads it as an object that may be there: the two bytes of the
+    head tell it if the object follows.
+    """
+    if not present:
+        return u16(0)
     return (
-        u8(0)  # group
+        u16(1)
+        + u8(0)  # group
         + i32(0)  # bossHp
         + i16(0)  # enemyCount
         + items([])  # enemyGroup
@@ -311,9 +347,16 @@ def boss_battle_info():
     )
 
 
-def settle_info():
-    """The result of the run of the scene."""
-    return u8(SETTLE_STATE_FAILED) + items([])  # settleState, bossRecords
+def settle_info(present=False):
+    """The result of the run of the scene.
+
+    The client reads it as an object that may be there: the two bytes of the
+    head tell it if the object follows, so the object is only sent when the
+    run is over.
+    """
+    if not present:
+        return u16(0)
+    return u16(1) + u8(SETTLE_STATE_FAILED) + items([])  # settleState, bossRecords
 
 
 def store_info(level=1, coin=10, upgrade_price=3, refresh_price=2, goods=()):
@@ -334,12 +377,19 @@ def store_info(level=1, coin=10, upgrade_price=3, refresh_price=2, goods=()):
     )
 
 
-def self_choice_info():
+def self_choice_info(present=False):
     """The pick of the player of the preparation.
 
-    The layout is the one of Torappu.UI.AutoChess.Server.AutoChessBattleSelfChoiceInfo.
+    The layout is the one of
+    Torappu.UI.AutoChess.Server.AutoChessBattleSelfChoiceInfo.
+
+    The client reads it as an object that may be there: the two bytes of the
+    head tell it if the object follows, so the object is only sent when the
+    player has a pick to make.
     """
-    return items([]) + text("")  # options, id
+    if not present:
+        return u16(0)
+    return u16(1) + items([]) + text("")  # options, id
 
 
 def round_analytics():
