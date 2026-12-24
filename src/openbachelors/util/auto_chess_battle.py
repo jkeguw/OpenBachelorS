@@ -25,6 +25,7 @@ from .auto_chess_battle_protocol import (
     PLAYER_STATE_LOADING_NOT_READY,
     all_state_sync,
     char_chess,
+    chess_bond_info,
     player_card_info,
     player_runtime_info,
     player_static_info,
@@ -33,7 +34,7 @@ from .auto_chess_battle_protocol import (
     store_good,
 )
 from .auto_chess_team import DEFAULT_STAGE_ID, _string
-from .opening_auto_chess import chess_identifier, shop_chess_ids, shop_price
+from .opening_auto_chess import bond_infos, chess_identifier, shop_chess_ids, shop_price
 
 
 logger = logging.getLogger(__name__)
@@ -322,10 +323,27 @@ class AutoChessBattleServer:
             )
             for index, chess_id in enumerate(shop_chess_ids(mode_id, timestamp))
         ]
+        # The panel of the strategy of the player is filled with the bonds of
+        # the mode, and the client counts the pieces of the player of every
+        # one of them.
+        lineup = [
+            str(slot.get("chessId") or "")
+            for slot in (player.get("squad") or [])
+            if str(slot.get("chessId") or "")
+        ]
+        bonds = [
+            chess_bond_info(
+                bond_identifier=number,
+                char_cnt=count,
+                is_active=active,
+            )
+            for number, count, active in bond_infos(mode_id, timestamp, lineup)
+        ]
         preparation = preparation_status(
             uid_index=1,
             char_chess=pieces,
             goods=goods,
+            bonds=bonds,
         )
         static_players = [
             player_static_info(

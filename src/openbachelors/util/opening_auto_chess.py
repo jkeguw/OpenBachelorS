@@ -362,6 +362,26 @@ def shop_price(timestamp):
     return 0
 
 
+def bond_infos(mode_id, timestamp, chess_ids=()):
+    """The bonds of a mode, in the shape the client reads them.
+
+    The client names a bond by its number in the table of the activity, and
+    it counts the pieces of the player of every bond, so the panel of the
+    strategy of the player is filled with the bonds of the mode.
+    """
+    infos = []
+    numbers = {chess_identifier(chess_id, timestamp) for chess_id in chess_ids}
+    for bond_id, row in mode_bond_rows(mode_id, timestamp):
+        number = _read(row, "identifier")
+        if number is None:
+            continue
+        pieces = set(bond_chess_ids(bond_id, timestamp))
+        count = len([piece for piece in numbers if piece in pieces])
+        active = _read(row, "activeCount", 0)
+        infos.append((int(number), count, bool(active) and count >= int(active)))
+    return infos
+
+
 def bond_chess_ids(bond_id, timestamp):
     """The numbers of the chess pieces a bond touches.
 

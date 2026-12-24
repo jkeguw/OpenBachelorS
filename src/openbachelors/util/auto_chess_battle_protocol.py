@@ -436,6 +436,27 @@ def player_skill_status(
     )
 
 
+def chess_bond_info(
+    bond_identifier=0,
+    stack_persist_cnt=0,
+    stack_tmp_cnt=0,
+    char_cnt=0,
+    is_active=False,
+):
+    """A bond of the preparation of a player.
+
+    The layout is the one of
+    Torappu.UI.AutoChess.Server.AutoChessBattleChessBondInfo.
+    """
+    return (
+        u16(bond_identifier)
+        + i32(stack_persist_cnt)
+        + i32(stack_tmp_cnt)
+        + u8(char_cnt)
+        + u8(1 if is_active else 0)
+    )
+
+
 def preparation_status(
     uid_index=1,
     hp=100,
@@ -444,6 +465,7 @@ def preparation_status(
     char_chess=(),
     positions=(),
     goods=(),
+    bonds=(),
     store_level=1,
     store_coin=10,
 ):
@@ -461,7 +483,7 @@ def preparation_status(
         + items([])  # equipChess
         + items([])  # trapChess
         + items(list(positions))
-        + items([])  # bonds
+        + items(list(bonds))
         + self_choice_info()
         + u8(max_deployment_cnt)
         + items([])  # effectEnemies
