@@ -12,6 +12,7 @@ the messages of the scene can be read.
 """
 
 import asyncio
+import json
 import logging
 import struct
 import time
@@ -36,6 +37,12 @@ logger = logging.getLogger(__name__)
 logger.setLevel(logging.DEBUG)
 
 BATTLE_LOG_PATH = Path(__file__).resolve().parents[3] / "tmp" / "auto-chess-battle.log"
+
+# The room of the last run of the auto-chess.  The client opens the socket of
+# the scene again when it comes back from a lost connection, but it does not
+# join the scene again, so the room is written down here to find the run of
+# the client again.
+STATE_PATH = Path(__file__).resolve().parents[3] / "tmp" / "auto-chess-battle-state.json"
 
 
 def _attach_battle_log():
@@ -78,6 +85,11 @@ class AutoChessBattleServer:
         # The service of the rooms: the state of the run is built out of the
         # room the player comes from.
         self.team_service = None
+        # The room the player of the scene comes from.  The client does not
+        # join the scene again when it comes back from a lost connection, so
+        # the room is written down here and the state of the run is sent to
+        # the client again when it reconnects.
+        self._team_id = self._read_team_id()
 
     @property
     def address(self):
@@ -119,6 +131,7 @@ class AutoChessBattleServer:
         self._writers.add(writer)
         peer = writer.get_extra_info("peername")
         logger.info("auto-chess battle: the client connected from %s", peer)
+        joined = False
         try:
             while True:
                 packet = await self._read_packet(reader)
@@ -132,6 +145,14 @@ class AutoChessBattleServer:
                     body.hex(),
                 )
                 await self._answer(writer, message_id, body)
+                if message_id == MSG_JOIN:
+                    joined = True
+                elif message_id == MSG_PROBE and not joined:
+                    # The client opens the socket of the scene again when it
+                    # comes back from a lost connection, but it does not join
+                    # the scene again, so the state of the run is sent to it
+                    # once more, or the client waits for it forever.
+                    await self._send_state_again(writer)
         except (ConnectionError, OSError, asyncio.IncompleteReadError) as error:
             logger.debug("Auto-chess battle connection ended: %s", error)
         finally:
@@ -141,6 +162,33 @@ class AutoChessBattleServer:
                 await writer.wait_closed()
             except OSError:
                 pass
+
+    async def _send_state_again(self, writer):
+        """Send the state of the run to a client that came back."""
+        if not self._team_id:
+            return
+        logger.info(
+            "auto-chess battle: the client came back, the state of the run is sent again"
+        )
+        await self._send_all_state_sync(writer, self._team_id)
+
+    def _read_team_id(self):
+        """The room of the last run the client played."""
+        try:
+            with open(STATE_PATH, encoding="utf-8") as handle:
+                return json.load(handle).get("teamId", "")
+        except (OSError, ValueError):
+            return ""
+
+    def _write_team_id(self, team_id):
+        """Write the room of the last run down, so that it survives a restart."""
+        self._team_id = team_id
+        try:
+            STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
+            with open(STATE_PATH, "w", encoding="utf-8") as handle:
+                json.dump({"teamId": team_id}, handle)
+        except OSError:
+            logger.debug("auto-chess battle: the room was not written down")
 
     async def _answer(self, writer, message_id, body):
         """Answer the messages the client sends on the socket of the scene."""
@@ -156,7 +204,9 @@ class AutoChessBattleServer:
             )
             # The client waits for the state of the run once it is in the
             # scene, so the state of the run follows the answer of the join.
-            await self._send_all_state_sync(writer, body)
+            team_id = self._join_strings(body)[1] if len(self._join_strings(body)) > 1 else ""
+            self._write_team_id(team_id)
+            await self._send_all_state_sync(writer, team_id)
         elif message_id == MSG_LOADING_READY:
             # The client tells the scene that it has loaded, and the scene
             # answers with the state of the preparation of the player.
@@ -191,11 +241,8 @@ class AutoChessBattleServer:
                 break
         return values
 
-    def _player_of(self, body):
+    def _player_of(self, team_id):
         """What the client of the scene plays: the room it comes from."""
-        strings = self._join_strings(body)
-        uid = strings[0] if strings else ""
-        team_id = strings[1] if len(strings) > 1 else ""
         player = {}
         if self.team_service is not None and team_id:
             try:
@@ -203,17 +250,17 @@ class AutoChessBattleServer:
             except Exception:  # noqa: BLE001 - the room is optional
                 player = {}
         if not player:
-            player = {"uid": uid, "modeId": "", "strategy": "", "card": {}}
+            player = {"uid": "", "modeId": "", "strategy": "", "card": {}}
         return player
 
-    async def _send_all_state_sync(self, writer, body=b""):
+    async def _send_all_state_sync(self, writer, team_id=""):
         """Send the state of the run to the client.
 
         The state of the run is the first message of the scene: the client
         fills the scene of the run with it and waits for it before it shows
         the preparation of the run.
         """
-        player = self._player_of(body)
+        player = self._player_of(team_id)
         card = player.get("card") or {}
         squad = [
             squad_slot(
