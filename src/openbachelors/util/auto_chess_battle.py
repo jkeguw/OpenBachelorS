@@ -19,7 +19,9 @@ import time
 from pathlib import Path
 
 from .auto_chess_battle_protocol import (
+    GAME_STATE_PREPARE,
     MSG_ALL_STATE_SYNC,
+    MSG_CHANGE_STATUS,
     MSG_LOADING_READY,
     MSG_PREPARATION_STATUS,
     PLAYER_STATE_LOADING_NOT_READY,
@@ -30,6 +32,7 @@ from .auto_chess_battle_protocol import (
     player_runtime_info,
     player_static_info,
     preparation_status,
+    scene_status,
     squad_slot,
     store_good,
 )
@@ -377,6 +380,20 @@ class AutoChessBattleServer:
                 static_players=static_players,
                 players=players,
                 preparations=[preparation],
+            ),
+        )
+        # The client does not begin the preparation on its own: the state of
+        # the scene is what the server changes, and the client waits for the
+        # change of it before it shows the preparation.  Without the change the
+        # client stays on the bench of the pieces with no round and no clock.
+        await self._write_packet(
+            writer,
+            MSG_CHANGE_STATUS,
+            scene_status(
+                players,
+                ob_uid_index=1,
+                preparations=[preparation],
+                state=GAME_STATE_PREPARE,
             ),
         )
 
