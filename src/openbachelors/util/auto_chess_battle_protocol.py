@@ -271,6 +271,79 @@ def settle_info():
     return u8(SETTLE_STATE_FAILED) + items([])  # settleState, bossRecords
 
 
+def store_info(level=1, coin=10, upgrade_price=3, refresh_price=2):
+    """The shop of the preparation of a player.
+
+    The layout is the one of Torappu.UI.AutoChess.Server.AutoChessBattleStoreInfo.
+    """
+    return (
+        u8(level)
+        + u8(coin)
+        + u8(upgrade_price)
+        + u8(refresh_price)
+        + u8(0)  # isSpecialGoods
+        + s8(1)  # freeRefreshCnt
+        + u8(0)  # specialRefresh
+        + items([])  # goods
+        + u8(0)  # refreshSeq
+    )
+
+
+def self_choice_info():
+    """The pick of the player of the preparation.
+
+    The layout is the one of Torappu.UI.AutoChess.Server.AutoChessBattleSelfChoiceInfo.
+    """
+    return items([]) + text("")  # options, id
+
+
+def round_analytics():
+    """What the player gained in the round of the preparation.
+
+    The layout is the one of
+    Torappu.UI.AutoChess.Server.AutoChessBattlePreparationRoundAnalytics.
+    """
+    return items([]) + u8(0)  # chessGained, coinCost
+
+
+def effect_status():
+    """The state of the effects of the run.
+
+    The layout is the one of Torappu.UI.AutoChess.Server.AutoChessEffectStatus.
+    """
+    return items([])  # progressStatuses
+
+
+def preparation_status(
+    uid_index=0,
+    hp=100,
+    round_number=1,
+    max_deployment_cnt=8,
+):
+    """The state of the preparation of a player.
+
+    The layout is the one of
+    Torappu.UI.AutoChess.Server.AutoChessBattlePreparationStatus.
+    """
+    return (
+        u8(uid_index)
+        + i16(hp)
+        + u8(round_number)
+        + store_info()
+        + items([])  # charChess
+        + items([])  # equipChess
+        + items([])  # trapChess
+        + items([])  # positions
+        + items([])  # bonds
+        + self_choice_info()
+        + u8(max_deployment_cnt)
+        + items([])  # effectEnemies
+        + round_analytics()
+        + effect_status()
+        + items([])  # battleSpecialEffects
+    )
+
+
 def scene_status(
     players=(),
     round_number=1,

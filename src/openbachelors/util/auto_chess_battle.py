@@ -20,11 +20,13 @@ from pathlib import Path
 from .auto_chess_battle_protocol import (
     MSG_ALL_STATE_SYNC,
     MSG_LOADING_READY,
+    MSG_PREPARATION_STATUS,
     PLAYER_STATE_LOADING_NOT_READY,
     all_state_sync,
     player_card_info,
     player_runtime_info,
     player_static_info,
+    preparation_status,
     squad_slot,
 )
 from .auto_chess_team import DEFAULT_STAGE_ID, _string
@@ -156,11 +158,13 @@ class AutoChessBattleServer:
             # scene, so the state of the run follows the answer of the join.
             await self._send_all_state_sync(writer, body)
         elif message_id == MSG_LOADING_READY:
-            # The client tells the scene that it has loaded.  The scene
-            # answers with the state of the preparation of the player, and
-            # that answer is written down until its shape is known.
+            # The client tells the scene that it has loaded, and the scene
+            # answers with the state of the preparation of the player.
+            await self._write_packet(
+                writer, MSG_PREPARATION_STATUS, preparation_status()
+            )
             logger.info(
-                "auto-chess battle: the client has loaded, the preparation is not answered yet"
+                "auto-chess battle: the client has loaded, the preparation is sent"
             )
         else:
             # Every other message of the scene is answered once the shape of
