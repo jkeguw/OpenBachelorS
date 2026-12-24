@@ -320,6 +320,48 @@ def banned_bond_groups(mode_id, seed, timestamp):
     return groups
 
 
+def chess_identifier(chess_id, timestamp):
+    """The number of a chess piece of the activity.
+
+    The client names a chess piece by its number in the protocol of the scene,
+    and the number of a piece is the identifier of it among the pieces of the
+    activity.
+    """
+    block = _version_block(latest_version(timestamp))
+    pieces = _read(block, "charChessDataDict", {})
+    return int(_read(_read(pieces, chess_id, {}), "identifier", 0) or 0)
+
+
+def shop_chess_ids(mode_id, timestamp):
+    """The pieces in the shop of the preparation of a player.
+
+    The shop of a mode holds the pieces of the table of the activity, and the
+    client names them by their numbers.  The shop of the first level of the
+    mode is the one the run begins with.
+    """
+    block = _version_block(latest_version(timestamp))
+    levels = _read(_read(block, "shopLevelDataDict", {}), mode_id, {})
+    count = int(_read(_read(levels, "1", {}), "charChessCount", 0) or 0)
+    pieces = []
+    for chess_id, row in _items(_read(block, "charShopChessDatas", {})):
+        if _read(row, "isHidden", False):
+            continue
+        if int(_read(row, "chessLevel", 0) or 0) != 1:
+            continue
+        pieces.append((int(_read(row, "shopLevelSortId", 0) or 0), chess_id))
+    pieces.sort()
+    return [chess_id for _sort_id, chess_id in pieces[:count]]
+
+
+def shop_price(timestamp):
+    """The price of a piece in the shop of the preparation."""
+    block = _version_block(latest_version(timestamp))
+    for row in _rows(_read(_read(block, "shopCharChessInfoData", {}), "1", [])):
+        if not _read(row, "isGolden", False):
+            return int(_read(row, "purchasePrice", 0) or 0)
+    return 0
+
+
 def bond_chess_ids(bond_id, timestamp):
     """The numbers of the chess pieces a bond touches.
 

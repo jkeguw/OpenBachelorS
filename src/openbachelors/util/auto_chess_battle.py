@@ -24,13 +24,16 @@ from .auto_chess_battle_protocol import (
     MSG_PREPARATION_STATUS,
     PLAYER_STATE_LOADING_NOT_READY,
     all_state_sync,
+    char_chess,
     player_card_info,
     player_runtime_info,
     player_static_info,
     preparation_status,
     squad_slot,
+    store_good,
 )
 from .auto_chess_team import DEFAULT_STAGE_ID, _string
+from .opening_auto_chess import chess_identifier, shop_chess_ids, shop_price
 
 
 logger = logging.getLogger(__name__)
@@ -280,6 +283,8 @@ class AutoChessBattleServer:
         """
         player = self._player_of(team_id)
         card = player.get("card") or {}
+        timestamp = int(time.time())
+        mode_id = str(player.get("modeId") or "mode_single_20")
         squad = [
             squad_slot(
                 chess_id=slot.get("chessId", ""),
@@ -294,12 +299,40 @@ class AutoChessBattleServer:
             )
             for slot in (player.get("squad") or [])
         ]
+        # The board of the preparation is built out of the state of the
+        # preparation of the player, and the pieces of it are the pieces the
+        # player brings into the run.  The number of a piece is the number of
+        # it among the pieces of the activity.
+        pieces = []
+        for index, slot in enumerate(player.get("squad") or []):
+            chess_id = str(slot.get("chessId") or "")
+            if not chess_id:
+                continue
+            pieces.append(
+                char_chess(
+                    inst_id=index + 1,
+                    chess_identifier=chess_identifier(chess_id, timestamp),
+                )
+            )
+        goods = [
+            store_good(
+                chess_identifier=chess_identifier(chess_id, timestamp),
+                slot_id=index,
+                price=shop_price(timestamp),
+            )
+            for index, chess_id in enumerate(shop_chess_ids(mode_id, timestamp))
+        ]
+        preparation = preparation_status(
+            uid_index=1,
+            char_chess=pieces,
+            goods=goods,
+        )
         static_players = [
             player_static_info(
                 uid=str(player.get("uid") or ""),
                 index=1,
                 squad=squad,
-                band_id="",
+                band_id=str(player.get("strategy") or ""),
                 card_info=player_card_info(
                     nick_name=card.get("nickName", ""),
                     nick_number=card.get("nickNumber", ""),
@@ -321,10 +354,11 @@ class AutoChessBattleServer:
             writer,
             MSG_ALL_STATE_SYNC,
             all_state_sync(
-                mode_id=str(player.get("modeId") or "mode_single_20"),
+                mode_id=mode_id,
                 stage_id=str(player.get("stageId") or DEFAULT_STAGE_ID),
                 static_players=static_players,
                 players=players,
+                preparations=[preparation],
             ),
         )
 

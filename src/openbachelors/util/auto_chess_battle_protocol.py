@@ -174,6 +174,49 @@ def banned_unit(bond_id="", chess_identifier=()):
     return text(bond_id) + items([i32(value) for value in chess_identifier])
 
 
+def char_chess(
+    inst_id=0,
+    chess_identifier=0,
+    equip_inst_ids=(),
+    bond_max_add=0,
+    sold_price=0,
+):
+    """A piece of the board of a player in the preparation.
+
+    The layout is the one of Torappu.UI.AutoChess.Server.AutoChessBattleCharChess.
+    """
+    return (
+        i32(inst_id)
+        + items([i32(value) for value in equip_inst_ids])
+        + i16(chess_identifier)
+        + i16(bond_max_add)
+        + u8(sold_price)
+    )
+
+
+def chess_pos_unit(inst_id=0, position=0, chess_type=0, direction=0):
+    """A piece of a player on the board of the preparation.
+
+    The layout is the one of
+    Torappu.UI.AutoChess.Server.AutoChessBattleChessPosUnitInfo.
+    """
+    return i32(inst_id) + i32(position) + u8(chess_type) + u8(direction)
+
+
+def store_good(chess_identifier=0, slot_id=0, price=0, is_frozen=False):
+    """A piece in the shop of the preparation of a player.
+
+    The layout is the one of
+    Torappu.UI.AutoChess.Server.AutoChessBattleStoreGoodInfo.
+    """
+    return (
+        i16(chess_identifier)
+        + u8(slot_id)
+        + u8(price)
+        + u8(1 if is_frozen else 0)
+    )
+
+
 def player_card_info(
     nick_name="",
     nick_number="",
@@ -271,7 +314,7 @@ def settle_info():
     return u8(SETTLE_STATE_FAILED) + items([])  # settleState, bossRecords
 
 
-def store_info(level=1, coin=10, upgrade_price=3, refresh_price=2):
+def store_info(level=1, coin=10, upgrade_price=3, refresh_price=2, goods=()):
     """The shop of the preparation of a player.
 
     The layout is the one of Torappu.UI.AutoChess.Server.AutoChessBattleStoreInfo.
@@ -284,7 +327,7 @@ def store_info(level=1, coin=10, upgrade_price=3, refresh_price=2):
         + u8(0)  # isSpecialGoods
         + s8(1)  # freeRefreshCnt
         + u8(0)  # specialRefresh
-        + items([])  # goods
+        + items(list(goods))  # goods
         + u8(0)  # refreshSeq
     )
 
@@ -346,6 +389,11 @@ def preparation_status(
     hp=100,
     round_number=1,
     max_deployment_cnt=8,
+    char_chess=(),
+    positions=(),
+    goods=(),
+    store_level=1,
+    store_coin=10,
 ):
     """The state of the preparation of a player.
 
@@ -356,11 +404,11 @@ def preparation_status(
         u8(uid_index)
         + i16(hp)
         + u8(round_number)
-        + store_info()
-        + items([])  # charChess
+        + store_info(level=store_level, coin=store_coin, goods=goods)
+        + items(list(char_chess))
         + items([])  # equipChess
         + items([])  # trapChess
-        + items([])  # positions
+        + items(list(positions))
         + items([])  # bonds
         + self_choice_info()
         + u8(max_deployment_cnt)
@@ -377,6 +425,7 @@ def scene_status(
     round_number=1,
     state=GAME_STATE_LOADING,
     ob_uid_index=1,
+    preparations=(),
 ):
     """The state of the scene of the run.
 
@@ -385,6 +434,10 @@ def scene_status(
     The index of the observer names a player of the run: the client builds a
     player of its own for that index, and it refuses an index below 1, so the
     index of the player of the run itself is sent.
+
+    The state of the preparation of the players is part of the state of the
+    scene: the client builds the board of the preparation out of it, so the
+    pieces of the player are sent with the state of the run.
     """
     return (
         s8(ob_uid_index)  # obUidIndex
@@ -394,7 +447,7 @@ def scene_status(
         + items(list(players))  # runtimePlayers
         + items([])  # roundEnemies
         + sp_preparation_info()
-        + items([])  # preparationStatus
+        + items(list(preparations))  # preparationStatus
         + boss_round_info()
         + items([])  # selfBattleInfos
         + help_battle_info()
@@ -415,6 +468,7 @@ def all_state_sync(
     banned_bonds=(),
     static_players=(),
     players=(),
+    preparations=(),
     enemy_types=(),
 ):
     """The whole state of the run, the first message of the scene.
@@ -430,6 +484,10 @@ def all_state_sync(
         + u8(uid_index)
         + items([text(bond) for bond in banned_bonds])
         + items(list(static_players))
-        + scene_status(players, ob_uid_index=uid_index)
+        + scene_status(
+            players,
+            ob_uid_index=uid_index,
+            preparations=preparations,
+        )
         + items([text(enemy) for enemy in enemy_types])
     )
