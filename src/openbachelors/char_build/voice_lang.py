@@ -49,27 +49,22 @@ def repair_voice_langs(player_data):
     """Replace the voice language values the client cannot read.
 
     The values are repaired every time a save is loaded, so a save that already
-    carries one is healed instead of keeping the client out of the game.
+    carries one is healed instead of keeping the client out of the game. Only the
+    deltas are looked at: the template is ours, so it holds nothing the client
+    cannot read.
     """
     legal = voice_langs()
+    _repair_delta(player_data.sav_delta_json.modified_dict, legal)
+    _repair_delta(player_data.sav_pending_delta_json.modified_dict, legal)
 
-    if "status" in player_data:
-        status = player_data["status"]
-        if "globalVoiceLan" in status and status["globalVoiceLan"] not in legal:
-            status["globalVoiceLan"] = default_voice_lang()
 
-    if "troop" not in player_data:
+def _repair_delta(node, legal):
+    """The voice languages of a delta that the client cannot read, replaced."""
+    if not isinstance(node, dict):
         return
-    troop = player_data["troop"]
-    if "chars" not in troop:
-        return
-
-    chars = troop["chars"]
-    entries = list(chars.items()) if isinstance(chars, dict) else list(chars)
-    for _, char in entries:
-        if "voiceLan" not in char:
-            continue
-        if char["voiceLan"] in legal:
-            continue
-        char_id = char["charId"] if "charId" in char else None
-        char["voiceLan"] = char_voice_lang(char_id)
+    for key, value in node.items():
+        if isinstance(value, dict):
+            _repair_delta(value, legal)
+        elif key in ("voiceLan", "globalVoiceLan") and isinstance(value, str) and value not in legal:
+            char_id = node.get("charId")
+            node[key] = char_voice_lang(char_id) if char_id else default_voice_lang()
