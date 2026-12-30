@@ -120,6 +120,22 @@ def has_cleared_opening_stage(player_data, stage_id, min_state=PASSED):
     return stage_id in stages and stages[stage_id]["state"] >= min_state
 
 
+def _opening_six_star_compatible(stage):
+    """The official compatible record of a six-star stage, if it has one.
+
+    A six-star variant covers its normal stage: the record keeps that stage
+    free of charge and pays its rewards out on a complete clear only.
+    """
+    if stage["difficulty"] != "SIX_STAR":
+        return None
+    stage_id = stage["stageId"]
+    base_id = stage_id[:-2] if stage_id.endswith("#s") else stage_id
+    compatible = const_json_loader[STAGE_TABLE]["sixStarCompatibleInfo"]
+    if base_id not in compatible:
+        return None
+    return compatible[base_id]
+
+
 def _lower_difficulty_stages(stage):
     difficulty = stage["diffGroup"]
     stage_table = const_json_loader[STAGE_TABLE]
@@ -1240,13 +1256,14 @@ def settle_opening_battle(player_data, summary):
         hook(player_data, attempt, stage_config, battle_times)
 
     linked_stage_ids = []
-    if stage_config["difficulty"] == "SIX_STAR":
-        # Any six-star clear syncs the plain stage's progress and first rewards, without its repeat drops.
-        if complete_state == COMPLETE and "sixStarTags" in attempt:
-            six_star = score_six_star_clear(player_data, stage_config, attempt["sixStarTags"])
-            if six_star is not None:
-                response["extra"]["sixStar"] = six_star
-    for linked_stage, linked_state in ((normal_stage, stage["state"]), (easy_stage, complete_state)):
+    # The six-star score follows the clear, not the runes: the client sends no
+    # runes in base mode, and the milestones of the chapter are built on it.
+    six_star = settle_opening_six_star(player_data, stage_config, complete_state, attempt)
+    if six_star is not None:
+        response["extra"]["sixStar"] = six_star
+    # Clearing a harder variant clears its normal counterpart with three stars,
+    # which is what the merged rewards of the official mode expect.
+    for linked_stage, linked_state in ((normal_stage, COMPLETE), (easy_stage, COMPLETE)):
         if linked_stage is None or (linked_stage is easy_stage and complete_state != COMPLETE):
             continue
         linked_stage_id = linked_stage["stageId"]
@@ -1274,7 +1291,7 @@ def settle_opening_battle(player_data, summary):
             first_pass = linked_first_pass
         if paid_for_stage:
             award_battle_rewards(
-                player_data, linked_stage, complete_state, linked_rewards, timestamp, 1, reward_activity
+                player_data, linked_stage, linked_state, linked_rewards, timestamp, 1, reward_activity
             )
         response["pryResult"].append(linked_rewards)
     response["unlockStages"] = unlock_opening_stages(
