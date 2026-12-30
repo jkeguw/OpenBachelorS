@@ -7031,8 +7031,13 @@
         },
         "seasons": {},
         "latestVersion": "",
-        "skinSelect": "",
-        "skins": {},
+        "skinSelect": "ac_n_initial",
+        "skins": {
+            "ac_n_initial": {
+                "unlockTs": 0,
+                "voiceLan": 0
+            }
+        },
         "globalBan": false
     },
     "openServer": {

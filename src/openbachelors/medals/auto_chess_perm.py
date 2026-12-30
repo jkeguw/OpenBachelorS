@@ -16,11 +16,25 @@ def _counter(template, count, target=-1):
     """A counter of the season its first parameter names; `count` is (player_data, params) -> int and `target` the
     place of the number to reach."""
     def value(data, params):
-        if params[0] != SEASON or current_version() is None or "autochessPerm" not in data.player_data:
+        if params[0] != SEASON or current_version() is None or not _season_ready(data.player_data):
             return None
         return count(data.player_data, params), int(params[target])
 
     return Counter(id=template, value=value, written=_written)
+
+
+def _season_ready(player_data):
+    """Whether the account has the season of the activity.
+
+    The section of the player data is there before the season is: a save of a
+    build that never opened the activity holds no season to read.
+    """
+    if "autochessPerm" not in player_data:
+        return False
+    perm = player_data["autochessPerm"]
+    if "seasons" not in perm:
+        return False
+    return SEASON in perm["seasons"]
 
 
 def _best_layers(player_data, params):
