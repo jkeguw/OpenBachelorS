@@ -335,35 +335,6 @@ async def quest_getMainlineRecordRewards(player_data, request: Request):
     return {"items": items}
 
 
-    response = {"items": []}
-    return response
-
-
-@router.post("/quest/getCowLevelReward")
-@player_data_decorator
-async def quest_getCowLevelReward(player_data, request: Request):
-    """The reward of a hidden stage.
-
-    The client reads the unlock progress of the hidden stages from
-    ``dungeon.cowLevel``, so it asks for the reward under the same name.
-    """
-    try:
-        payload = await request.json()
-    except ValueError:
-        payload = {}
-    stage_id = payload.get("stageId") if isinstance(payload, dict) else None
-    if not isinstance(stage_id, str):
-        return JSONResponse({"result": 1, "error": "Expected a hidden stage ID"})
-
-    if not player_data.is_opening:
-        return {"result": 0, "rewards": [], "items": []}
-
-    items = claim_special_story_reward(player_data, stage_id)
-    if items is None:
-        return JSONResponse({"result": 1, "error": "The hidden stage has no reward"})
-    return {"result": 0, "rewards": items, "items": items, "GetReward": items}
-
-
 @router.post("/quest/editStageSixStarTag")
 @router.post("/quest/editStageSixStarTag6")
 @player_data_decorator
