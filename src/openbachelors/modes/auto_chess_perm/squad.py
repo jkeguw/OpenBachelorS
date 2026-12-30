@@ -96,14 +96,6 @@ def refresh_season(player_data, *, sync=False):
         old = squad[chess_id].copy() if chess_id in squad else None
         if row["chessType"] == "DIY":
             if old is None:
-                # The client lists the own-operator slots of the season out of
-                # the squad of the player, so every slot of them is written,
-                # even the ones the player has not filled yet.
-                squad[chess_id] = {
-                    "chessId": chess_id, "charId": "", "tmplId": None, "diyBackupChessId": None,
-                    "cultivateEffect": None, "currentEquip": None, "skin": None,
-                    "type": DIY, "potentialRank": 0, "skillIndex": 0,
-                }
                 continue
             if not old["charId"]:
                 # An empty slot stays empty until the player fills it.
@@ -267,8 +259,12 @@ def remove_slot(player_data, chess_id):
 
 
 def _slot_bonds(chess_id, slot):
+    """The bonds of the operator in a slot; an own-operator slot that is still empty has none."""
+    if slot["type"] == DIY:
+        char_id = slot["charId"]
+        return pieces.own_bonds(char_id) if char_id else []
     piece = pieces.catalog()[pieces.identifier_of(chess_id)]
-    return pieces.own_bonds(slot["charId"]) if slot["type"] == DIY else list(piece.bonds)
+    return list(piece.bonds)
 
 
 def own_operators(player_data, run):

@@ -132,7 +132,11 @@ def shop_pieces():
 
 def own_bonds(char_id):
     """The core bonds of an own operator by its powers, as the client reads them; without any the fallback bond."""
-    char = const_json_loader[CHARACTER_TABLE][char_id]
+    table = const_json_loader[CHARACTER_TABLE]
+    if char_id not in table:
+        # A slot that is still empty names no operator.
+        return []
+    char = table[char_id]
     info, active = common_table()["bondInfoDict"].copy(), season_table()["bondInfoDict"]
     powers = [
         power["teamId"] or power["groupId"] or power["nationId"]
