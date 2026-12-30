@@ -6,7 +6,6 @@ from ..const.json_const import true, false, null
 from ..const.filepath import CONFIG_JSON, VERSION_JSON, CHARWORD_TABLE
 from ..util.const_json_loader import const_json_loader
 from ..util.player_data import player_data_decorator, char_id_lst
-from ..util.helper import get_char_num_id
 from ..util.battle_log_logger import log_battle_log_if_necessary
 from ..util.faketime import faketime
 from ..quest.addon_battle import finish_opening_paradox, start_opening_paradox
@@ -300,14 +299,11 @@ async def charBuild_batchSetCharVoiceLan(player_data, request: Request):
             continue
         char["voiceLan"] = target_voice_lan
 
-        char_num_id = get_char_num_id(char_id)
-
-        if target_voice_lan in voice_lan_obj["dict"]:
-            voice_lan = target_voice_lan
-        else:
-            voice_lan = charword_table["charDefaultTypeDict"][char_id]
-
-        player_data["troop"]["chars"][str(char_num_id)]["voiceLan"] = voice_lan
+    if applies_to_all:
+        # The operators the account does not own follow the global voice.
+        status = player_data["status"]
+        if "globalVoiceLan" in status:
+            status["globalVoiceLan"] = target_voice_lan
 
     response = {}
     return response
