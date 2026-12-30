@@ -52,6 +52,9 @@ logger = logging.getLogger(__name__)
 
 HOT_UPDATE_LIST_JSON = runtime_assets.MANIFEST_NAME
 publication_locks = defaultdict(asyncio.Lock)
+# The publication of the PC client that is on disk, by the version of the
+# resources and the schedule it was built for.
+_windows_publications: dict[tuple[str, str], str] = {}
 ORIG_ASSET_URL_PREFIX_CN = "https://ak.hycdn.cn"
 ORIG_ASSET_URL_PREFIX_EN = "https://ark-us-static-online.yo-star.com"
 # The activity table of the client is published with the season of the garrison
@@ -382,9 +385,21 @@ async def publish_windows_auto_chess(src_res_version, manifest):
 
 
 async def prepare_windows_publication(src_res_version, schedule):
-    """Publish the local gacha schedule for the PC client, once at a time."""
+    """Publish the local gacha schedule for the PC client, once at a time.
+
+    The client asks for the version of the resources on every launch, and
+    building the publication reads the whole gacha bundle of the PC client, so
+    a publication that is already on disk is served from the memory.
+    """
+    key = (src_res_version, json.dumps(schedule, sort_keys=True))
     async with publication_locks[f"windows-{src_res_version}"]:
-        return await _prepare_windows_publication(src_res_version, schedule)
+        published = _windows_publications.get(key)
+        if published is not None and gacha_windows.publication_ready(published):
+            return published
+        published = await _prepare_windows_publication(src_res_version, schedule)
+        if published is not None:
+            _windows_publications[key] = published
+        return published
 
 
 async def warm_windows_publication():
