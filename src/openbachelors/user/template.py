@@ -228,7 +228,7 @@ def build_opening_player_data_template(timestamp):
     template["emoticon"]["unlockTheme"] = ["emoticon_building_basic"]
     template["checkIn"].update(showCount=0, longTermRecvRecord={})
     # The chapter records of the tough stages ask for a mission of their own.
-    from .opening_chapter_records import record_mission_stages
+    from ..quest.mainline_record import record_mission_stages
 
     template["mainline"].update(record={})
     template["mainline"]["additionalMission"] = {

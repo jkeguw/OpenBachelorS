@@ -1153,9 +1153,11 @@ def repair_opening_player_data(player_data):
     older build can carry a run of the hidden front in the old shape, and the
     client refuses a member that does not fit.
     """
-    from .opening_content_progress import sync_opening_content
+    from ..stages import REGISTRY
 
-    sync_opening_content(player_data, int(faketime()))
+    timestamp = int(faketime())
+    for hook in REGISTRY.hooks("synced"):
+        hook(player_data, timestamp)
 
 
 class PlayerData(OverlayJson, SavableThing):

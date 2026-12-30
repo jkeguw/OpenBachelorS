@@ -376,14 +376,14 @@ def _merge_opening_alter_trust(player_data, _timestamp):
 
 def _backfill_operator_form_templates(player_data, timestamp):
     """Give every patch operator the form entries the client needs to switch."""
-    from .opening_char_forms import repair_unlocked_patch_forms
+    from ..char_build.char_template import repair_unlocked_patch_forms
 
     repair_unlocked_patch_forms(player_data, timestamp)
 
 
 def _restore_opening_record_missions(player_data, _timestamp):
     """Give the player the chapter record missions of the tough stages."""
-    from .opening_chapter_records import (
+    from ..quest.mainline_record import (
         backfill_opening_record_missions,
         record_mission_stages,
     )
@@ -400,9 +400,10 @@ def _restore_opening_record_missions(player_data, _timestamp):
 
 def _restore_opening_mainline_modes(player_data, timestamp):
     """Give the player the sealed archive and the hidden front of Episode 14."""
-    from .opening_content_progress import sync_opening_content
+    from ..stages import REGISTRY
 
-    sync_opening_content(player_data, timestamp)
+    for hook in REGISTRY.hooks("synced"):
+        hook(player_data, timestamp)
     mainline = player_data["mainline"]
     if "explore" in mainline and "outer" in mainline["explore"]:
         # The mode ships with this client, the old template kept it closed.
@@ -417,7 +418,7 @@ def _move_mission_archive_to_char_voice_record(player_data, timestamp):
     the state under ``mainline.missionArchive`` with the names of the C#
     properties, which the client never looks at.
     """
-    from .opening_mission_archive import sync_mission_archive
+    from ..stages.mission_archive import sync_mission_archive
 
     mainline = player_data["mainline"]
     if "missionArchive" in mainline:
@@ -446,7 +447,7 @@ def _fix_mainline_clue_states(player_data, timestamp):
     held one for an unlocked clue and two for a clue that was read, so the
     client showed every clue as locked.
     """
-    from .opening_mainline_clue import sync_mainline_clue
+    from ..stages.mainline_clue import sync_mainline_clue
 
     sync_mainline_clue(player_data, timestamp)
 
@@ -458,7 +459,7 @@ def _backfill_opening_six_star_scores(player_data, _timestamp):
     score of a chapter stayed at zero and none of its milestones could be
     reached.
     """
-    from .opening_quest import backfill_opening_six_star_scores
+    from ..quest.stage import backfill_opening_six_star_scores
 
     backfill_opening_six_star_scores(player_data)
 
@@ -474,7 +475,7 @@ def _rewrite_explore_run_shape(player_data, timestamp):
     The sync of the explore drops a run that does not fit the shape the
     client reads, and it runs on every load (see `sync_opening_content`).
     """
-    from .opening_explore import sync_explore
+    from ..stages.explore import sync_explore
 
     sync_explore(player_data, timestamp)
 

@@ -340,7 +340,7 @@ def confirm_opening_six_star_reward(player_data, group_id, reward_ids):
 
     Returns ``None`` when the group does not exist, otherwise the granted items.
     """
-    from .opening_mission import grant_mission_reward
+    from ..mission.missions import grant_mission_reward
 
     milestones = opening_six_star_milestones(group_id)
     if milestones is None:
@@ -1290,7 +1290,7 @@ def settle_opening_battle(player_data, summary):
         refresh_opening_story_review(player_data, timestamp, stage_id=linked_stage_id)
     refresh_opening_story_review(player_data, timestamp, stage_id=stage_id)
     # The chapter records of the tough stages ask for a mission of their own.
-    from .opening_chapter_records import sync_opening_record_missions
+    from .mainline_record import sync_opening_record_missions
 
     sync_opening_record_missions(player_data, stage_id, complete_state, summary)
     settle_full_open(player_data, stage_id, attempt["firstClear"], timestamp)

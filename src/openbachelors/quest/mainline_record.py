@@ -27,9 +27,9 @@ def record_mission_enemy_id(mission):
 
 
 def _summary_enemy_counts(summary):
-    from .opening_equipment import opening_battle_stats
+    from ..char_build.equipment import battle_stats
 
-    statistics = opening_battle_stats(summary).get("enemyStats")
+    statistics = battle_stats(summary).get("enemyStats")
     counts = {}
     if not isinstance(statistics, list):
         return counts
@@ -79,7 +79,7 @@ def record_mission_progress(player_data, stage_id, *, cleared, enemy_counts=None
 
 def sync_opening_record_missions(player_data, stage_id, complete_state, summary):
     """Update the record missions after a battle of the mission stage."""
-    from .opening_quest import COMPLETE
+    from .stage import COMPLETE
 
     if complete_state < COMPLETE:
         return False
