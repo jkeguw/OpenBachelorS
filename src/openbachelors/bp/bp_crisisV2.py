@@ -5,24 +5,25 @@ from fastapi import APIRouter, HTTPException
 from fastapi import Request
 
 from ..const.json_const import true, false, null
-from ..const.filepath import CONFIG_JSON, VERSION_JSON, CRISIS_V2_DATA_DIRPATH
+from ..const.filepath import CONFIG_JSON, CRISIS_V2_DATA_DIRPATH
 from ..util.const_json_loader import const_json_loader
 from ..util.faketime import faketime
 from ..util.helper import decode_battle_log
-from ..util.opening_crisis import (
+from ..crisis_v2.season import (
     project_opening_crisis_catalog,
     refresh_opening_crisis,
+    selected_season,
 )
-from ..util.opening_crisis_battle import (
-    opening_crisis_battle_error,
+from ..crisis_v2.battle import (
+    crisis_battle_error,
     settle_opening_crisis_battle,
     start_opening_crisis_battle,
 )
-from ..util.opening_crisis_missions import claim_opening_crisis_missions
-from ..util.opening_crisis_shop import buy_opening_crisis_good, list_opening_crisis_goods
-from ..util.opening_crisis_snapshot import opening_crisis_snapshot_response
-from ..util.opening_shop_order import keep_in_order
-from ..util.opening_action_receipts import opening_action
+from ..crisis_v2.missions import claim_opening_crisis_missions
+from ..crisis_v2.review import add_review_entries
+from ..crisis_v2.shop import buy_opening_crisis_good, list_opening_crisis_goods
+from ..crisis_v2.snapshot import crisis_snapshot_response
+from ..shop.ordering import keep_in_order
 from ..util.player_data import player_data_decorator
 from ..util.battle_log_logger import log_battle_log_if_necessary
 
@@ -40,10 +41,7 @@ def empty_crisis_v2_data():
 
 
 def get_crisis_v2_data():
-    crisis_v2_season = const_json_loader[VERSION_JSON]["crisis_v2_season"]
-
-    if not crisis_v2_season:
-        crisis_v2_season = ""
+    crisis_v2_season = selected_season()
 
     if crisis_v2_season:
         crisis_v2_data_filepath = Path(
@@ -65,14 +63,11 @@ async def crisisV2_getInfo(player_data, request: Request):
     if player_data.is_opening:
         catalog = refresh_opening_crisis(player_data)
         timestamp = int(faketime())
-        return {
-            "info": (
-                empty_crisis_v2_data()
-                if catalog is None
-                else project_opening_crisis_catalog(catalog, timestamp)
-            ),
-            "ts": timestamp,
-        }
+        if catalog is None:
+            return {"info": empty_crisis_v2_data(), "ts": timestamp}
+        info = project_opening_crisis_catalog(catalog, timestamp)
+        add_review_entries(info, player_data["crisisV2"]["seasons"])
+        return {"info": info, "ts": timestamp}
 
     crisis_v2_data = get_crisis_v2_data()
 
@@ -104,11 +99,7 @@ async def crisisV2_getGoodList(player_data, request: Request):
 async def crisisV2_buyGood(player_data, request: Request):
     if not player_data.is_opening:
         raise HTTPException(status_code=404, detail="Not Found")
-    payload = await request.json()
-    return opening_action(
-        player_data, request, "crisis_buy", payload,
-        lambda: buy_opening_crisis_good(player_data, payload, int(faketime())),
-    )
+    return buy_opening_crisis_good(player_data, await request.json(), int(faketime()))
 
 
 @router.post("/crisisV2/getSnapshot")
@@ -116,7 +107,7 @@ async def crisisV2_buyGood(player_data, request: Request):
 async def crisisV2_getSnapshot(player_data, request: Request):
     request_json = await request.json()
     if player_data.is_opening:
-        return opening_crisis_snapshot_response(player_data)
+        return crisis_snapshot_response(player_data)
 
     response = {
         "detail": {},
@@ -296,11 +287,11 @@ async def crisisV2_battleFinish(player_data, request: Request):
     if player_data.is_opening:
         data = request_json.get("data") if isinstance(request_json, dict) else None
         if not isinstance(data, str):
-            return opening_crisis_battle_error("missing_crisis_result")
+            return crisis_battle_error("missing_crisis_result")
         try:
             summary = decode_battle_log(player_data, data)
         except ValueError:
-            return opening_crisis_battle_error("invalid_crisis_result")
+            return crisis_battle_error("invalid_crisis_result")
         return settle_opening_crisis_battle(player_data, summary, int(faketime()))
 
     log_battle_log_if_necessary(player_data, request_json["data"])

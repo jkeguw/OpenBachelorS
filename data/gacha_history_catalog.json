@@ -11,7 +11,8 @@
             "anon/ffa8bddfbc025cfe21f4df112340a164.bin": "CAB-967586173c51ac60f86de17c3e4b1a32",
             "arts/[pack]cmgachapool.ab": "arts/[pack]cmgachapool.ab",
             "[uc]shaders.ab": "[uc]shaders.ab"
-        }
+        },
+        "nativeUi": true
     },
     "LIMITED_61_0_1": {
         "version": "25-05-01-05-22-15_988a76",
@@ -101,6 +102,20 @@
             "arts/ui/[uc]fxcommon.ab": "arts/ui/[uc]fxcommon.ab",
             "anon/fc2d5c7750596c62c748dc87eb834d42.bin": "CAB-967586173c51ac60f86de17c3e4b1a32",
             "anon/084fda11b5566ba7dd6adfc2d56763a9.bin": "CAB-658d74aab777086fc32b93f385be999a"
+        }
+    },
+    "LIMITED_79_0_1": {
+        "version": "26-11-13-06-37-23-89286612",
+        "index": "2a7d87762a96cd779cd81028335beed3.idx",
+        "indexSha256": "b21f28ffe6b26c2089cb61ddc26f4348a3fd05afb387cc9a7098caa495b2481a",
+        "bannerSha256": "17bd2e68c8cd5a28471df364e4ace67d02a72e85182fc2945d7c41050d4e831d",
+        "bannerHash": "029e9e7a6800becb66a9567f251823cc",
+        "dependencies": {
+            "[uc]shaders.ab": "[uc]shaders.ab",
+            "arts/[pack]cmgachapool.ab": "arts/[pack]cmgachapool.ab",
+            "arts/ui/[uc]fxcommon.ab": "arts/ui/[uc]fxcommon.ab",
+            "anon/12d257c4e2903e954f4f90d4d2c2f6cb.bin": "CAB-967586173c51ac60f86de17c3e4b1a32",
+            "anon/e4562f0c159b799ada716b4d12ef0003.bin": "CAB-658d74aab777086fc32b93f385be999a"
         }
     },
     "LIMITED_56_0_1": {
@@ -330,7 +345,8 @@
             "arts/[pack]cmgachapool.ab": "arts/[pack]cmgachapool.ab",
             "anon/fc2d5c7750596c62c748dc87eb834d42.bin": "CAB-967586173c51ac60f86de17c3e4b1a32",
             "[uc]shaders.ab": "[uc]shaders.ab"
-        }
+        },
+        "nativeUi": true
     },
     "LINKAGE_74_0_3": {
         "version": "26-06-12-11-25-22_fc6f3b",
@@ -344,7 +360,8 @@
             "arts/[pack]cmgachapool.ab": "arts/[pack]cmgachapool.ab",
             "anon/fc2d5c7750596c62c748dc87eb834d42.bin": "CAB-967586173c51ac60f86de17c3e4b1a32",
             "[uc]shaders.ab": "[uc]shaders.ab"
-        }
+        },
+        "nativeUi": true
     },
     "LINKAGE_77_0_1": {
         "version": "26-09-03-04-06-00_ed95a2",
@@ -358,7 +375,8 @@
             "anon/a90f86ed9fd93b2c2af4fd0571371829.bin": "CAB-967586173c51ac60f86de17c3e4b1a32",
             "[uc]shaders.ab": "[uc]shaders.ab",
             "anon/d18eade0736a6e017095df3593149d3b.bin": "CAB-658d74aab777086fc32b93f385be999a"
-        }
+        },
+        "nativeUi": true
     },
     "LINKAGE_48_0_1": {
         "version": "24-03-06-07-46-40-d13e0f",

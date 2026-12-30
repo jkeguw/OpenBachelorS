@@ -22,7 +22,6 @@ from ..const.filepath import (
     RLV2_TMPL_JSON,
     SANDBOX_TMPL_JSON,
     CRISIS_V2_TMPL_JSON,
-    MESSAGE_JSON,
     SKIN_TABLE,
     CHARWORD_TABLE,
     UNIEQUIP_TABLE,
@@ -53,19 +52,20 @@ from ..const.filepath import (
     CRISIS_V2_TABLE,
     CHAR_META_TABLE,
 )
+from .. import content
+from ..modes.sandbox_perm import TOPICS
 from .const_json_loader import const_json_loader, ConstJson, ConstJsonLike, SavableThing
-from .opening_action_receipts import store_opening_action
-from .opening_building_medals import opening_furniture_stock_increases, refresh_opening_furniture_acquisition_medals
-from .opening_medal_progress import (
-    opening_medal_progress_changed,
-    opening_medal_progress_marker,
+from ..medals.building import furniture_stock_increases, refresh_opening_furniture_acquisition_medals
+from ..medals.progress import (
+    medal_progress_changed,
+    medal_progress_marker,
     publish_opening_medal_progress,
 )
-from .opening_medals import has_earned_medal
-from .opening_reclamation_v2 import project_v2_for_client
-from .opening_reclamation_v3_dispatch import project_v3_rest_for_client
+from ..push_message import delivery
+from ..modes.sandbox_perm.archive import project_reclamation_archive
 from .battle_replay_manager import BattleReplayManager, DBBattleReplayManager
-from . import battle_reports
+from ..admin import battle_reports
+from . import item_audit
 from .extra_save import BasicExtraSave, ExtraSave, DBExtraSave
 from .faketime import faketime
 from .helper import (
@@ -77,19 +77,20 @@ from .helper import (
 )
 from .db_manager import IS_DB_READY, get_db_conn_or_pool, create_user_if_necessary
 from .log_helper import IS_DEBUG
-from .opening_cosmetic_progress import (
-    opening_cosmetic_progress_changed,
+from ..user.cosmetic_progress import (
+    cosmetic_progress_changed,
     refresh_opening_cosmetic_progress,
 )
-from .opening_migrations import apply_opening_migrations
-from .opening_save import (
+from .last_reply import answer_once
+from ..user.migrations import apply_opening_migrations
+from .profile_store import (
     get_opening_profile_lock,
     get_opening_profile_path,
     load_opening_profile,
     save_opening_profile,
 )
-from .opening_save_layout import SaveLayoutError, migrate_opening_save_layout
-from .opening_template import build_opening_player_data_template
+from .save_layout import SaveLayoutError, migrate_opening_save_layout
+from ..user.template import build_opening_player_data_template
 
 logger = logging.getLogger(__name__)
 
@@ -138,7 +139,7 @@ def build_player_data_template():
         if not is_char_id(char_id):
             continue
 
-        if char_id == "char_512_aprot":
+        if char_id == "char_512_aprot" or char_id in const_json_loader.local_operator:
             continue
 
         char_id_lst.append(char_id)
@@ -946,7 +947,7 @@ class OverlayJson(ConstJsonLike):
 
 def _flush_pending_replacements(overlay_json, delta_json, *, nested):
     deleted, modified = delta_json.deleted_dict, delta_json.modified_dict
-    for key in deleted.keys() & modified.keys():
+    for key in [key for key in deleted if key in modified]:
         value = modified[key]
         if deleted[key] is None:
             # The normal merge would otherwise recover the old keys of a replaced dictionary.
@@ -1337,11 +1338,11 @@ class PlayerData(OverlayJson, SavableThing):
         self.sav_delta_json.reset_key(key)
         self.sav_pending_delta_json.reset_key(key)
 
-    def build_delta_response(self):
-        if self.is_opening and opening_cosmetic_progress_changed(
+    def build_delta_response(self, response=None):
+        if self.is_opening and cosmetic_progress_changed(
             self.sav_pending_delta_json.modified_dict
         ):
-            refresh_opening_cosmetic_progress(self, int(faketime()))
+            refresh_opening_cosmetic_progress(self, int(faketime()), response)
         helper_dict = {}
         helper_str = "_"
         recursive_flush_deleted_dict(
@@ -1431,6 +1432,8 @@ def _validate_opening_login_status(player_data):
 
 
 async def migrate_opening_profiles(*, strict=False):
+    from ..social.uids import migrate_opening_uids
+
     report = {"verified": 0, "migrated": 0, "failures": []} if strict else None
     if not is_opening_mode():
         if strict:
@@ -1448,6 +1451,7 @@ async def migrate_opening_profiles(*, strict=False):
         )
         return report
 
+    await migrate_opening_uids()
     root = Path(OPENING_SAV_DIRPATH)
     paths = (
         _strict_opening_profile_paths(root, report["failures"])
@@ -1495,68 +1499,6 @@ async def migrate_opening_profiles(*, strict=False):
     return report
 
 
-MESSAGE_COOLDOWN = 60
-
-
-def handle_message(player_data, json_response):
-    cur_ts = time.time()
-    last_message_ts = player_data.extra_save.save_obj.get("last_message_ts", 0)
-
-    if cur_ts - last_message_ts < MESSAGE_COOLDOWN:
-        return
-
-    message_json = const_json_loader[MESSAGE_JSON]
-
-    received_message_lst = player_data.extra_save.save_obj["received_message_lst"]
-
-    for message_idx, message_obj in message_json["message_lst"]:
-        message_id = message_obj["message_id"]
-        if message_id not in received_message_lst:
-            received_message_lst.append(message_id)
-
-            message_str = message_obj["message_str"]
-            payload_obj = {
-                "content": message_str,
-                "loop": 3,
-                "majorVersion": "369",
-            }
-
-            json_response.setdefault("pushMessage", []).append(
-                {
-                    "path": "flushAlerts",
-                    "payload": {"data": json.dumps(payload_obj)},
-                }
-            )
-
-            player_data.extra_save.save_obj["last_message_ts"] = cur_ts
-
-            break
-
-
-def pending_opening_medal_awards(player_data):
-    if not player_data.is_opening:
-        return []
-    pending_medals = player_data.sav_pending_delta_json.modified_dict.get("medal", {}).get("medals", {})
-    return [medal_id for medal_id, record in pending_medals.items() if record.get("fts", -1) > 0]
-
-
-def handle_opening_medal_message(player_data, json_response, previous_pending_awards):
-    if "errorCode" in json_response:
-        return
-    pending_awards = [
-        medal_id for medal_id in pending_opening_medal_awards(player_data) if medal_id not in previous_pending_awards
-    ]
-    if not pending_awards:
-        return
-    # The saved layer does not contain this request's pending medal writes.
-    saved_medals = player_data.json_with_delta["medal"]["medals"]
-    medal_ids = [medal_id for medal_id in pending_awards if not has_earned_medal(saved_medals, medal_id)]
-    if medal_ids:
-        json_response.setdefault("pushMessage", []).append(
-            {"path": "medalFinish", "payload": {"idList": medal_ids}}
-        )
-
-
 def serialize_opening_player_request(func):
     @wraps(func)
     async def wrapper(*args, **kwargs):
@@ -1568,7 +1510,7 @@ def serialize_opening_player_request(func):
         )
         path = get_opening_profile_path(OPENING_SAV_DIRPATH, username)
         async with get_opening_profile_lock(path):
-            return await func(*args, **kwargs)
+            return await answer_once(path, kwargs.get("request"), lambda: func(*args, **kwargs))
 
     return wrapper
 
@@ -1607,10 +1549,11 @@ def player_data_decorator(func):
         request = kwargs.get("request")
         player_data = await PlayerData.create(request=request)
         # Migrated awards can already be pending when the handler starts.
-        previous_pending_awards = set(pending_opening_medal_awards(player_data))
-        previous_furniture = opening_furniture_stock_increases(player_data)
-        previous_progress = opening_medal_progress_marker(player_data) if player_data.is_opening else None
+        previous_pending_awards = set(delivery.pending_medals(player_data))
+        previous_furniture = furniture_stock_increases(player_data)
+        previous_progress = medal_progress_marker(player_data) if player_data.is_opening else None
         battle = battle_reports.prepare(request, player_data)
+        audit = item_audit.begin(request, player_data)
         try:
             json_response = await func(player_data, *args, **kwargs)
         except Exception as error:
@@ -1623,27 +1566,22 @@ def player_data_decorator(func):
 
         # Receipt-bearing handlers can reuse their stored return value on retry.
         json_response = json_response.copy()
-        if "pushMessage" in json_response:
-            json_response["pushMessage"] = json_response["pushMessage"].copy()
         if player_data.is_opening:
             refresh_opening_furniture_acquisition_medals(player_data, int(faketime()), previous_furniture)
-            stale_writers = opening_medal_progress_changed(player_data, previous_progress)
+            stale_writers = medal_progress_changed(player_data, previous_progress)
             if stale_writers:
                 publish_opening_medal_progress(player_data, int(faketime()), stale_writers)
-        handle_message(player_data, json_response)
-        handle_opening_medal_message(player_data, json_response, previous_pending_awards)
+        delivery.deliver(player_data, json_response, previous_pending_awards, time.time())
 
-        delta_response = player_data.build_delta_response()
+        delta_response = player_data.build_delta_response(json_response)
         if player_data.is_opening:
-            project_v2_for_client(
-                delta_response["modified"], profile=player_data, deleted=delta_response["deleted"],
-            )
-            project_v3_rest_for_client(delta_response["modified"], profile=player_data)
+            content.project_side_story(player_data, delta_response["modified"], delta_response["deleted"])
+            for topic in TOPICS:
+                topic.project(player_data, delta_response["modified"], delta_response["deleted"])
+            project_reclamation_archive(delta_response["modified"], player_data)
         json_response["playerDataDelta"] = delta_response
-        if player_data.is_opening and request is not None:
-            # Publish the receipt and gameplay changes together, including the original UI delta.
-            store_opening_action(player_data, request, json_response)
         await player_data.save()
+        await item_audit.finish(audit, player_data)
 
         if request is not None and "errorCode" in json_response:
             request.state.diagnostic_error_code = json_response["errorCode"]

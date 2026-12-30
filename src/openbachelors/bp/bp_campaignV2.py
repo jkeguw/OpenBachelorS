@@ -9,18 +9,19 @@ from ..util.player_data import player_data_decorator
 from ..util.battle_log_logger import log_battle_log_if_necessary
 from ..util.faketime import faketime
 from ..util.helper import decode_battle_log
-from ..util.opening_base_visits import record_opening_assist_clear
-from ..util.opening_campaign import (
+from ..building.visit import record_opening_assist_clear
+from ..activities import refresh_activity_missions
+from ..campaign_v2.battle import (
     CAMPAIGN_ATTEMPT,
     claim_opening_campaign_break,
     claim_opening_campaign_mission,
-    opening_campaign_error,
-    opening_campaign_start,
+    campaign_error,
+    campaign_start,
     refresh_opening_campaign,
     settle_opening_campaign,
 )
-from ..util.opening_mission import grant_mission_reward, refresh_opening_missions
-from ..util.opening_sweep import sweep_opening_campaign
+from ..mission.missions import grant_mission_reward, refresh_opening_missions
+from ..campaign_v2.sweep import sweep_opening_campaign
 
 router = APIRouter()
 
@@ -33,6 +34,8 @@ async def campaignV2_battleSweep(player_data, request: Request):
     payload = await request.json()
     refresh_opening_campaign(player_data, int(faketime()))
     response = sweep_opening_campaign(player_data, payload)
+    if not response["result"]:
+        refresh_activity_missions(player_data, int(faketime()))
     return JSONResponse(response) if response["result"] else response
 
 
@@ -41,7 +44,7 @@ async def campaignV2_battleSweep(player_data, request: Request):
 async def campaignV2_battleStart(player_data, request: Request):
     request_json = await request.json()
     if player_data.is_opening:
-        response = opening_campaign_start(player_data, request_json, int(faketime()))
+        response = campaign_start(player_data, request_json, int(faketime()))
         return JSONResponse(response) if response["result"] else response
 
     stage_id = request_json["stageId"]
@@ -62,7 +65,9 @@ async def campaignV2_battleFinish(player_data, request: Request):
         try:
             decoded = decode_battle_log(player_data, request_json["data"])
         except ValueError:
-            return JSONResponse(opening_campaign_error("Invalid campaign battle result"))
+            return JSONResponse(campaign_error("Invalid campaign battle result"))
+        if isinstance(decoded, dict) and "battleData" not in decoded and "battleData" in request_json:
+            decoded["battleData"] = request_json["battleData"]
         response = settle_opening_campaign(player_data, decoded, int(faketime()))
         if response["result"]:
             return JSONResponse(response)

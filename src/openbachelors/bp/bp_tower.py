@@ -1,13 +1,9 @@
-import random
-from uuid import uuid4
-
 from fastapi import APIRouter
 from fastapi import Request, Response
 
 from ..const.json_const import true, false
-from ..const.filepath import CHARACTER_TABLE, CHAR_PATCH_TABLE, CLIMB_TOWER_TABLE
+from ..const.filepath import CHARACTER_TABLE, CLIMB_TOWER_TABLE
 from ..util.const_json_loader import const_json_loader
-from ..util.opening_action_receipts import opening_action
 from ..util.player_data import player_data_decorator, char_id_lst, player_data_template
 from ..util.helper import (
     decode_battle_log,
@@ -15,41 +11,45 @@ from ..util.helper import (
     convert_char_obj_to_tower_char_obj,
 )
 from ..util.battle_log_logger import log_battle_log_if_necessary
-from ..util.opening_char_forms import has_unlocked_form
-from ..util.opening_modes import has_opening_tower_pass
+from ..building.visit import record_opening_assist_clear
+from ..char_build.char_template import current_profession
+from ..modes.refresh import has_opening_tower_pass
+from ..util import run_random as random
+from ..util.run_random import restart_mode, uuid4
 from ..util.faketime import faketime
-from ..util.opening_tower import (
+from ..tower.game import (
     TOWER_BATTLE,
     TOWER_RUN,
     TOWER_SETTLEMENT,
     accept_opening_tower_layer,
     apply_opening_tower_loadout,
     award_opening_tower_tokens,
+    bind_tower_draws,
     clear_opening_tower_cards,
     finish_opening_tower_game,
-    opening_tower_run,
-    opening_tower_run_dispatch,
+    tower_run,
+    tower_run_dispatch,
     start_opening_tower_layer,
     tower_error,
     tower_game,
 )
-from ..util.opening_tower_records import (
-    opening_tower_cleared_layers,
-    opening_tower_entry_error,
-    opening_tower_god_card_available,
+from ..tower.records import (
+    tower_cleared_layers,
+    tower_entry_error,
+    tower_god_card_available,
     record_opening_tower_card,
     refresh_opening_tower_records,
     tower_record,
 )
-from ..util.opening_tower_rewards import (
+from ..tower.rewards import (
     claim_opening_tower_layers,
     claim_opening_tower_missions,
     record_opening_tower_dispatch_progress,
     record_opening_tower_recruit,
 )
-from ..util.opening_tower_seasons import opening_tower_season, refresh_opening_tower_season
-from ..util.opening_tower_sweep import (
-    refresh_opening_tower_sweep_flags,
+from ..tower.seasons import tower_season, refresh_opening_tower_season
+from ..tower.sweep import (
+    record_opening_tower_result,
     sweep_opening_tower,
 )
 
@@ -108,7 +108,7 @@ def create_opening_tower_game(player_data, tower_id, is_hard, timestamp):
         return tower_error("Tower is unavailable")
     info = table[tower_id]
     training = info["towerType"] == "TRAINING"
-    error = opening_tower_entry_error(player_data, info, is_hard, table)
+    error = tower_entry_error(player_data, info, is_hard, table)
     if error:
         return tower_error(error)
     levels = info["hardLevels" if is_hard else "levels"]
@@ -131,7 +131,9 @@ def create_opening_tower_game(player_data, tower_id, is_hard, timestamp):
     extra = player_data.extra_save.save_obj
     extra.pop(TOWER_BATTLE, None)
     extra.pop(TOWER_RUN, None)
-    run = opening_tower_run(player_data, season)
+    restart_mode(player_data, "tower")
+    bind_tower_draws(player_data)
+    run = tower_run(player_data, season)
     if training:
         run["usedAssist"] = False
     return {}
@@ -181,7 +183,7 @@ async def tower_initGodCard(player_data, request: Request):
         season_id = player_data.extra_save.save_obj.get(TOWER_RUN, {}).get("seasonId")
         if not season_id:
             season_id = player_data["tower"]["season"]["id"]
-        if not opening_tower_god_card_available(table, status["tower"], season_id, god_card_id):
+        if not tower_god_card_available(table, status["tower"], season_id, god_card_id):
             return tower_error("Tower god card is unavailable")
         record_opening_tower_card(player_data, god_card_id)
 
@@ -281,6 +283,7 @@ def init_opening_tower_cards(player_data, request_json):
 
     cards = {}
     char_ids = set()
+    assist_char_ids = []
     selections = []
     for slot in selected:
         if not isinstance(slot, dict) or "charInstId" not in slot:
@@ -298,6 +301,8 @@ def init_opening_tower_cards(player_data, request_json):
         if card["charId"] in char_ids:
             return tower_error("Tower squad already contains the operator")
         char_ids.add(card["charId"])
+        if roster is assist_roster:
+            assist_char_ids.append(card["charId"])
         error = apply_opening_tower_loadout(card, slot)
         if error:
             return tower_error(error)
@@ -307,9 +312,10 @@ def init_opening_tower_cards(player_data, request_json):
     clear_opening_tower_cards(current)
     current["cards"] = cards
     status["state"] = "STANDBY"
-    run = opening_tower_run(player_data, opening_tower_season(int(faketime())))
+    run = tower_run(player_data, tower_season(player_data, int(faketime())))
     run["initialSquad"] = request_json
     run["usedAssist"] = bool(assists)
+    run["assistCharIds"] = assist_char_ids
     return {}
 
 
@@ -318,7 +324,7 @@ def init_opening_tower_cards(player_data, request_json):
 async def tower_battleStart(player_data, request: Request):
     request_json = await request.json()
     if player_data.is_opening:
-        season = opening_tower_season(int(faketime()))
+        season = tower_season(player_data, int(faketime()))
         return start_opening_tower_layer(
             player_data, request_json.get("stageId"), season, squad=request_json.get("squad"),
         )
@@ -336,42 +342,43 @@ async def tower_battleStart(player_data, request: Request):
 
 
 def get_candidate_obj(player_data):
+    bind_tower_draws(player_data)
     src_char_id_set = (
         {char["charId"] for _, char in player_data["troop"]["chars"]}
         if player_data.is_opening else set(char_id_lst.copy())
     )
 
+    owned_char_id_set = src_char_id_set.copy()
+    deck_char_id_set = set()
     for tower_char_idx_str, tower_char_obj in player_data["tower"]["current"]["cards"]:
         tower_char_id = tower_char_obj["charId"]
+        deck_char_id_set.add(tower_char_id)
         src_char_id_set.discard(tower_char_id)
+
+    # Runs without assistCharIds predate the marker: every deck card counts as used.
+    unused_count = len(src_char_id_set)
+    if player_data.is_opening:
+        assist_char_ids = player_data.extra_save.save_obj.get(TOWER_RUN, {}).get("assistCharIds")
+        if assist_char_ids is not None:
+            unused_count = len(owned_char_id_set - (deck_char_id_set - set(assist_char_ids)))
 
     reserve_ids = []
     if player_data.is_opening:
         choices = const_json_loader[CLIMB_TOWER_TABLE]["detailConst"]["charRecruitChoiceCount"]
         characters = const_json_loader[CHARACTER_TABLE]
-        form_table = const_json_loader[CHAR_PATCH_TABLE]
         own = player_data["troop"]["chars"]
         candidate_char_id_lst = []
         professions = set()
         for char_id in random.sample(sorted(src_char_id_set), len(src_char_id_set)):
             if len(candidate_char_id_lst) >= choices:
                 break
-            profession = characters[char_id]["profession"]
-            if char_id in form_table["infos"]:
-                card = own[str(get_char_num_id(char_id))]
-                form = card["currentTmpl"] if "currentTmpl" in card else None
-                if (
-                    has_unlocked_form(card, form)
-                    and form in form_table["infos"][char_id]["tmplIds"].copy()
-                    and form in form_table["patchChars"]
-                ):
-                    profession = form_table["patchChars"][form]["profession"]
+            profession = current_profession(own[str(get_char_num_id(char_id))])
             if profession in professions:
                 continue
             professions.add(profession)
             candidate_char_id_lst.append(char_id)
 
-        if len(src_char_id_set) < 4:
+        if unused_count < 4:
             available = [char_id for char_id in TOWER_RESERVE_CHAR_IDS if char_id in characters]
             for char_id in random.sample(available, len(available)):
                 if len(candidate_char_id_lst) + len(reserve_ids) >= choices:
@@ -480,7 +487,8 @@ def finish_opening_tower_layer(player_data, data):
 
     timestamp = int(faketime())
     season = refresh_opening_tower_season(player_data, timestamp)
-    run = opening_tower_run(player_data, season)
+    run = tower_run(player_data, season)
+    record_opening_assist_clear(player_data, run, summary["completeState"])
     table = const_json_loader[CLIMB_TOWER_TABLE]
     current = player_data["tower"]["current"]
     status = current["status"]
@@ -491,7 +499,7 @@ def finish_opening_tower_layer(player_data, data):
     hard = status["isHard"]
     stage_ids = definition["hardLevels" if hard else "levels"]
     layers = current["layer"].copy()
-    previously_cleared = opening_tower_cleared_layers(layers, stage_ids)
+    previously_cleared = tower_cleared_layers(layers, stage_ids)
     layers[coord]["pass"] = True
     current["layer"] = layers
 
@@ -506,19 +514,21 @@ def finish_opening_tower_layer(player_data, data):
         else:
             set_opening_tower_halftime(player_data, details["charRecruitTimes"])
 
-    is_new_record = refresh_opening_tower_records(player_data)
-    if not training:
-        refresh_opening_tower_sweep_flags(player_data, timestamp)
+    if training:
+        response = {"isNewRecord": refresh_opening_tower_records(player_data)}
+    else:
+        response = record_opening_tower_result(player_data, tower_id, hard, timestamp)
         record_opening_tower_dispatch_progress(
             player_data, timestamp,
-            dispatch_id=opening_tower_run_dispatch(run), tower_id=tower_id, is_hard=hard,
-            cleared_layers=opening_tower_cleared_layers(layers, stage_ids),
+            dispatch_id=tower_run_dispatch(run), tower_id=tower_id, is_hard=hard,
+            cleared_layers=tower_cleared_layers(layers, stage_ids),
             counted_missions=run.setdefault("countedMissions", []), source="battle",
             previously_cleared=previously_cleared, god_card_id=current["godCard"]["id"],
             squad_char_ids=[card["charId"] for _, card in current["cards"]],
         )
     reward = award_opening_tower_tokens(player_data, None if training else coord, timestamp)
-    return {"isNewRecord": is_new_record, "reward": reward, "show": "1", "trap": []}
+    response.update(reward=reward, show="1", trap=[])
+    return response
 
 
 def set_opening_tower_halftime(player_data, rounds):
@@ -544,11 +554,6 @@ async def tower_chooseSubGodCard(player_data, request: Request):
     status = current["status"]
     god_card = current["godCard"]
     if player_data.is_opening:
-        if (
-            status["state"] == "STANDBY" and sub_god_card_id
-            and god_card["subGodCardId"] == sub_god_card_id
-        ):
-            return {}
         if status["state"] != "SUB_GOD_CARD_RECRUIT":
             return tower_error("Tower is not ready to select a sub-card")
         main_cards = const_json_loader[CLIMB_TOWER_TABLE]["mainCards"]
@@ -571,11 +576,6 @@ async def tower_recruit(player_data, request: Request):
     request_json = await request.json()
 
     if player_data.is_opening:
-        if isinstance(request_json, dict) and request_json.get("giveUp"):
-            return opening_action(
-                player_data, request, "tower_give_up", request_json,
-                lambda: recruit_opening_tower_operator(player_data, request_json),
-            )
         return recruit_opening_tower_operator(player_data, request_json)
 
     if not request_json["giveUp"]:
@@ -638,7 +638,7 @@ def recruit_opening_tower_operator(player_data, request_json):
                 break
         else:
             return tower_error("Tower recruit candidate is unavailable")
-        record_opening_tower_recruit(player_data, int(faketime()), char_id)
+        record_opening_tower_recruit(player_data, int(faketime()), card)
 
     set_opening_tower_halftime(player_data, halftime["count"])
     return {}
@@ -655,8 +655,7 @@ async def tower_layerReward(player_data, request: Request):
     layers = data.get("layers")
     if not isinstance(layers, list) or any(type(layer) is not int for layer in layers):
         return {"items": []}
-    items = claim_opening_tower_layers(player_data, int(faketime()), data.get("tower"), layers)
-    return {"items": items}
+    return {"items": claim_opening_tower_layers(player_data, int(faketime()), data.get("tower"), layers)}
 
 
 @router.post("/tower/seasonMissonsAward")
@@ -670,8 +669,7 @@ async def tower_seasonMissonsAward(player_data, request: Request):
     mission_ids = data.get("missionIds")
     if not isinstance(mission_ids, list):
         return {"items": []}
-    items = claim_opening_tower_missions(player_data, int(faketime()), mission_ids)
-    return {"items": items}
+    return {"items": claim_opening_tower_missions(player_data, int(faketime()), mission_ids)}
 
 
 @router.post("/tower/sweepGame")
@@ -681,8 +679,4 @@ async def tower_sweepGame(player_data, request: Request):
         return Response(status_code=404)
     if not has_opening_tower_pass(player_data):
         return tower_error("Stationary Security Service is locked")
-    payload = await request.json()
-    return opening_action(
-        player_data, request, "tower_sweep", payload,
-        lambda: sweep_opening_tower(player_data, payload, int(faketime())),
-    )
+    return sweep_opening_tower(player_data, await request.json(), int(faketime()))

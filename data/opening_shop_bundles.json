@@ -2444,6 +2444,367 @@
             },
             "tab": ["Tab_permPackage_24"],
             "storeId": 5581
+        },
+        {
+            "goodId": "GP_Once_526",
+            "giftPackageId": "Once_526",
+            "priority": 47,
+            "displayName": "新年寻访组合包·中坚",
+            "currencyUnit": "CASH",
+            "currencyAvailableList": ["CASH"],
+            "price": 68,
+            "originPrice": 68,
+            "discount": 0,
+            "availCount": 2,
+            "startDateTime": 1798056000,
+            "endDateTime": 1799265599,
+            "items": [
+                {"id": "classic_gacha_10", "count": 1, "type": "CLASSIC_TKT_GACHA_10"}
+            ],
+            "specialItemInfos": {},
+            "tab": ["Tab_limitTime_84"],
+            "storeId": 1000526
+        },
+        {
+            "goodId": "GP_Once_527",
+            "giftPackageId": "Once_527",
+            "priority": 48,
+            "displayName": "罗德岛新年组合包",
+            "currencyUnit": "CASH",
+            "currencyAvailableList": ["CASH"],
+            "price": 198,
+            "originPrice": 198,
+            "discount": 0,
+            "availCount": 1,
+            "startDateTime": 1798732800,
+            "endDateTime": 1799956799,
+            "items": [
+                {"id": "4002", "count": 51, "type": "DIAMOND"},
+                {"id": "7004", "count": 1, "type": "TKT_GACHA_10"},
+                {"id": "4003", "count": 2100, "type": "DIAMOND_SHD"},
+                {"id": "mod_unlock_token", "count": 4, "type": "MATERIAL"}
+            ],
+            "specialItemInfos": {},
+            "tab": ["Tab_limitTime_84"],
+            "storeId": 1000527
+        },
+        {
+            "goodId": "GP_Once_528",
+            "giftPackageId": "Once_528",
+            "priority": 49,
+            "displayName": "高级特训组合包",
+            "currencyUnit": "CASH",
+            "currencyAvailableList": ["CASH"],
+            "price": 168,
+            "originPrice": 168,
+            "discount": 0,
+            "availCount": 1,
+            "startDateTime": 1798732800,
+            "endDateTime": 1801166399,
+            "items": [
+                {"id": "voucher_elite_II_5", "count": 2, "type": "VOUCHER_ELITE_II_5"},
+                {"id": "voucher_elite_II_6", "count": 1, "type": "VOUCHER_ELITE_II_6"}
+            ],
+            "specialItemInfos": {
+                "voucher_elite_II_5": {"showPreview": true, "specialDesc": "可以选择一位已聘用的5★干员直接晋升至精英阶段2，等级1", "specialBtnText": "范围预览"},
+                "voucher_elite_II_6": {"showPreview": true, "specialDesc": "可以选择一位已聘用的6★干员直接晋升至精英阶段2，等级1", "specialBtnText": "范围预览"}
+            },
+            "tab": ["Tab_limitTime_87"],
+            "storeId": 1000528
+        },
+        {
+            "goodId": "GP_Once_163",
+            "giftPackageId": "Once_163",
+            "priority": 50,
+            "displayName": "如死亦终寻访包",
+            "currencyUnit": "CASH",
+            "currencyAvailableList": ["CASH"],
+            "price": 6,
+            "originPrice": 6,
+            "discount": 0,
+            "availCount": 1,
+            "poolWindow": "SINGLE_49_0_1",
+            "startDateTime": 1712808000,
+            "endDateTime": 1713988799,
+            "items": [
+                {"id": "SINGLE_49_0_1_GACHA", "count": 2, "type": "EXCLUSIVE_TKT_GACHA"}
+            ],
+            "specialItemInfos": {},
+            "tab": ["Tab_permPackage_24"],
+            "storeId": 1000163
+        },
+        {
+            "goodId": "GP_Once_164",
+            "giftPackageId": "Once_164",
+            "priority": 51,
+            "displayName": "如死亦终寻访组合包",
+            "currencyUnit": "CASH",
+            "currencyAvailableList": ["CASH"],
+            "price": 58,
+            "originPrice": 58,
+            "discount": 0,
+            "availCount": 1,
+            "poolWindow": "SINGLE_49_0_1",
+            "startDateTime": 1712808000,
+            "endDateTime": 1713988799,
+            "items": [
+                {"id": "SINGLE_49_0_1_GACHA_10", "count": 1, "type": "EXCLUSIVE_TKT_GACHA_10"}
+            ],
+            "specialItemInfos": {},
+            "tab": ["Tab_permPackage_24"],
+            "storeId": 1000164
+        },
+        {
+            "goodId": "GP_Once_223",
+            "giftPackageId": "Once_223",
+            "priority": 52,
+            "displayName": "未致蒙尘寻访包",
+            "currencyUnit": "CASH",
+            "currencyAvailableList": ["CASH"],
+            "price": 6,
+            "originPrice": 6,
+            "discount": 0,
+            "availCount": 1,
+            "poolWindow": "SINGLE_55_0_1",
+            "startDateTime": 1728446400,
+            "endDateTime": 1729627199,
+            "items": [
+                {"id": "SINGLE_55_0_1_GACHA", "count": 2, "type": "EXCLUSIVE_TKT_GACHA"}
+            ],
+            "specialItemInfos": {},
+            "tab": ["Tab_permPackage_24"],
+            "storeId": 1000223
+        },
+        {
+            "goodId": "GP_Once_224",
+            "giftPackageId": "Once_224",
+            "priority": 53,
+            "displayName": "未致蒙尘寻访组合包",
+            "currencyUnit": "CASH",
+            "currencyAvailableList": ["CASH"],
+            "price": 58,
+            "originPrice": 58,
+            "discount": 0,
+            "availCount": 1,
+            "poolWindow": "SINGLE_55_0_1",
+            "startDateTime": 1728446400,
+            "endDateTime": 1729627199,
+            "items": [
+                {"id": "SINGLE_55_0_1_GACHA_10", "count": 1, "type": "EXCLUSIVE_TKT_GACHA_10"}
+            ],
+            "specialItemInfos": {},
+            "tab": ["Tab_permPackage_24"],
+            "storeId": 1000224
+        },
+        {
+            "goodId": "GP_Once_273",
+            "giftPackageId": "Once_273",
+            "priority": 54,
+            "displayName": "指令重构寻访包",
+            "currencyUnit": "CASH",
+            "currencyAvailableList": ["CASH"],
+            "price": 6,
+            "originPrice": 6,
+            "discount": 0,
+            "availCount": 1,
+            "poolWindow": "SINGLE_60_0_1",
+            "startDateTime": 1743998400,
+            "endDateTime": 1745179199,
+            "items": [
+                {"id": "SINGLE_60_0_1_GACHA", "count": 2, "type": "EXCLUSIVE_TKT_GACHA"}
+            ],
+            "specialItemInfos": {},
+            "tab": ["Tab_permPackage_24"],
+            "storeId": 1000273
+        },
+        {
+            "goodId": "GP_Once_274",
+            "giftPackageId": "Once_274",
+            "priority": 55,
+            "displayName": "指令重构寻访组合包",
+            "currencyUnit": "CASH",
+            "currencyAvailableList": ["CASH"],
+            "price": 58,
+            "originPrice": 58,
+            "discount": 0,
+            "availCount": 1,
+            "poolWindow": "SINGLE_60_0_1",
+            "startDateTime": 1743998400,
+            "endDateTime": 1745179199,
+            "items": [
+                {"id": "SINGLE_60_0_1_GACHA_10", "count": 1, "type": "EXCLUSIVE_TKT_GACHA_10"}
+            ],
+            "specialItemInfos": {},
+            "tab": ["Tab_permPackage_24"],
+            "storeId": 1000274
+        },
+        {
+            "goodId": "GP_Once_351",
+            "giftPackageId": "Once_351",
+            "priority": 56,
+            "displayName": "空白频段寻访包",
+            "currencyUnit": "CASH",
+            "currencyAvailableList": ["CASH"],
+            "price": 6,
+            "originPrice": 6,
+            "discount": 0,
+            "availCount": 1,
+            "poolWindow": "SINGLE_66_0_1",
+            "startDateTime": 1759964400,
+            "endDateTime": 1761163199,
+            "items": [
+                {"id": "SINGLE_66_0_1_GACHA", "count": 2, "type": "EXCLUSIVE_TKT_GACHA"}
+            ],
+            "specialItemInfos": {},
+            "tab": ["Tab_permPackage_24"],
+            "storeId": 1000351
+        },
+        {
+            "goodId": "GP_Once_352",
+            "giftPackageId": "Once_352",
+            "priority": 57,
+            "displayName": "空白频段寻访组合包",
+            "currencyUnit": "CASH",
+            "currencyAvailableList": ["CASH"],
+            "price": 58,
+            "originPrice": 58,
+            "discount": 0,
+            "availCount": 1,
+            "poolWindow": "SINGLE_66_0_1",
+            "startDateTime": 1759964400,
+            "endDateTime": 1761163199,
+            "items": [
+                {"id": "SINGLE_66_0_1_GACHA_10", "count": 1, "type": "EXCLUSIVE_TKT_GACHA_10"}
+            ],
+            "specialItemInfos": {},
+            "tab": ["Tab_permPackage_24"],
+            "storeId": 1000352
+        },
+        {
+            "goodId": "GP_Once_414",
+            "giftPackageId": "Once_414",
+            "priority": 58,
+            "displayName": "辟路之人寻访包",
+            "currencyUnit": "CASH",
+            "currencyAvailableList": ["CASH"],
+            "price": 6,
+            "originPrice": 6,
+            "discount": 0,
+            "availCount": 1,
+            "poolWindow": "SINGLE_72_0_1",
+            "startDateTime": 1775516400,
+            "endDateTime": 1776715199,
+            "items": [
+                {"id": "SINGLE_72_0_1_GACHA", "count": 2, "type": "EXCLUSIVE_TKT_GACHA"}
+            ],
+            "specialItemInfos": {},
+            "tab": ["Tab_permPackage_24"],
+            "storeId": 1000414
+        },
+        {
+            "goodId": "GP_Once_415",
+            "giftPackageId": "Once_415",
+            "priority": 59,
+            "displayName": "辟路之人寻访组合包",
+            "currencyUnit": "CASH",
+            "currencyAvailableList": ["CASH"],
+            "price": 58,
+            "originPrice": 58,
+            "discount": 0,
+            "availCount": 1,
+            "poolWindow": "SINGLE_72_0_1",
+            "startDateTime": 1775516400,
+            "endDateTime": 1776715199,
+            "items": [
+                {"id": "SINGLE_72_0_1_GACHA_10", "count": 1, "type": "EXCLUSIVE_TKT_GACHA_10"}
+            ],
+            "specialItemInfos": {},
+            "tab": ["Tab_permPackage_24"],
+            "storeId": 1000415
+        },
+        {
+            "goodId": "GP_Once_461",
+            "giftPackageId": "Once_461",
+            "priority": 60,
+            "displayName": "确定混沌寻访包",
+            "currencyUnit": "CASH",
+            "currencyAvailableList": ["CASH"],
+            "price": 6,
+            "originPrice": 6,
+            "discount": 0,
+            "availCount": 2,
+            "poolWindow": "SINGLE_75_0_1",
+            "startDateTime": 1783638000,
+            "endDateTime": 1784836799,
+            "items": [
+                {"id": "SINGLE_75_0_1_GACHA", "count": 2, "type": "EXCLUSIVE_TKT_GACHA"}
+            ],
+            "specialItemInfos": {},
+            "tab": ["Tab_permPackage_24"],
+            "storeId": 1000461
+        },
+        {
+            "goodId": "GP_Once_462",
+            "giftPackageId": "Once_462",
+            "priority": 61,
+            "displayName": "确定混沌寻访组合包",
+            "currencyUnit": "CASH",
+            "currencyAvailableList": ["CASH"],
+            "price": 58,
+            "originPrice": 58,
+            "discount": 0,
+            "availCount": 2,
+            "poolWindow": "SINGLE_75_0_1",
+            "startDateTime": 1783638000,
+            "endDateTime": 1784836799,
+            "items": [
+                {"id": "SINGLE_75_0_1_GACHA_10", "count": 1, "type": "EXCLUSIVE_TKT_GACHA_10"}
+            ],
+            "specialItemInfos": {},
+            "tab": ["Tab_permPackage_24"],
+            "storeId": 1000462
+        },
+        {
+            "goodId": "GP_Once_500",
+            "giftPackageId": "Once_500",
+            "priority": 62,
+            "displayName": "海渊巡游寻访包",
+            "currencyUnit": "CASH",
+            "currencyAvailableList": ["CASH"],
+            "price": 6,
+            "originPrice": 6,
+            "discount": 0,
+            "availCount": 1,
+            "poolWindow": "SINGLE_78_0_1",
+            "startDateTime": 1791500400,
+            "endDateTime": 1792699199,
+            "items": [
+                {"id": "SINGLE_78_0_1_GACHA", "count": 2, "type": "EXCLUSIVE_TKT_GACHA"}
+            ],
+            "specialItemInfos": {},
+            "tab": ["Tab_permPackage_24"],
+            "storeId": 1000500
+        },
+        {
+            "goodId": "GP_Once_501",
+            "giftPackageId": "Once_501",
+            "priority": 63,
+            "displayName": "海渊巡游寻访组合包",
+            "currencyUnit": "CASH",
+            "currencyAvailableList": ["CASH"],
+            "price": 58,
+            "originPrice": 58,
+            "discount": 0,
+            "availCount": 1,
+            "poolWindow": "SINGLE_78_0_1",
+            "startDateTime": 1791500400,
+            "endDateTime": 1792699199,
+            "items": [
+                {"id": "SINGLE_78_0_1_GACHA_10", "count": 1, "type": "EXCLUSIVE_TKT_GACHA_10"}
+            ],
+            "specialItemInfos": {},
+            "tab": ["Tab_permPackage_24"],
+            "storeId": 1000501
         }
     ],
     "condtionTriggerGroup": [
@@ -2464,6 +2825,51 @@
             "specialItemInfos": {},
             "tab": [],
             "storeId": 1100006
+        }
+    ],
+    "chooseGroup": [
+        {
+            "goodId": "GP_NpOne_8",
+            "giftPackageId": "NpOne_8",
+            "displayName": "新年寻访组合包",
+            "priority": 50,
+            "availCount": 2,
+            "currencyUnit": "CASH",
+            "currencyAvailableList": ["CASH"],
+            "price": 168,
+            "originPrice": 168,
+            "discount": 0,
+            "startDateTime": 1798732800,
+            "endDateTime": 1799956799,
+            "items": [],
+            "specialItemInfos": {},
+            "tab": ["Tab_limitTime_84"],
+            "options": [
+                {
+                    "goodId": "GP_NpOne_8_NpOne_8_v1",
+                    "OptionId": "GP_NpOne_8_NpOne_8_v1",
+                    "orderNum": 1,
+                    "item": {"id": "2027recruitment10_1", "count": 1, "type": "VOUCHER_CGACHA"},
+                    "storeId": 1200081
+                },
+                {
+                    "goodId": "GP_NpOne_8_NpOne_8_v2",
+                    "OptionId": "GP_NpOne_8_NpOne_8_v2",
+                    "orderNum": 2,
+                    "item": {"id": "2027recruitment10_2", "count": 1, "type": "VOUCHER_CGACHA"},
+                    "storeId": 1200082
+                },
+                {
+                    "goodId": "GP_NpOne_8_NpOne_8_v3",
+                    "OptionId": "GP_NpOne_8_NpOne_8_v3",
+                    "orderNum": 3,
+                    "item": {"id": "2027recruitment10_3", "count": 1, "type": "VOUCHER_CGACHA"},
+                    "storeId": 1200083
+                }
+            ],
+            "desc": "",
+            "itemDisplayDesc": "",
+            "itemDisplayNum": 0
         }
     ],
     "conditionChooseGroup": [
@@ -2513,6 +2919,7 @@
         }
     ],
     "chooseRules": {
+        "GP_NpOne_8": {"voucherEnd": 1802980799, "voucherNames": ["α类新年寻访凭证", "β类新年寻访凭证", "γ类新年寻访凭证"]},
         "GP_NpOne_nc_7": {"registerStart": 1777608000, "registerEnd": 1798747199, "saleDays": 14, "voucherDays": 30}
     }
 }

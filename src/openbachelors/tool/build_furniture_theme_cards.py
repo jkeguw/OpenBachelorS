@@ -15,11 +15,11 @@ from zipfile import ZipFile
 
 from ..const.filepath import BUILDING_DATA
 from ..util.const_json_loader import const_json_loader
-from ..util.gacha_bundle import read_bundle
-from ..util.opening_furniture_shop import (
-    FURNITURE_SHOP, THEME_CARDS, local_furniture_good_id, opening_furniture_catalog,
+from ..resource.gacha_bundle import read_bundle
+from ..shop.furni import (
+    FURNITURE_SHOP, THEME_CARDS, local_furniture_good_id, furniture_catalog,
 )
-from ..util.stock_base import logical_name
+from ..resource.stock_base import logical_name
 
 
 BUNDLE_DIR = "arts/shop/furngroup/"
@@ -181,7 +181,7 @@ def check_existing(shop, source, icons):
 
 def selling_themes(timestamp):
     """Theme ids with at least one piece the local rule sells at `timestamp`."""
-    goods, _, _ = opening_furniture_catalog(timestamp)
+    goods, _, _ = furniture_catalog(timestamp)
     themes = const_json_loader[BUILDING_DATA]["customData"]["themes"]
     theme_of = {furniture_id: theme_id for theme_id, theme in themes for _, furniture_id in theme["furnitures"]}
     return sorted({

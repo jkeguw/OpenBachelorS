@@ -290,7 +290,7 @@ def build_penguin_calibration(root, sources, previous_row_count=0, report=None, 
 
 
 def write_table(path, table, stages):
-    from ..util.resource_publications import write_atomic
+    from ..resource.publications import write_atomic
 
     # One record per line keeps generated changes readable in Git.
     header = json.dumps(table, ensure_ascii=False, indent=2)
@@ -344,7 +344,7 @@ def build_packaged_snapshot(root, path, sources, snapshot_at):
 async def fetch_release_sources():
     import httpx
 
-    from ..util.opening_drop_refresh import download_drop_sources
+    from ..quest.drop_refresh import download_drop_sources
 
     async with httpx.AsyncClient() as client:
         return await download_drop_sources(client)

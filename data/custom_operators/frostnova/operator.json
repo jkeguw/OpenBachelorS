@@ -1,0 +1,300 @@
+{
+  "id": "char_900001_obswinter",
+  "base": "char_206_gnosis",
+  "building": false,
+  "character": {
+    "name": "霜星",
+    "sortIndex": 900001,
+    "displayNumber": "OBS01",
+    "appellation": "FrostNova",
+    "itemUsage": "雪怪小队队长霜星，将为你带来一整个冬天。",
+    "itemDesc": "她的手很冷，糖很辣，离职申请没有通过。",
+    "itemObtainApproach": "后台邮件",
+    "nationId": null,
+    "groupId": null,
+    "teamId": null,
+    "mainPower": { "nationId": null, "groupId": null, "teamId": null },
+    "tagList": ["输出", "控场"]
+  },
+  "body": "frostLord",
+  "stats": {
+    "hp": [[1420, 1950], [1950, 2600], [2600, 3400]],
+    "atk": [[505, 720], [720, 945], [945, 1180]],
+    "def": [[165, 250], [250, 315], [315, 380]],
+    "res": 15.0,
+    "cost": [18, 20, 22],
+    "block": 2,
+    "interval": 2.4,
+    "range": ["2-3", "3-12", "3-12"],
+    "trust": { "atk": 60, "def": 40 }
+  },
+  "talents": [
+    {
+      "name": "不化之寒",
+      "text": "攻击使目标<$ba.cold>寒冷</>{seconds}秒；每次攻击流失{ratio:0%}最大生命值（该效果会使自身倒下）",
+      "blocks": [{ "cold": [3, 4, 5] }, { "attackCost": 0.04 }]
+    },
+    {
+      "name": "碎冰",
+      "text": "攻击<$ba.frozen>冻结</>的敌人时，攻击力提升至{scale:0%}",
+      "blocks": [{ "frozenDamage": [null, 1.3, 1.5] }]
+    }
+  ],
+  "skills": [
+    {
+      "id": "skchr_obswinter_1",
+      "name": "朔风",
+      "from": "真银斩",
+      "icon": "skchr_sbell2_1",
+      "sp":       [70, 69, 68, 67, 66, 65, 62, 60, 58, 55],
+      "start":    [25, 25, 25, 28, 28, 28, 30, 32, 34, 35],
+      "duration": [18, 19, 20, 21, 21, 22, 23, 24, 24, 25],
+      "text": "防御力<@ba.vdown>-{-def:0%}</>，攻击力<@ba.vup>+{atk:0%}</>，攻击范围<@ba.vup>扩大</>，同时攻击至多<@ba.vup>{attack@max_target}</>个目标（视为近距离攻击）",
+      "numbers": {
+        "def": -0.3,
+        "atk": [0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.75, 0.85, 0.95, 1.1],
+        "targets": [3, 3, 3, 4, 4, 4, 5, 5, 5, 6]
+      },
+      "blocks": [{ "sign": { "effect": "common_064_ignite_attack_blue", "sound": "gnosis_s_2[audio1]" } }]
+    },
+    {
+      "id": "skchr_obswinter_2",
+      "name": "尚有余温",
+      "body": "selfBuff",
+      "icon": "skchr_svash2_1",
+      "sp":       [40, 39, 38, 37, 36, 35, 34, 32, 30, 28],
+      "start":    [10, 10, 10, 12, 12, 12, 15, 17, 18, 20],
+      "duration": [10, 10, 10, 11, 11, 11, 12, 13, 14, 15],
+      "text": "<@ba.vup>无敌</>，每秒恢复<@ba.vup>{hp_ratio:0%}</>最大生命值（“不化之寒”的生命流失仍会发生）；超出自身生命上限的生命值可转化为<$ba.barrier>屏障</>\n<@ba.rem><$ba.barrier>屏障</>最高叠加至最大生命值的{max_hp_ratio:0%}，技能结束后保留{shield_keep:0}秒</>",
+      "blocks": [
+        { "invulnerable": {} },
+        { "healSelf": [0.07, 0.07, 0.08, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.15] },
+        { "barrier": { "ratio": [0.25, 0.26, 0.28, 0.3, 0.31, 0.33, 0.35, 0.4, 0.45, 0.5], "timerOverride": 1, "refreshAtMax": 1 } }
+      ]
+    },
+    {
+      "id": "skchr_obswinter_3",
+      "name": "黑冰",
+      "body": "cast",
+      "icon": "skchr_gnosis_2",
+      "range": "x-2",
+      "sp":    [130, 128, 126, 124, 122, 120, 115, 110, 105, 100],
+      "start": [40, 40, 40, 45, 45, 45, 55, 60, 65, 70],
+      "text": "<@ba.vup>消灭</>周围范围内所有非领袖敌人，对领袖造成相当于攻击力<@ba.vup>{atk_scale:0%}</>的法术伤害（“碎冰”同样生效）；范围内的地块{ice:0}秒内<@ba.vdown>无法部署</>（不影响已部署的干员）\n自身生命值<@ba.vdown>降至1</>，从施放开始{lock:0}秒内生命值不会低于1",
+      "blocks": [
+        { "killInRange": { "scale": [20, 22, 24, 26.5, 29, 32, 35, 40, 45, 50], "anim": "Skill_2" } },
+        { "castEffects": ["frstar2_skill_03_range", "frstar2_skill_03_range_02", "frstar2_skill_03_start"] },
+        { "hpLock": [9, 9, 9, 10, 10, 10, 12, 13, 14, 15] },
+        { "hpTo1": {} },
+        { "closeTilesWithOwner": 20 }
+      ]
+    }
+  ],
+  "combat": {
+    "character": {"steps": [{"at": "Modes/S3/Body/Attack", "set": {"UberEffectEmitter": {"_castEffects": {"0": {"_effects": ["", "obswinter_heavy_2_1", "", "obswinter_heavy_2_1_left"], "_directionType": 1}}}}}]},
+    "skills": {"skchr_obswinter_3": {"steps": [{"add": "RangeEffectEmitter", "from": "battle/prefabs/[uc]skills/skchr_ifrit_3", "set": {"_playCastEffectOnEvent": 4, "_castEffects": ["obswinter_black_ice"], "_onlyCastOnce": 1, "_oneShot": 1, "_holdByOwner": 1}}]}},
+    "effects": {
+      "obswinter_heavy_2_1": {
+        "from": "battle/prefabs/effects/chen3_skill_01_start_01",
+        "style": {
+          "tint": [0.3, 0.8, 1.0], "scale": {"static_offset": 1.6, "particles": 1.4}, "axis": "YtoZ",
+          "palette": {
+            "suffix": "_ice",
+            "channels": {
+              "chen3_10": 0.46,
+              "chen3_01": {"floor": 0.53, "body": [0.43, 0.8, 1.0], "rows": [220, 229], "peak": [0.99, 1.0, 1.0]},
+              "chen3_12": 0.7,
+              "color_226": 0.72
+            },
+            "particles": {
+              "chen3_dapguang_04": [0.96, 0.985, 1.0],
+              "glow_03": [0.34, 0.63, 0.83]
+            },
+            "materials": {
+              "dao_di_dm 2": [10, 0.14, 0.45, 0.75],
+              "dao_di_dm 3": [1, 0.17, 0.39, 0.56],
+              "chen3_dapguang_an_01": [10, 0.85, 1.07, 1.35],
+              "chen3_dapguang_04": [1, 0.97, 1.0, 1.04],
+              "cany_01": [1, 0.85, 1.02, 1.42]
+            }
+          }
+        },
+        "steps": [
+          {"drop": "FxDelay"},
+          {"drop": "FollowDirection"},
+          {"set": {"ParticleEffect": {"_delayToPlay": 0.88, "_rotateType": 2, "_spawnLocation": 5, "_useBodyRotation": 1, "_mainDir": 2, "_holdByOwner": 1}}},
+          {"at": "static_offset/rotation_y/scale/kzhi", "set": {"Transform": {"m_LocalPosition": {"x": -0.037, "y": 0.041, "z": -0.17259}}}},
+          {"at": "static_offset/rotation_y/scale/kzhi/dao_di_dm", "set": {"Transform": {"m_LocalPosition": {"x": -0.29545362, "y": 0.95049544, "z": -0.55198508}}}}
+        ]
+      },
+      "obswinter_heavy_2_1_left": {
+        "from": "battle/prefabs/effects/chen3_skill_01_start_01",
+        "style": {
+          "tint": [0.3, 0.8, 1.0], "scale": {"static_offset": 1.6, "particles": 1.4}, "axis": "YtoZ",
+          "palette": {
+            "suffix": "_ice",
+            "channels": {
+              "chen3_10": 0.46,
+              "chen3_01": {"floor": 0.53, "body": [0.43, 0.8, 1.0], "rows": [220, 229], "peak": [0.99, 1.0, 1.0]},
+              "chen3_12": 0.7,
+              "color_226": 0.72
+            },
+            "particles": {
+              "chen3_dapguang_04": [0.96, 0.985, 1.0],
+              "glow_03": [0.34, 0.63, 0.83]
+            },
+            "materials": {
+              "dao_di_dm 2": [10, 0.14, 0.45, 0.75],
+              "dao_di_dm 3": [1, 0.17, 0.39, 0.56],
+              "chen3_dapguang_an_01": [10, 0.85, 1.07, 1.35],
+              "chen3_dapguang_04": [1, 0.97, 1.0, 1.04],
+              "cany_01": [1, 0.85, 1.02, 1.42]
+            }
+          }
+        },
+        "steps": [
+          {"drop": "FxDelay"},
+          {"drop": "FollowDirection"},
+          {"set": {"ParticleEffect": {"_delayToPlay": 0.88, "_rotateType": 2, "_spawnLocation": 5, "_useBodyRotation": 1, "_mainDir": 2, "_holdByOwner": 1}}},
+          {"at": "static_offset/rotation_y/scale/kzhi", "set": {"Transform": {"m_LocalPosition": {"x": -0.037, "y": 0.041, "z": 0.17259}}}},
+          {"at": "static_offset/rotation_y/scale/kzhi/dao_di_dm", "set": {"Transform": {"m_LocalPosition": {"x": -0.29545362, "y": 0.95049544, "z": 0.55198508}}}},
+          {"at": "static_offset/rotation_y/scale", "set": {"Transform": {"m_LocalRotation": {"y": 1.0, "w": 0.0}}}},
+          {"at": "static_offset/rotation_y/scale/kzhi/chen3_dapguang_04", "set": {"Transform": {"m_LocalPosition": {"z": -0.029}}}},
+          {"at": "static_offset/rotation_y/scale/kzhi/cany_01", "set": {"Transform": {"m_LocalPosition": {"z": 0.01}}}},
+          {"at": "static_offset/rotation_y/scale/kzhi/dao_di_dm/dao_di_dm (1)", "set": {"Transform": {"m_LocalPosition": {"z": 0.026}}}},
+          {"at": "static_offset/rotation_y/scale/kzhi/dao_di_dm/dao_di_dm2", "set": {"Transform": {"m_LocalPosition": {"z": 0.003}}}}
+        ]
+      }
+    }
+  },
+  "skin": {
+    "illustId": "illust_char_900001_obswinter_1",
+    "avatarId": "char_1505_frstar",
+    "portraitId": "char_206_gnosis_1",
+    "tokenSkinMap": null,
+    "dynIllustId": null,
+    "dynEntranceId": null,
+    "spDynIllustId": null,
+    "voiceType": "NONE",
+    "isBuySkin": false,
+    "displaySkin": {
+      "skinName": null,
+      "colorList": [
+        "",
+        "",
+        "#9c2419",
+        "",
+        ""
+      ],
+      "titleList": [
+        "",
+        ""
+      ],
+      "modelName": "FrostNova",
+      "drawerList": [
+        "鹰角网络"
+      ],
+      "designerList": null,
+      "skinGroupId": "ILLUST_0",
+      "skinGroupName": "默认服装",
+      "skinGroupSortIndex": -50,
+      "content": "由“爱国者”的旧斗篷改织成的外衣。左边的口袋里装着糖，和一张折起来的纸。",
+      "dialog": null,
+      "usage": null,
+      "description": null,
+      "obtainApproach": null,
+      "sortId": -3,
+      "displayTagId": null,
+      "getTime": 0,
+      "onYear": 0,
+      "onPeriod": 0
+    }
+  },
+  "art": {
+    "avatar": { "path": "avg/characters/char_1505_frstar_1", "uv": [0.488, 0.7352, 0.12, 0.12] },
+    "portrait": { "path": "avg/characters/char_1505_frstar_1", "uv": [0.488, 0.6312, 0.12, 0.24] }
+  },
+  "model": {
+    "source": "enemy_1510_frstar2",
+    "illustration": { "path": "avg/characters/char_1505_frstar_1", "uv": [0.15, 0.055, 0.85, 0.85] },
+    "clips": {
+      "Skill": "Skill_1",
+      "Skill_2": "Skill_3",
+      "Skill_4_Begin": "Skill_3",
+      "Skill_4_End": {
+        "clip": "Attack",
+        "speed": 1.4
+      }
+    }
+  },
+  "handbook": {
+    "基础档案": "【代号】霜星\n【性别】女\n【战斗经验】十年以上\n【出身地】乌萨斯，西北冻原\n【生日】不详\n【种族】卡特斯\n【身高】未测定。量具结霜，读数不可信\n【矿石病感染情况】\n体表可见源石结晶，确认为感染者。\n\n【备注】\n入职日期一栏有两次登记，以第一次为准。",
+    "综合体检测试": "【物理强度】标准\n【战场机动】优良\n【生理耐受】■■\n【战术规划】卓越\n【战斗技巧】卓越\n【源石技艺适应性】■■\n\n受测者体温远低于可测下限，部分项目由观察和战斗记录推定。\n每一次施术，她自己都会一同受损，而她不会主动停下来。请作战指挥务必为她安排医疗，或者准时把她叫回来。",
+    "客观履历": "本名叶莲娜，乌萨斯感染者游击队领袖博卓卡斯替的养女，雪怪小队队长。生于西北冻原的一座矿场，十一岁时被游击队救出，此后随队作战。\n游击队加入整合运动后，她率雪怪小队先后在切尔诺伯格与龙门同罗德岛交战。龙门下层的最后一战之后，她同意加入罗德岛。\n\n同日，记录中断。\n\n续写时已是冬天。经办人没有说明这中间发生过什么，只在交接单上留了一句话：人到了，请准备厚一点的手套。\n本档案由阿米娅申请重新启用。",
+    "临床诊断分析": {
+      "trust": 25,
+      "text": "造影检测无法完成。设备在靠近受测者后停止工作，以下内容依据战场记录与本人口述整理。\n\n【体细胞与源石融合率】未能测得\n源石结晶已从多处皮肤下渗出，本人称早已习惯。\n\n【血液源石结晶密度】未能测得\n采血器具在接触皮肤时冻裂。\n\n与前一份诊断相比，她的病情没有好转，但也不再恶化，像是停在了某一天。原因一栏，凯尔希医生填写的是“不予记录”。\n\n外界的热量无法透入她的身体。她喜欢热饮，因为能感到热流经过食道，但内脏会因此烫伤。医疗部已请求食堂，不要再为她准备滚烫的汤。食堂回复说，她只是要了一碗，放在面前，看着它冒热气。"
+    },
+    "档案资料一": {
+      "trust": 50,
+      "text": "霜星外衣左边的口袋里总有几颗糖。那是一种乌萨斯的糖，由酒精、刺激性调料和少许糖分混合而成，非常辣。\n她会很认真地请人尝一颗，然后看对方的表情。雪怪小队的人早就不上当了，所以她对新面孔格外有耐心。\n至于她自己为什么吃，她的解释很简单：因为冷。这种温暖只是片刻的假象，但对她已经足够。\n\n登舰后的第一个月，全舰有四十余人上过当，其中三人上当两次。博士是其中之一。\n\n请注意，从她手里接糖时，不要碰到她的手。她会先提醒你。"
+    },
+    "档案资料二": {
+      "trust": 100,
+      "text": "霜星出生的矿场不属于任何城市，一年四季，除了雪什么也看不见。她的父母曾反对皇帝的战时策略，但他们被捕，只是因为逮捕名单的最后两行还空着，负责搜查的士官抄下了门牌上的名字。祖母作为包庇者，一同被判服役。\n驻军用抽签决定矿工的生死。她五岁时，父母抽到了黑签；十岁时，是祖母；十一岁时，是她自己。那时矿场里的成年人已经死尽，驻军接到命令，要处决剩下的孩子，再把矿场炸毁。\n行刑时，她的法术第一次爆发，杀死了四名士官。随后她被击倒，而一支游击队恰好赶到。\n带队的人是博卓卡斯替。他脱下铠甲，抱住了那个冰冷的孩子，两只胳膊几乎冻坏。\n她活了下来。\n\n她说，那一天她还明白了另一件事：那些士兵和矿工流着相同的血。把他们变成那样的，是乌萨斯。"
+    },
+    "档案资料三": {
+      "trust": 150,
+      "text": "雪怪小队出自博卓卡斯替的游击队，成员不全是感染者。他们叫她“大姊”，她叫他们兄弟姐妹。小队能把她的寒冷铺展到整个街区，但她很少用尽全力，因为那会伤到身边的人。\n比起战争，他们更常谈论种地。有人说，如果能多种一季红麦，就有至少半个聚落的感染者不用挨饿。\n\n回到舰上以后，她问起过老爷子。阿米娅把知道的都告诉了她。那天夜里，整条走廊都结了霜，没有人去敲门，也没有人去除霜。\n\n后来，后勤部收到一份用地申请，要在温室里借一小块地，种红麦。申请人一栏写的是“雪怪小队”，人数一栏写的是一个很长的数字，后来被划掉，改成了“一”。\n申请当天就通过了。她怕冻坏麦苗，从不走进温室，只是每天隔着玻璃看一会儿。浇水的班表贴在门上，至今没有空过一格。"
+    },
+    "档案资料四": {
+      "trust": 200,
+      "text": "【权限记录】\n在龙门，雪怪小队为了保护她全部战死。她独自等在那里，对前来的人说，作为指挥官她已经输了，但作为战士还从没输过。\n战斗结束后，她请求我们做两件事：阻止现在的塔露拉，以及，如果还有可能，去帮助那个曾经走在泥泞土地上的塔露拉。\n她说，那最后一点生命是所有人用血换来的，不属于她自己，必须交给值得信任的人。\n\n那时她碰到了博士的脸，奇怪那为什么很冰，随后才意识到，是自己的体温不再那么低了。\n\n“我……愿意加入罗德岛。”\n\n■■■■■■■■■■■■\n■■■■■■\n\n空缺之后的第一页，是她亲手写的离职申请。理由很短：\n“我已经死过一次。答应过你们的事，应当算是做到了。”\n\n申请被退了回来，批注只有一行：\n\n“既然你同意了加入罗德岛，那干员可不能那么容易辞职。”\n\n批注没有署名。阿米娅说不知道是谁写的，博士也说不知道。凯尔希医生看过之后表示，字太难看，不予辨认。\n她把那张纸折好，和糖放进了同一个口袋。"
+    },
+    "晋升记录": {
+      "trust": 200,
+      "text": "有人问过她，究竟是怎么回来的。\n\n她想了很久，说只记得很冷，比冻原还冷，冷到连她也觉得冷。然后有人抓住了她的手，一直没有松开。\n\n“那个人的手，一定冻坏了。”她说，“我还没有找到是谁。”\n\n从那以后，她和人握手之前，会先看一看对方的手。"
+    }
+  },
+  "voice": {
+    "cv": "",
+    "language": "CN_MANDARIN",
+    "lines": {
+      "任命助理": "博士。我可以这么叫你吧？……请离我远一点坐。不是讨厌你，是你会冻伤。",
+      "交谈1": "你见过冻原吗？雪，静静的河水，摇曳的松林，碧绿的苔衣……这片大地，多么美好啊。",
+      "交谈2": "没错，这曾经是“爱国者”的斗篷，我把它改织成了外衣。……你是怎么看出来的？算了，每个人都会有自己说不出来的事情。",
+      "交谈3": "我喜欢热饮，因为热流滑进胃里的时候，我能感受到它。可悲的是，我的内脏会被烫伤。所以……只是闻一闻。",
+      "晋升后交谈1": "只有不断反思自己战斗的战士，才会感到担忧。你也是这样的人，我看得出。",
+      "晋升后交谈2": "在这片大地上，仅凭一个人，是什么也做不到的。但你不是一个人。",
+      "信赖提升后交谈1": "想尝尝的话，可以拿一颗糖。这种糖在龙门是吃不到的。……呵呵，你的表情。抱歉，忍不住想捉弄你一下。",
+      "信赖提升后交谈2": "老爷子抱住我的时候，两只胳膊几乎冻坏，可他一点也不在意。……阿米娅都告诉我了。他到最后也没有停下脚步，是吗。……很像他。",
+      "信赖提升后交谈3": "离职申请？嗯，被退回来了。上面写着，“既然你同意了加入罗德岛，那干员可不能那么容易辞职”。……博士，你的字真的很难看。",
+      "闲置": "睡着了吗。……安静些，别吵醒他。",
+      "干员报到": "从现在开始，我在你身边，我在你们身边。……这句话，我好像已经说过一次了。那就不用再答应第二次了，对吧？",
+      "观看作战记录": "你准备得很充分，但是你没准备好接受他们的死。没有人能准备好。",
+      "精英化晋升1": "作为指挥官，我输过。这一次，我不会让任何人白白死去。",
+      "精英化晋升2": "即使结果没有区别，我也想自己去选。上一次我选了你们，这一次也是。",
+      "编入队伍": "请和我保持距离，这是为了你们好。",
+      "任命队长": "兄弟姐妹们也是这样把性命交给我的。……我明白了。",
+      "行动出发": "跟紧。冬天不会等人。",
+      "行动开始": "来吧，让他们见识一下冻原的冬天。",
+      "选中干员1": "说吧。",
+      "选中干员2": "我在听。",
+      "部署1": "雪要来了。",
+      "部署2": "别碰我的冰。",
+      "作战中1": "冻结！",
+      "作战中2": "你不可能切断我的霜冻。",
+      "作战中3": "寒气就能让你胆怯了吗？",
+      "作战中4": "黑冰之下，什么也不会留下。……包括我。",
+      "完成高难行动": "舍己为人的战士，在我眼里是最强的。你们都是。",
+      "3星结束行动": "赢得漂亮，罗德岛。",
+      "非3星结束行动": "战斗结束了。去救还能救的人，赶快。",
+      "行动失败": "撤退！我来断后。……别那样看我，我会回来的。上次不也回来了吗？",
+      "进驻设施": "这里很暖和。……我是说，看起来。",
+      "戳一下": "小心，不要碰到皮肤。",
+      "信赖触摸": "我已经提醒过你了。……谢谢。",
+      "标题": "明日方舟。",
+      "问候": "你好，博士。要糖吗？"
+    }
+  }
+}

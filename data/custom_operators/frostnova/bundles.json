@@ -1,0 +1,233 @@
+[
+ {
+  "file": "chararts~char_900001_obswinter.ab",
+  "bundle": {
+   "name": "chararts/char_900001_obswinter.ab",
+   "cacheable": false,
+   "scc": null,
+   "direct": [
+    "[uc]shaders.e9507f.ab",
+    "anon/4d9852fb8b507754df8e18a4c5f2e07f.bin",
+    "anon/508dbc8e5479f0c8b4b24cf1d9c558e8.bin",
+    "anon/94ffc461d3d8b93b8d90c613fcd7a994.bin",
+    "arts/[pack]common.8dcacb.ab",
+    "arts/ui/[uc]battlecommon.2de1fa.ab",
+    "arts/ui/[uc]fxcommon.512bd6.ab",
+    "avg/characters/char_1505_frstar_1.c2a2b2.ab",
+    "battle/[pack]common.79ac0a.ab",
+    "refs/arts/enm_art_16.077a31.ab"
+   ],
+   "closure": []
+  },
+  "addresses": [
+   {
+    "address": "battle/prefabs/skins/character/char_900001_obswinter/defaultskin",
+    "bundle": "chararts/char_900001_obswinter.ab",
+    "asset": "defaultskin",
+    "path": "dyn/battle/prefabs/skins/character/char_900001_obswinter/defaultskin.prefab"
+   },
+   {
+    "address": "arts/characters/char_900001_obswinter/illust_char_900001_obswinter_1",
+    "bundle": "chararts/char_900001_obswinter.ab",
+    "asset": "illust_char_900001_obswinter_1",
+    "path": "dyn/arts/characters/char_900001_obswinter/illust_char_900001_obswinter_1.prefab"
+   },
+   {
+    "address": "arts/characters/char_900001_obswinter/illust_char_900001_obswinter_1_material",
+    "bundle": "chararts/char_900001_obswinter.ab",
+    "asset": "illust_char_900001_obswinter_1_material",
+    "path": "dyn/arts/characters/char_900001_obswinter/illust_char_900001_obswinter_1_material.mat"
+   },
+   {
+    "address": "arts/characters/char_900001_obswinter/illust_char_900001_obswinter_1b",
+    "bundle": "chararts/char_900001_obswinter.ab",
+    "asset": "illust_char_900001_obswinter_1b",
+    "path": "dyn/arts/characters/char_900001_obswinter/illust_char_900001_obswinter_1b.prefab"
+   },
+   {
+    "address": "arts/characters/char_900001_obswinter/illust_char_900001_obswinter_1b_material",
+    "bundle": "chararts/char_900001_obswinter.ab",
+    "asset": "illust_char_900001_obswinter_1b_material",
+    "path": "dyn/arts/characters/char_900001_obswinter/illust_char_900001_obswinter_1b_material.mat"
+   }
+  ],
+  "manifest": {
+   "abSize": 58352,
+   "cid": 16165,
+   "hash": "fb6d1f3c1123157538348b64570c5943",
+   "md5": "fb6d1f3c1123157538348b64570c5943",
+   "name": "chararts/char_900001_obswinter.ab",
+   "totalSize": 15750
+  },
+  "sha256": "7741bbb3e55bf66c134da45c28b3aa18d0de20b295f1065264780315999363d5"
+ },
+ {
+  "file": "chararts~char_900001_obswinter_build.ab",
+  "bundle": {
+   "name": "chararts/char_900001_obswinter_build.ab",
+   "cacheable": false,
+   "scc": null,
+   "direct": [
+    "[uc]shaders.e9507f.ab",
+    "anon/4d9852fb8b507754df8e18a4c5f2e07f.bin",
+    "anon/508dbc8e5479f0c8b4b24cf1d9c558e8.bin",
+    "anon/94ffc461d3d8b93b8d90c613fcd7a994.bin",
+    "arts/[pack]common.8dcacb.ab",
+    "arts/ui/[uc]battlecommon.2de1fa.ab",
+    "arts/ui/[uc]fxcommon.512bd6.ab",
+    "battle/[pack]common.79ac0a.ab",
+    "refs/arts/enm_art_16.077a31.ab"
+   ],
+   "closure": []
+  },
+  "addresses": [
+   {
+    "address": "building/vault/characters/build_char_900001_obswinter",
+    "bundle": "chararts/char_900001_obswinter_build.ab",
+    "asset": "build_char_900001_obswinter",
+    "path": "dyn/building/vault/characters/build_char_900001_obswinter.prefab"
+   }
+  ],
+  "manifest": {
+   "abSize": 204752,
+   "cid": 16165,
+   "hash": "137e043c626c8514927ac06de3703df1",
+   "md5": "137e043c626c8514927ac06de3703df1",
+   "name": "chararts/char_900001_obswinter_build.ab",
+   "totalSize": 48416
+  },
+  "sha256": "9414a507b31bb665fda33150eab1a15443ba98e5ee6d53d34c51ad4ac6672ede"
+ },
+ {
+  "file": "charpack~char_900001_obswinter.ab",
+  "bundle": {
+   "name": "charpack/char_900001_obswinter.ab",
+   "cacheable": false,
+   "scc": null,
+   "direct": [
+    "[uc]shaders.e9507f.ab",
+    "anon/4d9852fb8b507754df8e18a4c5f2e07f.bin",
+    "anon/508dbc8e5479f0c8b4b24cf1d9c558e8.bin",
+    "anon/94ffc461d3d8b93b8d90c613fcd7a994.bin",
+    "arts/[pack]common.8dcacb.ab",
+    "arts/ui/[uc]battlecommon.2de1fa.ab",
+    "arts/ui/[uc]fxcommon.512bd6.ab",
+    "battle/[pack]common.79ac0a.ab",
+    "battle/prefabs/effects/chen3.9b1576.ab",
+    "battle/prefabs/effects/firstar.39b278.ab",
+    "refs/fx/material.a9225d.ab",
+    "refs/fx/sharedbattle.e88fd7.ab",
+    "refs/fx/texture.aa809b.ab",
+    "refs/fx/texture/blood.581bf4.ab",
+    "refs/fx/texture/color.c72163.ab",
+    "refs/fx/texture/fire.cbde3f.ab",
+    "refs/fx/texture/flipbook.7338dd.ab",
+    "refs/fx/texture/flow.16b2c7.ab",
+    "refs/fx/texture/lighting.b7ebe3.ab",
+    "refs/fx/texture/mask.ea9336.ab",
+    "refs/fx/texture/object.f8d46f.ab",
+    "refs/fx/texture/overseas/char_003_kalts_sale#14.3522cb.ab",
+    "refs/fx/texture/overseas/char_010_chen_sale#10.f8890e.ab",
+    "refs/fx/texture/overseas/char_1037_amiya3_sale#13.4ce313.ab",
+    "refs/fx/texture/overseas/char_103_angel_sale#8.a53751.ab",
+    "refs/fx/texture/overseas/live2d/dyn_char_1037_amiya3_sale#13.8f634e.ab",
+    "refs/fx/texture/pattern.1186cc.ab",
+    "refs/fx/texture/ray.a085a5.ab",
+    "refs/fx/texture/smoke.2ceb9f.ab",
+    "refs/fx/texture/star.29266f.ab",
+    "refs/fx/texture/trail.225f41.ab",
+    "refs/fx/texture/ui.2a2b6c.ab",
+    "refs/fx/texture/vein.c42e64.ab",
+    "refs/fx/texture/water.c5d167.ab"
+   ],
+   "closure": []
+  },
+  "addresses": [
+   {
+    "address": "battle/prefabs/characters/char_900001_obswinter",
+    "bundle": "charpack/char_900001_obswinter.ab",
+    "asset": "char_900001_obswinter",
+    "path": "dyn/battle/prefabs/characters/char_900001_obswinter.prefab"
+   },
+   {
+    "address": "battle/prefabs/[uc]skills/skchr_obswinter_3",
+    "bundle": "charpack/char_900001_obswinter.ab",
+    "asset": "skchr_obswinter_3",
+    "path": "dyn/battle/prefabs/[uc]skills/skchr_obswinter_3.prefab"
+   },
+   {
+    "address": "battle/prefabs/[uc]skills/skchr_obswinter_1",
+    "bundle": "charpack/char_900001_obswinter.ab",
+    "asset": "skchr_obswinter_1",
+    "path": "dyn/battle/prefabs/[uc]skills/skchr_obswinter_1.prefab"
+   },
+   {
+    "address": "battle/prefabs/[uc]skills/skchr_obswinter_2",
+    "bundle": "charpack/char_900001_obswinter.ab",
+    "asset": "skchr_obswinter_2",
+    "path": "dyn/battle/prefabs/[uc]skills/skchr_obswinter_2.prefab"
+   },
+   {
+    "address": "battle/prefabs/effects/obswinter_black_ice",
+    "bundle": "charpack/char_900001_obswinter.ab",
+    "asset": "obswinter_black_ice",
+    "path": "dyn/battle/prefabs/effects/obswinter_black_ice.prefab"
+   },
+   {
+    "address": "battle/prefabs/effects/obswinter_heavy_2_1",
+    "bundle": "charpack/char_900001_obswinter.ab",
+    "asset": "obswinter_heavy_2_1",
+    "path": "dyn/battle/prefabs/effects/obswinter_heavy_2_1.prefab"
+   },
+   {
+    "address": "battle/prefabs/effects/obswinter_heavy_2_1_left",
+    "bundle": "charpack/char_900001_obswinter.ab",
+    "asset": "obswinter_heavy_2_1_left",
+    "path": "dyn/battle/prefabs/effects/obswinter_heavy_2_1_left.prefab"
+   }
+  ],
+  "manifest": {
+   "abSize": 1755896,
+   "cid": 16165,
+   "hash": "bc5885dc32e153a3c3f7ed71693a69ce",
+   "md5": "bc5885dc32e153a3c3f7ed71693a69ce",
+   "name": "charpack/char_900001_obswinter.ab",
+   "totalSize": 216178
+  },
+  "sha256": "741d09f31d08e1382a57db784192847e164fc8db0a2b950efbff8882453e50f9",
+  "parts": "23eaddd49487096ee5a9120fd0a77621642acc5e3888e3cf20972c7d4c06be40"
+ },
+ {
+  "file": "spritepack~char_900001_obswinter_cards.ab",
+  "bundle": {
+   "name": "spritepack/char_900001_obswinter_cards.ab",
+   "cacheable": false,
+   "scc": null,
+   "direct": [],
+   "closure": []
+  },
+  "addresses": [
+   {
+    "address": "arts/charavatars/char_900001_obswinter",
+    "bundle": "spritepack/char_900001_obswinter_cards.ab",
+    "asset": "char_900001_obswinter",
+    "path": "dyn/arts/charavatars/char_900001_obswinter.png"
+   },
+   {
+    "address": "arts/charportraits/char_900001_obswinter_1",
+    "bundle": "spritepack/char_900001_obswinter_cards.ab",
+    "asset": "char_900001_obswinter_1",
+    "path": "dyn/arts/charportraits/char_900001_obswinter_1.png"
+   }
+  ],
+  "manifest": {
+   "abSize": 74672,
+   "cid": 16165,
+   "hash": "1c3717245d390ce57d2ec53b4c5087fe",
+   "md5": "1c3717245d390ce57d2ec53b4c5087fe",
+   "name": "spritepack/char_900001_obswinter_cards.ab",
+   "totalSize": 58740
+  },
+  "sha256": "599fd753540bbe63bf3b18b6d714b163a91b211190abd3d04f6f45d9f0bc5966"
+ }
+]

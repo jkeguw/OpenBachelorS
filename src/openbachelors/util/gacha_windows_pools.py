@@ -13,13 +13,14 @@ from hashlib import md5
 from io import BytesIO
 from zipfile import ZipFile
 
-from . import gacha_bundle, gacha_professions as professions, stock_base
-from .helper import get_asset_filename
-from .resource_patch import AddBundle, AddressEdit, BundleIndexEdit
-from .resource_patch_index import read_resource_index, write_resource_index
-from .resource_patch_professions import (
+from ..gacha import professions
+from ..resource import gacha_bundle, stock_base
+from ..resource.patch import AddBundle, AddressEdit, BundleIndexEdit
+from ..resource.patch_index import read_resource_index, write_resource_index
+from ..resource.patch_professions import (
     BC7_FORMAT, add_pools, artwork_files, banner_edits, bc7_pixels,
 )
+from .helper import get_asset_filename
 
 
 def artwork_ready(pool):

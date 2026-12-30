@@ -1,0 +1,3447 @@
+{
+  "format": 1,
+  "activity": "act53side",
+  "bundles": [
+    {
+      "name": "activity/[uc]act53side.ab",
+      "file": "activity_[uc]act53side.dat",
+      "memberSha256": "fdaab094b5c1e1f122c32985a05ceffebc713de5abce376e08765b6f9f76aa28",
+      "metadata": {
+        "hash": "b186bf1366b2bd4c8282aace88b2e1ae",
+        "md5": "e8a3fa756b867eedf1092e94e82e4bda"
+      },
+      "route": {
+        "cacheable": false,
+        "direct": [
+          "[uc]shaders.e9507f.ab",
+          "activity/commonassets.6b4de3.ab",
+          "arts/ui/[uc]fxcommon.512bd6.ab",
+          "ui/[uc]stage.21c1d9.ab",
+          "ui/[uc]templatemission.52c695.ab",
+          "ui/skinselect/skin_preview_panel.98eb53.ab",
+          "anon/4d9852fb8b507754df8e18a4c5f2e07f.bin",
+          "anon/94ffc461d3d8b93b8d90c613fcd7a994.bin"
+        ],
+        "closure": []
+      }
+    },
+    {
+      "name": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "file": "anon_f98e23961e5693a6576a6ae6bd3c642e.dat",
+      "memberSha256": "f7e7acb3a244db68bc5cfb76ab14c04a4381606f84d9cf58ee8621138564b242",
+      "metadata": {
+        "meta": 1,
+        "hash": "45e02c7351f4ad76c57449f92eb832d1",
+        "md5": "45e02c7351f4ad76c57449f92eb832d1"
+      },
+      "route": {
+        "cacheable": false,
+        "direct": [],
+        "closure": []
+      }
+    },
+    {
+      "name": "arts/ui/stage_mappreview_h2_act53side_1_0.ab",
+      "file": "arts_ui_stage_mappreview_h2_act53side_1_0.dat",
+      "memberSha256": "639c9d7759eba6f1a5298d18fb907e7d9a769f315bdd9c98679cb080c1175e39",
+      "metadata": {
+        "hash": "accf0f7a442b6d0a8598dae4bf3d33a2",
+        "md5": "8f4e2e826ab3f4f3385cf84a88f459e7"
+      },
+      "route": {
+        "cacheable": false,
+        "direct": [],
+        "closure": []
+      }
+    },
+    {
+      "name": "arts/ui/stage_mappreview_h2_act53side_a_0.ab",
+      "file": "arts_ui_stage_mappreview_h2_act53side_a_0.dat",
+      "memberSha256": "a64654db68c6398541f224b5a971caf77c727455ed1d487dbe39e6ab05a9e8aa",
+      "metadata": {
+        "hash": "13193eb49f5a6e3959fd300b7c598ee7",
+        "md5": "e88214a830eaa7d29e2eb55d59c768c9"
+      },
+      "route": {
+        "cacheable": false,
+        "direct": [],
+        "closure": []
+      }
+    },
+    {
+      "name": "audio/custom_se/act53side.ab",
+      "file": "audio_custom_se_act53side.dat",
+      "memberSha256": "dbeb7d98d4b342797fd1107624bdf2d0cc5aed2d7a7d9109541b0bf346a00bba",
+      "metadata": {
+        "hash": "0f4122fe6c00619d66039a6b13df69f3",
+        "md5": "c549dea2aee1fe681468a6918adcc70b"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [],
+        "closure": []
+      }
+    },
+    {
+      "name": "audio/sound_beta_2/music/act53side/m_bat2_act53side.ab",
+      "file": "audio_sound_beta_2_music_act53side_m_bat2_act53side.dat",
+      "memberSha256": "281cb269ac0d5dc9e8952737b71842abbb593ca69ae498bfd2b6b649ecb80293",
+      "metadata": {
+        "hash": "54718d6b66a7aa092e6e5a3932163d1a",
+        "md5": "a09a970d9ab5e068a979af6f78fa3175"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [],
+        "closure": []
+      }
+    },
+    {
+      "name": "audio/sound_beta_2/music/act53side/m_bat_act53side.ab",
+      "file": "audio_sound_beta_2_music_act53side_m_bat_act53side.dat",
+      "memberSha256": "83f8782fe71ba03b3bb3b649ee9da864125a608b6d5cb99a36bf19cc71c59f29",
+      "metadata": {
+        "hash": "9a54f3b842a2c42ab016ccbc7961fddd",
+        "md5": "b5c55d7ec93be9974ec9dd15ec1f2408"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [],
+        "closure": []
+      }
+    },
+    {
+      "name": "audio/sound_beta_2/music/act53side/m_bat_agbmes.ab",
+      "file": "audio_sound_beta_2_music_act53side_m_bat_agbmes.dat",
+      "memberSha256": "8d8186d864a1579cb18c9e106490c30b3ee1942412e081f6583450e070ad3bfe",
+      "metadata": {
+        "hash": "1088476fe3c3ce3857f3cfac23b8ad66",
+        "md5": "e5082c74217a22746d87d224d9ba7700"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [],
+        "closure": []
+      }
+    },
+    {
+      "name": "audio/sound_beta_2/music/act53side/m_sys2_act53side.ab",
+      "file": "audio_sound_beta_2_music_act53side_m_sys2_act53side.dat",
+      "memberSha256": "55909de971fad114772ed482daac66121a3b1987639bf45a1f284733f5440921",
+      "metadata": {
+        "hash": "53b240aa7ee717627bcdedcf5ab1424a",
+        "md5": "78aad3928433550aac969f131f548e3d"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [],
+        "closure": []
+      }
+    },
+    {
+      "name": "local/history/act53side/arts/ui/stage/[uc]homeentry.ab",
+      "file": "local_history_act53side_arts_ui_stage_[uc]homeentry.dat",
+      "memberSha256": "95baac90e56ceb38a5552fa4bed9ae9b8a860fb94ada40600a90a6f0a16999e6",
+      "metadata": {
+        "hash": "0c0e944dcd21c82641070508e35d02ac",
+        "md5": "0c0e944dcd21c82641070508e35d02ac"
+      },
+      "route": {
+        "cacheable": false,
+        "direct": [
+          "anon/94ffc461d3d8b93b8d90c613fcd7a994.bin"
+        ],
+        "closure": []
+      }
+    },
+    {
+      "name": "local/history/act53side/audio/sound_beta_2/general_11.ab",
+      "file": "local_history_act53side_audio_sound_beta_2_general_11.dat",
+      "memberSha256": "cb36d60c221eb8b89f7cce450738a13a58f24babd5e6870694c4e5e9bb5468f1",
+      "metadata": {
+        "hash": "fe5c7c73ce1eb4f690108f677d387eef",
+        "md5": "fe5c7c73ce1eb4f690108f677d387eef"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [],
+        "closure": []
+      }
+    },
+    {
+      "name": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "file": "local_history_act53side_scenes_lightingsettings_lighting_settings.dat",
+      "memberSha256": "0d2e226b5e6f31f7c8514baa243decbd16f2d2547a10a9014d43be61c62e59df",
+      "metadata": {
+        "hash": "e059be32d316b5f179905bf57a77272d",
+        "md5": "e059be32d316b5f179905bf57a77272d"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [],
+        "closure": []
+      }
+    },
+    {
+      "name": "raw/video/act53side/to01.usm",
+      "file": "raw_video_act53side_to01.dat",
+      "memberSha256": "499f5b5b80a794326c36996577dfbda651aa8adf1305629f0ef66e0b58663c00",
+      "metadata": {
+        "hash": "0053e90c55959817b295b633566abbf6",
+        "md5": "0053e90c55959817b295b633566abbf6"
+      },
+      "route": {
+        "cacheable": false,
+        "direct": [],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_01/level_act53side_01.ab",
+      "file": "scenes_activities_act53side_level_act53side_01_level_act53side_01.dat",
+      "memberSha256": "72493dfebf21a7a7295b7a375f3036e33c23aecbb48acaf3c1f8a67722196b75",
+      "metadata": {
+        "hash": "fcc70529673cabe7d600ed971615c2d5",
+        "md5": "fcc70529673cabe7d600ed971615c2d5"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [
+          "[uc]shaders.e9507f.ab",
+          "arts/[pack]common.8dcacb.ab",
+          "arts/maps/effect.749657.ab",
+          "arts/maps/map_rabbithole/backgroundmesh/background.4c7231.ab",
+          "arts/maps/map_rabbithole/res.47c345.ab",
+          "arts/maps/playmodeprofile.a1cca0.ab",
+          "arts/maps/sceneeffectprofile.7ada76.ab",
+          "arts/ui/[uc]battlecommon.2de1fa.ab",
+          "arts/ui/[uc]fxcommon.512bd6.ab",
+          "battle/[pack]common.79ac0a.ab",
+          "scenes/activities/act53side/level_act53side_01/level_act53side_01/lightingdata.ab",
+          "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+          "shaders/other.1954a6.ab",
+          "shaders/special.c3e442.ab",
+          "shaders/standarddirectional.1ef159.ab",
+          "shaders/standardrealtimeshadowandwaving.217a0e.ab",
+          "shaders/stylizedwater.5fbc2c.ab",
+          "anon/4d9852fb8b507754df8e18a4c5f2e07f.bin",
+          "anon/94ffc461d3d8b93b8d90c613fcd7a994.bin"
+        ],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_01/level_act53side_01/lightingdata.ab",
+      "file": "scenes_activities_act53side_level_act53side_01_level_act53side_01_lightingdata.dat",
+      "memberSha256": "bbd2436fa033d873991d342b57091a1261d56c13aeb0cb4f5d3b99cc39936b94",
+      "metadata": {
+        "hash": "b3c38b27da6f8be405d194bf600dd43e",
+        "md5": "1a5596a03ae2719bedc8945475ad35e3"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_02/level_act53side_02.ab",
+      "file": "scenes_activities_act53side_level_act53side_02_level_act53side_02.dat",
+      "memberSha256": "d3eb89a25df31004dc92126d948c98c1c563ab4a8ba6daf554771a2463bcd9c2",
+      "metadata": {
+        "hash": "4210234b6fba6966760543f30a976209",
+        "md5": "4210234b6fba6966760543f30a976209"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [
+          "[uc]shaders.e9507f.ab",
+          "arts/[pack]common.8dcacb.ab",
+          "arts/maps/effect.749657.ab",
+          "arts/maps/map_rabbithole/backgroundmesh/background.4c7231.ab",
+          "arts/maps/map_rabbithole/res.47c345.ab",
+          "arts/maps/playmodeprofile.a1cca0.ab",
+          "arts/maps/sceneeffectprofile.7ada76.ab",
+          "arts/maps/watereffectprofile.85c6f2.ab",
+          "arts/ui/[uc]battlecommon.2de1fa.ab",
+          "arts/ui/[uc]fxcommon.512bd6.ab",
+          "battle/[pack]common.79ac0a.ab",
+          "scenes/activities/act53side/level_act53side_02/level_act53side_02/lightingdata.ab",
+          "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+          "shaders/other.1954a6.ab",
+          "shaders/special.c3e442.ab",
+          "shaders/standarddirectional.1ef159.ab",
+          "shaders/standardrealtimeshadowandwaving.217a0e.ab",
+          "shaders/stylizedwater.5fbc2c.ab",
+          "anon/4d9852fb8b507754df8e18a4c5f2e07f.bin",
+          "anon/94ffc461d3d8b93b8d90c613fcd7a994.bin"
+        ],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_02/level_act53side_02/lightingdata.ab",
+      "file": "scenes_activities_act53side_level_act53side_02_level_act53side_02_lightingdata.dat",
+      "memberSha256": "f499c9d3670754c444765fa7b26ab1829edb0a9daae3234c3c3c9be530b8eb59",
+      "metadata": {
+        "hash": "4e7da537216afd31948c7f7aae70b5a9",
+        "md5": "ef48a26ddbc9056fee4cfd0e20f50ab4"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_03/level_act53side_03.ab",
+      "file": "scenes_activities_act53side_level_act53side_03_level_act53side_03.dat",
+      "memberSha256": "22d33d38bc87ee9e5b33790097843427f4a4b227f8beb8554870d8e3d7e32aa1",
+      "metadata": {
+        "hash": "7e9bd13511f8db30205214a2402357b9",
+        "md5": "7e9bd13511f8db30205214a2402357b9"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [
+          "[uc]shaders.e9507f.ab",
+          "arts/[pack]common.8dcacb.ab",
+          "arts/maps/effect.749657.ab",
+          "arts/maps/map_rabbithole/backgroundmesh/background.4c7231.ab",
+          "arts/maps/map_rabbithole/res.47c345.ab",
+          "arts/maps/playmodeprofile.a1cca0.ab",
+          "arts/maps/sceneeffectprofile.7ada76.ab",
+          "arts/maps/watereffectprofile.85c6f2.ab",
+          "arts/ui/[uc]battlecommon.2de1fa.ab",
+          "arts/ui/[uc]fxcommon.512bd6.ab",
+          "battle/[pack]common.79ac0a.ab",
+          "scenes/activities/act53side/level_act53side_03/level_act53side_03/lightingdata.ab",
+          "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+          "shaders/other.1954a6.ab",
+          "shaders/special.c3e442.ab",
+          "shaders/standarddirectional.1ef159.ab",
+          "shaders/standardrealtimeshadowandwaving.217a0e.ab",
+          "shaders/stylizedwater.5fbc2c.ab",
+          "anon/4d9852fb8b507754df8e18a4c5f2e07f.bin",
+          "anon/94ffc461d3d8b93b8d90c613fcd7a994.bin"
+        ],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_03/level_act53side_03/lightingdata.ab",
+      "file": "scenes_activities_act53side_level_act53side_03_level_act53side_03_lightingdata.dat",
+      "memberSha256": "8c31060b7042d298214a0b7af45db0f4dea5ea49a4d68cf17f96ffa7b899f676",
+      "metadata": {
+        "hash": "456fad1c101ae27adce6ee93b337348f",
+        "md5": "517ec8ade658a2a002c19133fd6b6afd"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_04/level_act53side_04.ab",
+      "file": "scenes_activities_act53side_level_act53side_04_level_act53side_04.dat",
+      "memberSha256": "745f158e31727d5159aa9d6d52ff9e4af6c813ae37059c832280b61410b4c607",
+      "metadata": {
+        "hash": "d603d3fab5008fefec65e1be7d6df8a8",
+        "md5": "d603d3fab5008fefec65e1be7d6df8a8"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [
+          "[uc]shaders.e9507f.ab",
+          "arts/[pack]common.8dcacb.ab",
+          "arts/maps/effect.749657.ab",
+          "arts/maps/map_rabbithole/backgroundmesh/background.4c7231.ab",
+          "arts/maps/map_rabbithole/res.47c345.ab",
+          "arts/maps/playmodeprofile.a1cca0.ab",
+          "arts/maps/sceneeffectprofile.7ada76.ab",
+          "arts/maps/watereffectprofile.85c6f2.ab",
+          "arts/ui/[uc]battlecommon.2de1fa.ab",
+          "arts/ui/[uc]fxcommon.512bd6.ab",
+          "battle/[pack]common.79ac0a.ab",
+          "scenes/activities/act53side/level_act53side_04/level_act53side_04/lightingdata.ab",
+          "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+          "shaders/other.1954a6.ab",
+          "shaders/special.c3e442.ab",
+          "shaders/standarddirectional.1ef159.ab",
+          "shaders/standardrealtimeshadowandwaving.217a0e.ab",
+          "shaders/stylizedwater.5fbc2c.ab",
+          "anon/4d9852fb8b507754df8e18a4c5f2e07f.bin",
+          "anon/94ffc461d3d8b93b8d90c613fcd7a994.bin"
+        ],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_04/level_act53side_04/lightingdata.ab",
+      "file": "scenes_activities_act53side_level_act53side_04_level_act53side_04_lightingdata.dat",
+      "memberSha256": "27f2043ded516446a9d78646b55ae2e24c6288a431c16db0e0eadfc38debed73",
+      "metadata": {
+        "hash": "72c2029cf838486ec0e3e096d06d7ddd",
+        "md5": "5921480ecf62b123c165969094544959"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_05/level_act53side_05.ab",
+      "file": "scenes_activities_act53side_level_act53side_05_level_act53side_05.dat",
+      "memberSha256": "14baed3a2e7774ae5751bb78b2c521e6b4f7eb9bb0034a0ff816c82870c89621",
+      "metadata": {
+        "hash": "bd91c90d4001cf9aa97862cfba2ed736",
+        "md5": "bd91c90d4001cf9aa97862cfba2ed736"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [
+          "[uc]shaders.e9507f.ab",
+          "arts/[pack]common.8dcacb.ab",
+          "arts/maps/effect.749657.ab",
+          "arts/maps/map_rabbithole/backgroundmesh/background.4c7231.ab",
+          "arts/maps/map_rabbithole/res.47c345.ab",
+          "arts/maps/playmodeprofile.a1cca0.ab",
+          "arts/maps/sceneeffectprofile.7ada76.ab",
+          "arts/maps/watereffectprofile.85c6f2.ab",
+          "arts/ui/[uc]battlecommon.2de1fa.ab",
+          "arts/ui/[uc]fxcommon.512bd6.ab",
+          "battle/[pack]common.79ac0a.ab",
+          "scenes/activities/act53side/level_act53side_05/level_act53side_05/lightingdata.ab",
+          "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+          "shaders/other.1954a6.ab",
+          "shaders/special.c3e442.ab",
+          "shaders/standarddirectional.1ef159.ab",
+          "shaders/standardrealtimeshadowandwaving.217a0e.ab",
+          "shaders/stylizedwater.5fbc2c.ab",
+          "anon/4d9852fb8b507754df8e18a4c5f2e07f.bin",
+          "anon/94ffc461d3d8b93b8d90c613fcd7a994.bin"
+        ],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_05/level_act53side_05/lightingdata.ab",
+      "file": "scenes_activities_act53side_level_act53side_05_level_act53side_05_lightingdata.dat",
+      "memberSha256": "ef0f8f01f3278a14fb6e1d8569a4e75bec2493061728b6243ddd14326f44306b",
+      "metadata": {
+        "hash": "3a5e9ba3c89d11189a5d64250b1ee5c3",
+        "md5": "1cf752ec366e4ae808c9792032140dfa"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_06/level_act53side_06.ab",
+      "file": "scenes_activities_act53side_level_act53side_06_level_act53side_06.dat",
+      "memberSha256": "70087e5278f6b205cd87524e2b5eb3328f769e2814e4b651f95b4052720bef7c",
+      "metadata": {
+        "hash": "ff34c148782d6f0a8771cc0ae10cd786",
+        "md5": "ff34c148782d6f0a8771cc0ae10cd786"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [
+          "[uc]shaders.e9507f.ab",
+          "arts/[pack]common.8dcacb.ab",
+          "arts/maps/effect.749657.ab",
+          "arts/maps/map_rabbithole/backgroundmesh/background.4c7231.ab",
+          "arts/maps/map_rabbithole/res.47c345.ab",
+          "arts/maps/playmodeprofile.a1cca0.ab",
+          "arts/maps/sceneeffectprofile.7ada76.ab",
+          "arts/maps/watereffectprofile.85c6f2.ab",
+          "arts/ui/[uc]battlecommon.2de1fa.ab",
+          "arts/ui/[uc]fxcommon.512bd6.ab",
+          "battle/[pack]common.79ac0a.ab",
+          "scenes/activities/act53side/level_act53side_06/level_act53side_06/lightingdata.ab",
+          "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+          "shaders/other.1954a6.ab",
+          "shaders/special.c3e442.ab",
+          "shaders/standarddirectional.1ef159.ab",
+          "shaders/standardrealtimeshadowandwaving.217a0e.ab",
+          "shaders/stylizedwater.5fbc2c.ab",
+          "anon/4d9852fb8b507754df8e18a4c5f2e07f.bin",
+          "anon/94ffc461d3d8b93b8d90c613fcd7a994.bin"
+        ],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_06/level_act53side_06/lightingdata.ab",
+      "file": "scenes_activities_act53side_level_act53side_06_level_act53side_06_lightingdata.dat",
+      "memberSha256": "42380eda413788e821a8689ea03280f7603c162078f9b97f61f2c38bf92f0b4d",
+      "metadata": {
+        "hash": "e56a18b9163363c0a42504738c0916ed",
+        "md5": "31f2c43651060f3d1940a27f6dc6e828"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_07/level_act53side_07.ab",
+      "file": "scenes_activities_act53side_level_act53side_07_level_act53side_07.dat",
+      "memberSha256": "72c67805d4f37fcf65bb5d4d6cc8b05e7942d9278e0af104f6bb836665ae5a9a",
+      "metadata": {
+        "hash": "d0363e43b74ae1e9f30c9b49b8031327",
+        "md5": "d0363e43b74ae1e9f30c9b49b8031327"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [
+          "[uc]shaders.e9507f.ab",
+          "arts/[pack]common.8dcacb.ab",
+          "arts/maps/effect.749657.ab",
+          "arts/maps/map_rabbithole/backgroundmesh/background.4c7231.ab",
+          "arts/maps/map_rabbithole/res.47c345.ab",
+          "arts/maps/playmodeprofile.a1cca0.ab",
+          "arts/maps/sceneeffectprofile.7ada76.ab",
+          "arts/maps/watereffectprofile.85c6f2.ab",
+          "arts/ui/[uc]battlecommon.2de1fa.ab",
+          "arts/ui/[uc]fxcommon.512bd6.ab",
+          "battle/[pack]common.79ac0a.ab",
+          "scenes/activities/act53side/level_act53side_07/level_act53side_07/lightingdata.ab",
+          "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+          "shaders/other.1954a6.ab",
+          "shaders/special.c3e442.ab",
+          "shaders/standarddirectional.1ef159.ab",
+          "shaders/standardrealtimeshadowandwaving.217a0e.ab",
+          "shaders/stylizedwater.5fbc2c.ab",
+          "anon/4d9852fb8b507754df8e18a4c5f2e07f.bin",
+          "anon/94ffc461d3d8b93b8d90c613fcd7a994.bin"
+        ],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_07/level_act53side_07/lightingdata.ab",
+      "file": "scenes_activities_act53side_level_act53side_07_level_act53side_07_lightingdata.dat",
+      "memberSha256": "810af76687c94871cc39a28cd09f1867736ce779cf8b01db9620cffcf8eb6ea3",
+      "metadata": {
+        "hash": "cc1f33fea00a98443f61af19a33950b0",
+        "md5": "51c00d7c5542d214a7cc41eaa94bc364"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_08/level_act53side_08.ab",
+      "file": "scenes_activities_act53side_level_act53side_08_level_act53side_08.dat",
+      "memberSha256": "f53534b4e4e58e4af2397a12d1f28440f071d99680a301723b0bd18e4a42d48b",
+      "metadata": {
+        "hash": "32f79aae0491050d49f3bed0808516a7",
+        "md5": "32f79aae0491050d49f3bed0808516a7"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [
+          "[uc]shaders.e9507f.ab",
+          "arts/[pack]common.8dcacb.ab",
+          "arts/maps/effect.749657.ab",
+          "arts/maps/map_rabbithole/backgroundmesh/background.4c7231.ab",
+          "arts/maps/map_rabbithole/res.47c345.ab",
+          "arts/maps/playmodeprofile.a1cca0.ab",
+          "arts/maps/sceneeffectprofile.7ada76.ab",
+          "arts/maps/watereffectprofile.85c6f2.ab",
+          "arts/ui/[uc]battlecommon.2de1fa.ab",
+          "arts/ui/[uc]fxcommon.512bd6.ab",
+          "battle/[pack]common.79ac0a.ab",
+          "scenes/activities/act53side/level_act53side_08/level_act53side_08/lightingdata.ab",
+          "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+          "shaders/other.1954a6.ab",
+          "shaders/special.c3e442.ab",
+          "shaders/standarddirectional.1ef159.ab",
+          "shaders/standardrealtimeshadowandwaving.217a0e.ab",
+          "shaders/stylizedwater.5fbc2c.ab",
+          "anon/4d9852fb8b507754df8e18a4c5f2e07f.bin",
+          "anon/94ffc461d3d8b93b8d90c613fcd7a994.bin"
+        ],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_08/level_act53side_08/lightingdata.ab",
+      "file": "scenes_activities_act53side_level_act53side_08_level_act53side_08_lightingdata.dat",
+      "memberSha256": "0e9f5b303b205611f46031e7a61ddee29031fabb9a6e296b2234aa7c82768353",
+      "metadata": {
+        "hash": "831acab2a562e0ea7f52c6c4b700b096",
+        "md5": "e078893ce7516dccd119f764d39aa6c8"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_09/level_act53side_09.ab",
+      "file": "scenes_activities_act53side_level_act53side_09_level_act53side_09.dat",
+      "memberSha256": "77886ac4d289ffbeb9673bdc6a90b0e905a4d416e42c562d93501356196a61c3",
+      "metadata": {
+        "hash": "37ec375ec7452cee9c21e0698e60e545",
+        "md5": "37ec375ec7452cee9c21e0698e60e545"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [
+          "[uc]shaders.e9507f.ab",
+          "arts/[pack]common.8dcacb.ab",
+          "arts/maps/common/meshes/s_background_common.8d1d73.ab",
+          "arts/maps/effect.749657.ab",
+          "arts/maps/map_mirrorsky/res.fab44d.ab",
+          "arts/maps/map_rlmirrorlake/res.027975.ab",
+          "arts/maps/map_salviento/res.a414c8.ab",
+          "arts/maps/playmodeprofile.a1cca0.ab",
+          "arts/maps/sceneeffectprofile.7ada76.ab",
+          "arts/maps/sceneshadowprofile.292cbd.ab",
+          "arts/maps/watereffectprofile.85c6f2.ab",
+          "arts/ui/[uc]battlecommon.2de1fa.ab",
+          "arts/ui/[uc]fxcommon.512bd6.ab",
+          "battle/[pack]common.79ac0a.ab",
+          "scenes/activities/act53side/level_act53side_09/level_act53side_09/lightingdata.ab",
+          "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+          "shaders/other.1954a6.ab",
+          "shaders/special.c3e442.ab",
+          "shaders/standard.9dc6bb.ab",
+          "shaders/standardbloomandwaving.04a921.ab",
+          "shaders/standarddirectional.1ef159.ab",
+          "shaders/standardwater.666cc7.ab",
+          "anon/4d9852fb8b507754df8e18a4c5f2e07f.bin",
+          "anon/94ffc461d3d8b93b8d90c613fcd7a994.bin"
+        ],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_09/level_act53side_09/lightingdata.ab",
+      "file": "scenes_activities_act53side_level_act53side_09_level_act53side_09_lightingdata.dat",
+      "memberSha256": "b2514615f26412de8fd40a37f428cf981616b924a27734f91880469990355360",
+      "metadata": {
+        "hash": "6baa647b220ce7f58bfccb0e2586ba9e",
+        "md5": "e2a918ddbb08bf1f9a18b3e89175c384"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_ex01/level_act53side_ex01.ab",
+      "file": "scenes_activities_act53side_level_act53side_ex01_level_act53side_ex01.dat",
+      "memberSha256": "b9aa6cec6d84b862720db441a19241313565503f5d439976940b3af553f67e3e",
+      "metadata": {
+        "hash": "346175184521555ea89275777c43a46c",
+        "md5": "346175184521555ea89275777c43a46c"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [
+          "[uc]shaders.e9507f.ab",
+          "arts/[pack]common.8dcacb.ab",
+          "arts/maps/effect.749657.ab",
+          "arts/maps/map_rabbithole/backgroundmesh/background.4c7231.ab",
+          "arts/maps/map_rabbithole/res.47c345.ab",
+          "arts/maps/playmodeprofile.a1cca0.ab",
+          "arts/maps/sceneeffectprofile.7ada76.ab",
+          "arts/ui/[uc]battlecommon.2de1fa.ab",
+          "arts/ui/[uc]fxcommon.512bd6.ab",
+          "battle/[pack]common.79ac0a.ab",
+          "scenes/activities/act53side/level_act53side_ex01/level_act53side_ex01/lightingdata.ab",
+          "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+          "shaders/other.1954a6.ab",
+          "shaders/special.c3e442.ab",
+          "shaders/standarddirectional.1ef159.ab",
+          "shaders/standardrealtimeshadowandwaving.217a0e.ab",
+          "shaders/stylizedwater.5fbc2c.ab",
+          "anon/4d9852fb8b507754df8e18a4c5f2e07f.bin",
+          "anon/94ffc461d3d8b93b8d90c613fcd7a994.bin"
+        ],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_ex01/level_act53side_ex01/lightingdata.ab",
+      "file": "scenes_activities_act53side_level_act53side_ex01_level_act53side_ex01_lightingdata.dat",
+      "memberSha256": "bd254413381c86f435a18dbbfbdb0a0d4e3a2fd9d5e605c9aede8dd93d452d85",
+      "metadata": {
+        "hash": "122d3ae92ef989874cd535cd264b0afd",
+        "md5": "25143e6539316548eb5577f6ba786a49"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_ex02/level_act53side_ex02.ab",
+      "file": "scenes_activities_act53side_level_act53side_ex02_level_act53side_ex02.dat",
+      "memberSha256": "10de5e4dc1d8714b41bc569dd8194157a71a1525687407f09e51a6ee40d00054",
+      "metadata": {
+        "hash": "6f864b3b7987ab90c30399d4846511b5",
+        "md5": "6f864b3b7987ab90c30399d4846511b5"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [
+          "[uc]shaders.e9507f.ab",
+          "arts/[pack]common.8dcacb.ab",
+          "arts/maps/effect.749657.ab",
+          "arts/maps/map_rabbithole/backgroundmesh/background.4c7231.ab",
+          "arts/maps/map_rabbithole/res.47c345.ab",
+          "arts/maps/playmodeprofile.a1cca0.ab",
+          "arts/maps/sceneeffectprofile.7ada76.ab",
+          "arts/ui/[uc]battlecommon.2de1fa.ab",
+          "arts/ui/[uc]fxcommon.512bd6.ab",
+          "battle/[pack]common.79ac0a.ab",
+          "scenes/activities/act53side/level_act53side_ex02/level_act53side_ex02/lightingdata.ab",
+          "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+          "shaders/other.1954a6.ab",
+          "shaders/special.c3e442.ab",
+          "shaders/standarddirectional.1ef159.ab",
+          "shaders/standardrealtimeshadowandwaving.217a0e.ab",
+          "shaders/stylizedwater.5fbc2c.ab",
+          "anon/4d9852fb8b507754df8e18a4c5f2e07f.bin",
+          "anon/94ffc461d3d8b93b8d90c613fcd7a994.bin"
+        ],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_ex02/level_act53side_ex02/lightingdata.ab",
+      "file": "scenes_activities_act53side_level_act53side_ex02_level_act53side_ex02_lightingdata.dat",
+      "memberSha256": "232f01ae7749b2411f2c3875d3a9e332aefd3e4546a6cc4338dfe99d20ad8c1a",
+      "metadata": {
+        "hash": "231392786cd74935598930aa81a62f81",
+        "md5": "9734e8e2fb30eef198689f5dab974ed4"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_ex03/level_act53side_ex03.ab",
+      "file": "scenes_activities_act53side_level_act53side_ex03_level_act53side_ex03.dat",
+      "memberSha256": "afa72b5e6d376a278a014183c5e1713e0951b83e0e2a3676716263303b89547d",
+      "metadata": {
+        "hash": "9f7f3e255e89ebaf8bb063f1b7a21024",
+        "md5": "9f7f3e255e89ebaf8bb063f1b7a21024"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [
+          "[uc]shaders.e9507f.ab",
+          "arts/[pack]common.8dcacb.ab",
+          "arts/maps/effect.749657.ab",
+          "arts/maps/map_rabbithole/backgroundmesh/background.4c7231.ab",
+          "arts/maps/map_rabbithole/res.47c345.ab",
+          "arts/maps/playmodeprofile.a1cca0.ab",
+          "arts/maps/sceneeffectprofile.7ada76.ab",
+          "arts/ui/[uc]battlecommon.2de1fa.ab",
+          "arts/ui/[uc]fxcommon.512bd6.ab",
+          "battle/[pack]common.79ac0a.ab",
+          "scenes/activities/act53side/level_act53side_ex03/level_act53side_ex03/lightingdata.ab",
+          "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+          "shaders/other.1954a6.ab",
+          "shaders/special.c3e442.ab",
+          "shaders/standarddirectional.1ef159.ab",
+          "shaders/standardrealtimeshadowandwaving.217a0e.ab",
+          "shaders/stylizedwater.5fbc2c.ab",
+          "anon/4d9852fb8b507754df8e18a4c5f2e07f.bin",
+          "anon/94ffc461d3d8b93b8d90c613fcd7a994.bin"
+        ],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_ex03/level_act53side_ex03/lightingdata.ab",
+      "file": "scenes_activities_act53side_level_act53side_ex03_level_act53side_ex03_lightingdata.dat",
+      "memberSha256": "43b77bfe043bdfb4a2ee27c3b42ed6748399c148a4e2f109d0b70f514e156b1c",
+      "metadata": {
+        "hash": "eaeffc0550c59054589cd8a7e8c29bb9",
+        "md5": "0d9c4274367e5e6df51b3b1d3c1fb175"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_ex04/level_act53side_ex04.ab",
+      "file": "scenes_activities_act53side_level_act53side_ex04_level_act53side_ex04.dat",
+      "memberSha256": "3aba514a3fbbd1797a83c122073ad1bdba39f3a3f80fb3b1741133c85120e9ff",
+      "metadata": {
+        "hash": "e6b0c2931de5242118639b21ac588e96",
+        "md5": "e6b0c2931de5242118639b21ac588e96"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [
+          "[uc]shaders.e9507f.ab",
+          "arts/[pack]common.8dcacb.ab",
+          "arts/maps/effect.749657.ab",
+          "arts/maps/map_rabbithole/backgroundmesh/background.4c7231.ab",
+          "arts/maps/map_rabbithole/res.47c345.ab",
+          "arts/maps/playmodeprofile.a1cca0.ab",
+          "arts/maps/sceneeffectprofile.7ada76.ab",
+          "arts/ui/[uc]battlecommon.2de1fa.ab",
+          "arts/ui/[uc]fxcommon.512bd6.ab",
+          "battle/[pack]common.79ac0a.ab",
+          "scenes/activities/act53side/level_act53side_ex04/level_act53side_ex04/lightingdata.ab",
+          "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+          "shaders/other.1954a6.ab",
+          "shaders/special.c3e442.ab",
+          "shaders/standarddirectional.1ef159.ab",
+          "shaders/standardrealtimeshadowandwaving.217a0e.ab",
+          "shaders/stylizedwater.5fbc2c.ab",
+          "anon/4d9852fb8b507754df8e18a4c5f2e07f.bin",
+          "anon/94ffc461d3d8b93b8d90c613fcd7a994.bin"
+        ],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_ex04/level_act53side_ex04/lightingdata.ab",
+      "file": "scenes_activities_act53side_level_act53side_ex04_level_act53side_ex04_lightingdata.dat",
+      "memberSha256": "03edacfdea4934029b9445b7132488e31c6b937e6823af72dfe00e2906817166",
+      "metadata": {
+        "hash": "3a90ae76135536b93655d9df029ccc81",
+        "md5": "fb69b2b44e6cb5de58364ef1099af1a5"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_ex05/level_act53side_ex05.ab",
+      "file": "scenes_activities_act53side_level_act53side_ex05_level_act53side_ex05.dat",
+      "memberSha256": "e20ba8108dd93766f37a7a80c57f3f53cc03fd013c25a17514886c9868893cc8",
+      "metadata": {
+        "hash": "81afd8b17d1f676d0add304e97c19cad",
+        "md5": "81afd8b17d1f676d0add304e97c19cad"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [
+          "[uc]shaders.e9507f.ab",
+          "arts/[pack]common.8dcacb.ab",
+          "arts/maps/effect.749657.ab",
+          "arts/maps/map_rabbithole/backgroundmesh/background.4c7231.ab",
+          "arts/maps/map_rabbithole/res.47c345.ab",
+          "arts/maps/playmodeprofile.a1cca0.ab",
+          "arts/maps/sceneeffectprofile.7ada76.ab",
+          "arts/ui/[uc]battlecommon.2de1fa.ab",
+          "arts/ui/[uc]fxcommon.512bd6.ab",
+          "battle/[pack]common.79ac0a.ab",
+          "scenes/activities/act53side/level_act53side_ex05/level_act53side_ex05/lightingdata.ab",
+          "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+          "shaders/other.1954a6.ab",
+          "shaders/special.c3e442.ab",
+          "shaders/standarddirectional.1ef159.ab",
+          "shaders/standardrealtimeshadowandwaving.217a0e.ab",
+          "shaders/stylizedwater.5fbc2c.ab",
+          "anon/4d9852fb8b507754df8e18a4c5f2e07f.bin",
+          "anon/94ffc461d3d8b93b8d90c613fcd7a994.bin"
+        ],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_ex05/level_act53side_ex05/lightingdata.ab",
+      "file": "scenes_activities_act53side_level_act53side_ex05_level_act53side_ex05_lightingdata.dat",
+      "memberSha256": "652b3f68f6922f4a6d8947a5a0d66c8700af30a144d8b0f4554ed2acf43fdae2",
+      "metadata": {
+        "hash": "fbf1b8fc563f391929b4581cd26e756a",
+        "md5": "8feb3830a3d1e0b1056862a71063b84a"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_ex06/level_act53side_ex06.ab",
+      "file": "scenes_activities_act53side_level_act53side_ex06_level_act53side_ex06.dat",
+      "memberSha256": "cca6fb619c229d20da933246b9dc6d88ee22bdec7a50fc13578a70930b6c0c12",
+      "metadata": {
+        "hash": "9ecf4879cbfa584af5a3632aefa272a1",
+        "md5": "9ecf4879cbfa584af5a3632aefa272a1"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [
+          "[uc]shaders.e9507f.ab",
+          "arts/[pack]common.8dcacb.ab",
+          "arts/maps/effect.749657.ab",
+          "arts/maps/map_rabbithole/backgroundmesh/background.4c7231.ab",
+          "arts/maps/map_rabbithole/res.47c345.ab",
+          "arts/maps/playmodeprofile.a1cca0.ab",
+          "arts/maps/sceneeffectprofile.7ada76.ab",
+          "arts/ui/[uc]battlecommon.2de1fa.ab",
+          "arts/ui/[uc]fxcommon.512bd6.ab",
+          "battle/[pack]common.79ac0a.ab",
+          "scenes/activities/act53side/level_act53side_ex06/level_act53side_ex06/lightingdata.ab",
+          "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+          "shaders/other.1954a6.ab",
+          "shaders/special.c3e442.ab",
+          "shaders/standarddirectional.1ef159.ab",
+          "shaders/standardrealtimeshadowandwaving.217a0e.ab",
+          "shaders/stylizedwater.5fbc2c.ab",
+          "anon/4d9852fb8b507754df8e18a4c5f2e07f.bin",
+          "anon/94ffc461d3d8b93b8d90c613fcd7a994.bin"
+        ],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_ex06/level_act53side_ex06/lightingdata.ab",
+      "file": "scenes_activities_act53side_level_act53side_ex06_level_act53side_ex06_lightingdata.dat",
+      "memberSha256": "245cdf4c795815fa2a581c6c52fec25aa0b466c67d417295be831375e802a3d2",
+      "metadata": {
+        "hash": "ae6cb225bcd1eff705d3d63751200ff7",
+        "md5": "69ec9da3160f97738465693480c2bd3c"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_ex07/level_act53side_ex07.ab",
+      "file": "scenes_activities_act53side_level_act53side_ex07_level_act53side_ex07.dat",
+      "memberSha256": "b14f724a108fb6fff3caad77124cbbaf7c55870cc21049cbd27b0dc4c22b5bb0",
+      "metadata": {
+        "hash": "1f0e49a61f2cde90d72d2c9128b2e4a4",
+        "md5": "1f0e49a61f2cde90d72d2c9128b2e4a4"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [
+          "[uc]shaders.e9507f.ab",
+          "arts/[pack]common.8dcacb.ab",
+          "arts/maps/effect.749657.ab",
+          "arts/maps/map_rabbithole/backgroundmesh/background.4c7231.ab",
+          "arts/maps/map_rabbithole/res.47c345.ab",
+          "arts/maps/playmodeprofile.a1cca0.ab",
+          "arts/maps/sceneeffectprofile.7ada76.ab",
+          "arts/ui/[uc]battlecommon.2de1fa.ab",
+          "arts/ui/[uc]fxcommon.512bd6.ab",
+          "battle/[pack]common.79ac0a.ab",
+          "scenes/activities/act53side/level_act53side_ex07/level_act53side_ex07/lightingdata.ab",
+          "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+          "shaders/other.1954a6.ab",
+          "shaders/special.c3e442.ab",
+          "shaders/standarddirectional.1ef159.ab",
+          "shaders/standardrealtimeshadowandwaving.217a0e.ab",
+          "shaders/stylizedwater.5fbc2c.ab",
+          "anon/4d9852fb8b507754df8e18a4c5f2e07f.bin",
+          "anon/94ffc461d3d8b93b8d90c613fcd7a994.bin"
+        ],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_ex07/level_act53side_ex07/lightingdata.ab",
+      "file": "scenes_activities_act53side_level_act53side_ex07_level_act53side_ex07_lightingdata.dat",
+      "memberSha256": "63dd6d1336feabf46b1b8537609a29b2c11c5c96f1c99fe23263f1ffbfb08a94",
+      "metadata": {
+        "hash": "e94046dc6341acd54d9e867c305a07f0",
+        "md5": "8c9035131725f52e3a85fce045fcc7f3"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_ex08/level_act53side_ex08.ab",
+      "file": "scenes_activities_act53side_level_act53side_ex08_level_act53side_ex08.dat",
+      "memberSha256": "c67e8290bc723ad145e20ed067b46f4e163261dc5473d8e518da54c664c71055",
+      "metadata": {
+        "hash": "97ce9f78954fde84c2f7dc19915cec97",
+        "md5": "97ce9f78954fde84c2f7dc19915cec97"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [
+          "[uc]shaders.e9507f.ab",
+          "arts/[pack]common.8dcacb.ab",
+          "arts/maps/common/meshes/s_background_common.8d1d73.ab",
+          "arts/maps/effect.749657.ab",
+          "arts/maps/map_mirrorsky/res.fab44d.ab",
+          "arts/maps/map_rlmirrorlake/res.027975.ab",
+          "arts/maps/map_salviento/res.a414c8.ab",
+          "arts/maps/playmodeprofile.a1cca0.ab",
+          "arts/maps/sceneeffectprofile.7ada76.ab",
+          "arts/maps/sceneshadowprofile.292cbd.ab",
+          "arts/maps/watereffectprofile.85c6f2.ab",
+          "arts/ui/[uc]battlecommon.2de1fa.ab",
+          "arts/ui/[uc]fxcommon.512bd6.ab",
+          "battle/[pack]common.79ac0a.ab",
+          "scenes/activities/act53side/level_act53side_ex08/level_act53side_ex08/lightingdata.ab",
+          "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+          "shaders/other.1954a6.ab",
+          "shaders/special.c3e442.ab",
+          "shaders/standard.9dc6bb.ab",
+          "shaders/standardbloomandwaving.04a921.ab",
+          "shaders/standarddirectional.1ef159.ab",
+          "shaders/standardwater.666cc7.ab",
+          "anon/4d9852fb8b507754df8e18a4c5f2e07f.bin",
+          "anon/94ffc461d3d8b93b8d90c613fcd7a994.bin"
+        ],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_ex08/level_act53side_ex08/lightingdata.ab",
+      "file": "scenes_activities_act53side_level_act53side_ex08_level_act53side_ex08_lightingdata.dat",
+      "memberSha256": "2b96463d2ae4a0296ea49ed6ea34374b3109c19a1324528f56b110c61b94525f",
+      "metadata": {
+        "hash": "37e020a99cdd95deca426b00aed9cd3f",
+        "md5": "651d1504f0d97715ec3d0c4a3d6143c9"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_mo01/level_act53side_mo01.ab",
+      "file": "scenes_activities_act53side_level_act53side_mo01_level_act53side_mo01.dat",
+      "memberSha256": "b7f0d76be4d884f54c9699d43bacf2188064f3ddc9aca060bc1d36ed7dc9b483",
+      "metadata": {
+        "hash": "4333e077a2f3d2d8164d3406985be624",
+        "md5": "4333e077a2f3d2d8164d3406985be624"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [
+          "[uc]shaders.e9507f.ab",
+          "arts/[pack]common.8dcacb.ab",
+          "arts/maps/effect.749657.ab",
+          "arts/maps/map_rabbithole/backgroundmesh/background.4c7231.ab",
+          "arts/maps/map_rabbithole/res.47c345.ab",
+          "arts/maps/playmodeprofile.a1cca0.ab",
+          "arts/maps/sceneeffectprofile.7ada76.ab",
+          "arts/ui/[uc]battlecommon.2de1fa.ab",
+          "arts/ui/[uc]fxcommon.512bd6.ab",
+          "battle/[pack]common.79ac0a.ab",
+          "scenes/activities/act53side/level_act53side_mo01/level_act53side_mo01/lightingdata.ab",
+          "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+          "shaders/other.1954a6.ab",
+          "shaders/special.c3e442.ab",
+          "shaders/standarddirectional.1ef159.ab",
+          "shaders/standardrealtimeshadowandwaving.217a0e.ab",
+          "shaders/stylizedwater.5fbc2c.ab",
+          "anon/4d9852fb8b507754df8e18a4c5f2e07f.bin",
+          "anon/94ffc461d3d8b93b8d90c613fcd7a994.bin"
+        ],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_mo01/level_act53side_mo01/lightingdata.ab",
+      "file": "scenes_activities_act53side_level_act53side_mo01_level_act53side_mo01_lightingdata.dat",
+      "memberSha256": "59299b3298966d110ecee87fb0d4822eb71d4b23e0daae48e0113c30a81bd295",
+      "metadata": {
+        "hash": "ddea531d598404e421e1ae7f041a15d5",
+        "md5": "63bea249e87e4f396dd55959fe1feab0"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_sp01/level_act53side_sp01.ab",
+      "file": "scenes_activities_act53side_level_act53side_sp01_level_act53side_sp01.dat",
+      "memberSha256": "0ed502ff3aa25487c707e814646bf3451b51e8d9f12430305e38fd313cea0075",
+      "metadata": {
+        "hash": "25732ffefa09a1fff70452aa71fcb456",
+        "md5": "25732ffefa09a1fff70452aa71fcb456"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [
+          "[uc]shaders.e9507f.ab",
+          "arts/[pack]common.8dcacb.ab",
+          "arts/maps/effect.749657.ab",
+          "arts/maps/map_rabbithole/backgroundmesh/background.4c7231.ab",
+          "arts/maps/map_rabbithole/res.47c345.ab",
+          "arts/maps/playmodeprofile.a1cca0.ab",
+          "arts/maps/sceneeffectprofile.7ada76.ab",
+          "arts/ui/[uc]battlecommon.2de1fa.ab",
+          "arts/ui/[uc]fxcommon.512bd6.ab",
+          "battle/[pack]common.79ac0a.ab",
+          "scenes/activities/act53side/level_act53side_sp01/level_act53side_sp01/lightingdata.ab",
+          "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+          "shaders/other.1954a6.ab",
+          "shaders/special.c3e442.ab",
+          "shaders/standarddirectional.1ef159.ab",
+          "shaders/standardrealtimeshadowandwaving.217a0e.ab",
+          "shaders/stylizedwater.5fbc2c.ab",
+          "anon/4d9852fb8b507754df8e18a4c5f2e07f.bin",
+          "anon/94ffc461d3d8b93b8d90c613fcd7a994.bin"
+        ],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_sp01/level_act53side_sp01/lightingdata.ab",
+      "file": "scenes_activities_act53side_level_act53side_sp01_level_act53side_sp01_lightingdata.dat",
+      "memberSha256": "df93c1ba7535dfc3976ed392132e512e46df4a3500ee1f6379b8043dd41126f1",
+      "metadata": {
+        "hash": "a947276a23e8b082a335f4f3cde3be70",
+        "md5": "00d09ebfe25b083a2d9b2cfbd6556eda"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_sp02/level_act53side_sp02.ab",
+      "file": "scenes_activities_act53side_level_act53side_sp02_level_act53side_sp02.dat",
+      "memberSha256": "848665824dc79adaa625e309f2ecf5192dd6ccb1853f39527ce9d4dda2b58712",
+      "metadata": {
+        "hash": "5dcbc82844ad9c28ee612e9d25206d5b",
+        "md5": "5dcbc82844ad9c28ee612e9d25206d5b"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [
+          "[uc]shaders.e9507f.ab",
+          "arts/[pack]common.8dcacb.ab",
+          "arts/maps/effect.749657.ab",
+          "arts/maps/map_rabbithole/backgroundmesh/background.4c7231.ab",
+          "arts/maps/map_rabbithole/res.47c345.ab",
+          "arts/maps/playmodeprofile.a1cca0.ab",
+          "arts/maps/sceneeffectprofile.7ada76.ab",
+          "arts/ui/[uc]battlecommon.2de1fa.ab",
+          "arts/ui/[uc]fxcommon.512bd6.ab",
+          "battle/[pack]common.79ac0a.ab",
+          "scenes/activities/act53side/level_act53side_sp02/level_act53side_sp02/lightingdata.ab",
+          "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+          "shaders/other.1954a6.ab",
+          "shaders/special.c3e442.ab",
+          "shaders/standarddirectional.1ef159.ab",
+          "shaders/standardrealtimeshadowandwaving.217a0e.ab",
+          "shaders/stylizedwater.5fbc2c.ab",
+          "anon/4d9852fb8b507754df8e18a4c5f2e07f.bin",
+          "anon/94ffc461d3d8b93b8d90c613fcd7a994.bin"
+        ],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_sp02/level_act53side_sp02/lightingdata.ab",
+      "file": "scenes_activities_act53side_level_act53side_sp02_level_act53side_sp02_lightingdata.dat",
+      "memberSha256": "355fc5d8d8483214e5148b21563ea4cbfbc24d44638d5d6fc928276d5a048120",
+      "metadata": {
+        "hash": "e32e9025fc1eb031923c6673d43e1521",
+        "md5": "1ce6e46a871f7c35e177e7414fcc5f5a"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_sub-1-1/level_act53side_sub-1-1.ab",
+      "file": "scenes_activities_act53side_level_act53side_sub-1-1_level_act53side_sub-1-1.dat",
+      "memberSha256": "0a682c9d69df1b84887f96b829bc0fcd20a4bee8bac4ebe8c8d94ca3e1964822",
+      "metadata": {
+        "hash": "560fc6f7f45f1438b7b47a8e92ae5ac6",
+        "md5": "560fc6f7f45f1438b7b47a8e92ae5ac6"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [
+          "[uc]shaders.e9507f.ab",
+          "arts/[pack]common.8dcacb.ab",
+          "arts/maps/effect.749657.ab",
+          "arts/maps/map_rabbithole/backgroundmesh/background.4c7231.ab",
+          "arts/maps/map_rabbithole/res.47c345.ab",
+          "arts/maps/playmodeprofile.a1cca0.ab",
+          "arts/maps/sceneeffectprofile.7ada76.ab",
+          "arts/ui/[uc]battlecommon.2de1fa.ab",
+          "arts/ui/[uc]fxcommon.512bd6.ab",
+          "battle/[pack]common.79ac0a.ab",
+          "scenes/activities/act53side/level_act53side_sub-1-1/level_act53side_sub-1-1/lightingdata.ab",
+          "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+          "shaders/other.1954a6.ab",
+          "shaders/special.c3e442.ab",
+          "shaders/standarddirectional.1ef159.ab",
+          "shaders/standardrealtimeshadowandwaving.217a0e.ab",
+          "shaders/stylizedwater.5fbc2c.ab",
+          "anon/4d9852fb8b507754df8e18a4c5f2e07f.bin",
+          "anon/94ffc461d3d8b93b8d90c613fcd7a994.bin"
+        ],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_sub-1-1/level_act53side_sub-1-1/lightingdata.ab",
+      "file": "scenes_activities_act53side_level_act53side_sub-1-1_level_act53side_sub-1-1_lightingdata.dat",
+      "memberSha256": "ee2221f806ce215bb5b3d38a46d1b151a0221afe0fef0b224f6582a001e2aa0a",
+      "metadata": {
+        "hash": "77aa847697136e6d0a4677cf469fa3fe",
+        "md5": "64cbda065ea15c30d7f90418f0946060"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_sub-1-2/level_act53side_sub-1-2.ab",
+      "file": "scenes_activities_act53side_level_act53side_sub-1-2_level_act53side_sub-1-2.dat",
+      "memberSha256": "74f685eeec8a920371fd747f703dfb36a4ac8a91c7748eefd9a78b07d4bbac56",
+      "metadata": {
+        "hash": "fd2113fea5223ce1f0625edc0a7767ec",
+        "md5": "fd2113fea5223ce1f0625edc0a7767ec"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [
+          "[uc]shaders.e9507f.ab",
+          "arts/[pack]common.8dcacb.ab",
+          "arts/maps/effect.749657.ab",
+          "arts/maps/map_rabbithole/backgroundmesh/background.4c7231.ab",
+          "arts/maps/map_rabbithole/res.47c345.ab",
+          "arts/maps/playmodeprofile.a1cca0.ab",
+          "arts/maps/sceneeffectprofile.7ada76.ab",
+          "arts/ui/[uc]battlecommon.2de1fa.ab",
+          "arts/ui/[uc]fxcommon.512bd6.ab",
+          "battle/[pack]common.79ac0a.ab",
+          "scenes/activities/act53side/level_act53side_sub-1-2/level_act53side_sub-1-2/lightingdata.ab",
+          "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+          "shaders/other.1954a6.ab",
+          "shaders/special.c3e442.ab",
+          "shaders/standarddirectional.1ef159.ab",
+          "shaders/standardrealtimeshadowandwaving.217a0e.ab",
+          "shaders/stylizedwater.5fbc2c.ab",
+          "anon/4d9852fb8b507754df8e18a4c5f2e07f.bin",
+          "anon/94ffc461d3d8b93b8d90c613fcd7a994.bin"
+        ],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_sub-1-2/level_act53side_sub-1-2/lightingdata.ab",
+      "file": "scenes_activities_act53side_level_act53side_sub-1-2_level_act53side_sub-1-2_lightingdata.dat",
+      "memberSha256": "b2bcc157c5cc52e1e1781811f40fd357a51db3995af6631f22bb745dd3006e5b",
+      "metadata": {
+        "hash": "f332080a8c7aa8aa6a83dee790bc2ec2",
+        "md5": "1c2243d56d304e5aef869f145ee24151"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_sub-1-3/level_act53side_sub-1-3.ab",
+      "file": "scenes_activities_act53side_level_act53side_sub-1-3_level_act53side_sub-1-3.dat",
+      "memberSha256": "03e7e3f9c1d088f791e4366dcf57dfaf806219af13f814d5d1006680f1a9edc3",
+      "metadata": {
+        "hash": "390507d082b6137095b730003e2ef56e",
+        "md5": "390507d082b6137095b730003e2ef56e"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [
+          "[uc]shaders.e9507f.ab",
+          "arts/[pack]common.8dcacb.ab",
+          "arts/maps/effect.749657.ab",
+          "arts/maps/map_rabbithole/backgroundmesh/background.4c7231.ab",
+          "arts/maps/map_rabbithole/res.47c345.ab",
+          "arts/maps/playmodeprofile.a1cca0.ab",
+          "arts/maps/sceneeffectprofile.7ada76.ab",
+          "arts/ui/[uc]battlecommon.2de1fa.ab",
+          "arts/ui/[uc]fxcommon.512bd6.ab",
+          "battle/[pack]common.79ac0a.ab",
+          "scenes/activities/act53side/level_act53side_sub-1-3/level_act53side_sub-1-3/lightingdata.ab",
+          "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+          "shaders/other.1954a6.ab",
+          "shaders/special.c3e442.ab",
+          "shaders/standarddirectional.1ef159.ab",
+          "shaders/standardrealtimeshadowandwaving.217a0e.ab",
+          "shaders/stylizedwater.5fbc2c.ab",
+          "anon/4d9852fb8b507754df8e18a4c5f2e07f.bin",
+          "anon/94ffc461d3d8b93b8d90c613fcd7a994.bin"
+        ],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_sub-1-3/level_act53side_sub-1-3/lightingdata.ab",
+      "file": "scenes_activities_act53side_level_act53side_sub-1-3_level_act53side_sub-1-3_lightingdata.dat",
+      "memberSha256": "26e743ae745b7904c5d62fee824bc75ac577b369ab0f4647bd54ced03cfb34f5",
+      "metadata": {
+        "hash": "6f57a7d0b031a1226ee02f48f7df4cb3",
+        "md5": "c6e12ecfb9472bed84c2648c45b0d3be"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_sub-1-4/level_act53side_sub-1-4.ab",
+      "file": "scenes_activities_act53side_level_act53side_sub-1-4_level_act53side_sub-1-4.dat",
+      "memberSha256": "c3c67d8f56429a359f3f377921ec7430b16552ae4f90e6d17566a16eb2783d9a",
+      "metadata": {
+        "hash": "749e8bd2a3f648692c5b7430cc2aa1c3",
+        "md5": "749e8bd2a3f648692c5b7430cc2aa1c3"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [
+          "[uc]shaders.e9507f.ab",
+          "arts/[pack]common.8dcacb.ab",
+          "arts/maps/common/meshes/s_background_common.8d1d73.ab",
+          "arts/maps/effect.749657.ab",
+          "arts/maps/map_mirrorsky/res.fab44d.ab",
+          "arts/maps/map_rlmirrorlake/res.027975.ab",
+          "arts/maps/map_salviento/res.a414c8.ab",
+          "arts/maps/playmodeprofile.a1cca0.ab",
+          "arts/maps/sceneeffectprofile.7ada76.ab",
+          "arts/maps/sceneshadowprofile.292cbd.ab",
+          "arts/maps/watereffectprofile.85c6f2.ab",
+          "arts/ui/[uc]battlecommon.2de1fa.ab",
+          "arts/ui/[uc]fxcommon.512bd6.ab",
+          "battle/[pack]common.79ac0a.ab",
+          "scenes/activities/act53side/level_act53side_sub-1-4/level_act53side_sub-1-4/lightingdata.ab",
+          "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+          "shaders/other.1954a6.ab",
+          "shaders/special.c3e442.ab",
+          "shaders/standard.9dc6bb.ab",
+          "shaders/standardbloomandwaving.04a921.ab",
+          "shaders/standarddirectional.1ef159.ab",
+          "shaders/standardwater.666cc7.ab",
+          "anon/4d9852fb8b507754df8e18a4c5f2e07f.bin",
+          "anon/94ffc461d3d8b93b8d90c613fcd7a994.bin"
+        ],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_sub-1-4/level_act53side_sub-1-4/lightingdata.ab",
+      "file": "scenes_activities_act53side_level_act53side_sub-1-4_level_act53side_sub-1-4_lightingdata.dat",
+      "memberSha256": "437a4bbfb7afef8785b91cd01ec891722b7f0e3c8afdad5c87d747de3f059168",
+      "metadata": {
+        "hash": "96876b9d5d9dbb77ac74df7f66d18715",
+        "md5": "151017a56706ada919eac95bd1ec9488"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_tr01/level_act53side_tr01.ab",
+      "file": "scenes_activities_act53side_level_act53side_tr01_level_act53side_tr01.dat",
+      "memberSha256": "87d496f45f63d7d07c83f0fa197fb0d91505276886e47d1a994d49b80884158a",
+      "metadata": {
+        "hash": "e918a2060e606dda9cfda95bd74a6fce",
+        "md5": "e918a2060e606dda9cfda95bd74a6fce"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [
+          "[uc]shaders.e9507f.ab",
+          "arts/[pack]common.8dcacb.ab",
+          "arts/maps/effect.749657.ab",
+          "arts/maps/map_rabbithole/backgroundmesh/background.4c7231.ab",
+          "arts/maps/map_rabbithole/res.47c345.ab",
+          "arts/maps/playmodeprofile.a1cca0.ab",
+          "arts/maps/sceneeffectprofile.7ada76.ab",
+          "arts/maps/watereffectprofile.85c6f2.ab",
+          "arts/ui/[uc]battlecommon.2de1fa.ab",
+          "arts/ui/[uc]fxcommon.512bd6.ab",
+          "battle/[pack]common.79ac0a.ab",
+          "scenes/activities/act53side/level_act53side_tr01/level_act53side_tr01/lightingdata.ab",
+          "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+          "shaders/other.1954a6.ab",
+          "shaders/special.c3e442.ab",
+          "shaders/standarddirectional.1ef159.ab",
+          "shaders/standardrealtimeshadowandwaving.217a0e.ab",
+          "shaders/stylizedwater.5fbc2c.ab",
+          "anon/4d9852fb8b507754df8e18a4c5f2e07f.bin",
+          "anon/94ffc461d3d8b93b8d90c613fcd7a994.bin"
+        ],
+        "closure": []
+      }
+    },
+    {
+      "name": "scenes/activities/act53side/level_act53side_tr01/level_act53side_tr01/lightingdata.ab",
+      "file": "scenes_activities_act53side_level_act53side_tr01_level_act53side_tr01_lightingdata.dat",
+      "memberSha256": "1fdeee81564dc13ac95ac16f5da761b114aa84fb1f330d4f6c375805da13d7b2",
+      "metadata": {
+        "hash": "52f8b047dee0fcd286a1b59bbbb02d7e",
+        "md5": "159166ba4c9f670ab85935782a46c21f"
+      },
+      "route": {
+        "cacheable": true,
+        "direct": [],
+        "closure": []
+      }
+    },
+    {
+      "name": "spritepack/ui_zone_home_theme_act53side.ab",
+      "file": "spritepack_ui_zone_home_theme_act53side.dat",
+      "memberSha256": "580ed40549804023e25a2fcb2d2a695b0cfcc119da8d40d61302422d4d231aea",
+      "metadata": {
+        "hash": "f27e85e942a0faf83929169df9300594",
+        "md5": "9a9052421e02af0b6bf88f914a3e4310"
+      },
+      "route": {
+        "cacheable": false,
+        "direct": [],
+        "closure": []
+      }
+    }
+  ],
+  "addresses": [
+    {
+      "address": "activity/[uc]act53side/act53side_squad_plugin_view",
+      "bundle": "activity/[uc]act53side.ab",
+      "asset": "act53side_squad_plugin_view",
+      "path": "dyn/activity/[uc]act53side/act53side_squad_plugin_view.prefab"
+    },
+    {
+      "address": "activity/[uc]act53side/prefabs/act53side_activity_stage",
+      "bundle": "activity/[uc]act53side.ab",
+      "asset": "act53side_activity_stage",
+      "path": "dyn/activity/[uc]act53side/prefabs/act53side_activity_stage.prefab"
+    },
+    {
+      "address": "activity/[uc]act53side/prefabs/act53side_mission_view_holder",
+      "bundle": "activity/[uc]act53side.ab",
+      "asset": "act53side_mission_view_holder",
+      "path": "dyn/activity/[uc]act53side/prefabs/act53side_mission_view_holder.prefab"
+    },
+    {
+      "address": "activity/[uc]act53side/prefabs/act53side_template_shop",
+      "bundle": "activity/[uc]act53side.ab",
+      "asset": "act53side_template_shop",
+      "path": "dyn/activity/[uc]act53side/prefabs/act53side_template_shop.prefab"
+    },
+    {
+      "address": "activity/[uc]act53side/prefabs/mission/act53side_custom_mission_res_holder",
+      "bundle": "activity/[uc]act53side.ab",
+      "asset": "act53side_custom_mission_res_holder",
+      "path": "dyn/activity/[uc]act53side/prefabs/mission/act53side_custom_mission_res_holder.prefab"
+    },
+    {
+      "address": "activity/[uc]act53side/prefabs/mission/act53side_custom_mission_view_holder",
+      "bundle": "activity/[uc]act53side.ab",
+      "asset": "act53side_custom_mission_view_holder",
+      "path": "dyn/activity/[uc]act53side/prefabs/mission/act53side_custom_mission_view_holder.prefab"
+    },
+    {
+      "address": "activity/[uc]act53side/prefabs/mission/act53side_mission_claim_all_btn_view",
+      "bundle": "activity/[uc]act53side.ab",
+      "asset": "act53side_mission_claim_all_btn_view",
+      "path": "dyn/activity/[uc]act53side/prefabs/mission/act53side_mission_claim_all_btn_view.prefab"
+    },
+    {
+      "address": "activity/[uc]act53side/prefabs/mission/act53side_mission_item_view",
+      "bundle": "activity/[uc]act53side.ab",
+      "asset": "act53side_mission_item_view",
+      "path": "dyn/activity/[uc]act53side/prefabs/mission/act53side_mission_item_view.prefab"
+    },
+    {
+      "address": "activity/[uc]act53side/prefabs/res_holder",
+      "bundle": "activity/[uc]act53side.ab",
+      "asset": "res_holder",
+      "path": "dyn/activity/[uc]act53side/prefabs/res_holder.prefab"
+    },
+    {
+      "address": "activity/[uc]act53side/prefabs/shop/templateshop_shop_act53side",
+      "bundle": "activity/[uc]act53side.ab",
+      "asset": "templateshop_shop_act53side",
+      "path": "dyn/activity/[uc]act53side/prefabs/shop/templateshop_shop_act53side.prefab"
+    },
+    {
+      "address": "activity/[uc]act53side/prefabs/shop/title_shop_act53side",
+      "bundle": "activity/[uc]act53side.ab",
+      "asset": "title_shop_act53side",
+      "path": "dyn/activity/[uc]act53side/prefabs/shop/title_shop_act53side.prefab"
+    },
+    {
+      "address": "activity/[uc]act53side/prefabs/tag_new",
+      "bundle": "activity/[uc]act53side.ab",
+      "asset": "tag_new",
+      "path": "dyn/activity/[uc]act53side/prefabs/tag_new.prefab"
+    },
+    {
+      "address": "activity/[uc]act53side/prefabs/tag_new_content",
+      "bundle": "activity/[uc]act53side.ab",
+      "asset": "tag_new_content",
+      "path": "dyn/activity/[uc]act53side/prefabs/tag_new_content.prefab"
+    },
+    {
+      "address": "activity/[uc]act53side/prefabs/tag_unlock",
+      "bundle": "activity/[uc]act53side.ab",
+      "asset": "tag_unlock",
+      "path": "dyn/activity/[uc]act53side/prefabs/tag_unlock.prefab"
+    },
+    {
+      "address": "activity/[uc]act53side/zonemaps/act53side_zone3_mist_stage_btn",
+      "bundle": "activity/[uc]act53side.ab",
+      "asset": "act53side_zone3_mist_stage_btn",
+      "path": "dyn/activity/[uc]act53side/zonemaps/act53side_zone3_mist_stage_btn.prefab"
+    },
+    {
+      "address": "activity/[uc]act53side/zonemaps/act53side_zone3_stage_btn_01",
+      "bundle": "activity/[uc]act53side.ab",
+      "asset": "act53side_zone3_stage_btn_01",
+      "path": "dyn/activity/[uc]act53side/zonemaps/act53side_zone3_stage_btn_01.prefab"
+    },
+    {
+      "address": "activity/[uc]act53side/zonemaps/act53side_zone3_stage_btn_02",
+      "bundle": "activity/[uc]act53side.ab",
+      "asset": "act53side_zone3_stage_btn_02",
+      "path": "dyn/activity/[uc]act53side/zonemaps/act53side_zone3_stage_btn_02.prefab"
+    },
+    {
+      "address": "activity/[uc]act53side/zonemaps/act53side_zone3_stage_btn_03",
+      "bundle": "activity/[uc]act53side.ab",
+      "asset": "act53side_zone3_stage_btn_03",
+      "path": "dyn/activity/[uc]act53side/zonemaps/act53side_zone3_stage_btn_03.prefab"
+    },
+    {
+      "address": "activity/[uc]act53side/zonemaps/act53side_zone3_stage_btn_04",
+      "bundle": "activity/[uc]act53side.ab",
+      "asset": "act53side_zone3_stage_btn_04",
+      "path": "dyn/activity/[uc]act53side/zonemaps/act53side_zone3_stage_btn_04.prefab"
+    },
+    {
+      "address": "activity/[uc]act53side/zonemaps/zone_map_act53side_zone1",
+      "bundle": "activity/[uc]act53side.ab",
+      "asset": "zone_map_act53side_zone1",
+      "path": "dyn/activity/[uc]act53side/zonemaps/zone_map_act53side_zone1.prefab"
+    },
+    {
+      "address": "activity/[uc]act53side/zonemaps/zone_map_act53side_zone2",
+      "bundle": "activity/[uc]act53side.ab",
+      "asset": "zone_map_act53side_zone2",
+      "path": "dyn/activity/[uc]act53side/zonemaps/zone_map_act53side_zone2.prefab"
+    },
+    {
+      "address": "activity/[uc]act53side/zonemaps/zone_map_act53side_zone3",
+      "bundle": "activity/[uc]act53side.ab",
+      "asset": "zone_map_act53side_zone3",
+      "path": "dyn/activity/[uc]act53side/zonemaps/zone_map_act53side_zone3.prefab"
+    },
+    {
+      "address": "arts/ui/stage/[uc]homeentry/act53side",
+      "bundle": "local/history/act53side/arts/ui/stage/[uc]homeentry.ab",
+      "asset": "act53side",
+      "path": "dyn/arts/ui/stage/[uc]homeentry/act53side.png"
+    },
+    {
+      "address": "arts/ui/stage/hometheme/act53side",
+      "bundle": "spritepack/ui_zone_home_theme_act53side.ab",
+      "asset": "act53side",
+      "path": "dyn/arts/ui/stage/hometheme/act53side.png"
+    },
+    {
+      "address": "arts/ui/stage/mappreviews/act53side_01",
+      "bundle": "arts/ui/stage_mappreview_h2_act53side_1_0.ab",
+      "asset": "act53side_01",
+      "path": "dyn/arts/ui/stage/mappreviews/act53side_01.png"
+    },
+    {
+      "address": "arts/ui/stage/mappreviews/act53side_02",
+      "bundle": "arts/ui/stage_mappreview_h2_act53side_1_0.ab",
+      "asset": "act53side_02",
+      "path": "dyn/arts/ui/stage/mappreviews/act53side_02.png"
+    },
+    {
+      "address": "arts/ui/stage/mappreviews/act53side_03",
+      "bundle": "arts/ui/stage_mappreview_h2_act53side_1_0.ab",
+      "asset": "act53side_03",
+      "path": "dyn/arts/ui/stage/mappreviews/act53side_03.png"
+    },
+    {
+      "address": "arts/ui/stage/mappreviews/act53side_04",
+      "bundle": "arts/ui/stage_mappreview_h2_act53side_1_0.ab",
+      "asset": "act53side_04",
+      "path": "dyn/arts/ui/stage/mappreviews/act53side_04.png"
+    },
+    {
+      "address": "arts/ui/stage/mappreviews/act53side_05",
+      "bundle": "arts/ui/stage_mappreview_h2_act53side_1_0.ab",
+      "asset": "act53side_05",
+      "path": "dyn/arts/ui/stage/mappreviews/act53side_05.png"
+    },
+    {
+      "address": "arts/ui/stage/mappreviews/act53side_06",
+      "bundle": "arts/ui/stage_mappreview_h2_act53side_1_0.ab",
+      "asset": "act53side_06",
+      "path": "dyn/arts/ui/stage/mappreviews/act53side_06.png"
+    },
+    {
+      "address": "arts/ui/stage/mappreviews/act53side_07",
+      "bundle": "arts/ui/stage_mappreview_h2_act53side_1_0.ab",
+      "asset": "act53side_07",
+      "path": "dyn/arts/ui/stage/mappreviews/act53side_07.png"
+    },
+    {
+      "address": "arts/ui/stage/mappreviews/act53side_08",
+      "bundle": "arts/ui/stage_mappreview_h2_act53side_1_0.ab",
+      "asset": "act53side_08",
+      "path": "dyn/arts/ui/stage/mappreviews/act53side_08.png"
+    },
+    {
+      "address": "arts/ui/stage/mappreviews/act53side_09",
+      "bundle": "arts/ui/stage_mappreview_h2_act53side_1_0.ab",
+      "asset": "act53side_09",
+      "path": "dyn/arts/ui/stage/mappreviews/act53side_09.png"
+    },
+    {
+      "address": "arts/ui/stage/mappreviews/act53side_ex01",
+      "bundle": "arts/ui/stage_mappreview_h2_act53side_a_0.ab",
+      "asset": "act53side_ex01",
+      "path": "dyn/arts/ui/stage/mappreviews/act53side_ex01.png"
+    },
+    {
+      "address": "arts/ui/stage/mappreviews/act53side_ex02",
+      "bundle": "arts/ui/stage_mappreview_h2_act53side_a_0.ab",
+      "asset": "act53side_ex02",
+      "path": "dyn/arts/ui/stage/mappreviews/act53side_ex02.png"
+    },
+    {
+      "address": "arts/ui/stage/mappreviews/act53side_ex03",
+      "bundle": "arts/ui/stage_mappreview_h2_act53side_a_0.ab",
+      "asset": "act53side_ex03",
+      "path": "dyn/arts/ui/stage/mappreviews/act53side_ex03.png"
+    },
+    {
+      "address": "arts/ui/stage/mappreviews/act53side_ex04",
+      "bundle": "arts/ui/stage_mappreview_h2_act53side_a_0.ab",
+      "asset": "act53side_ex04",
+      "path": "dyn/arts/ui/stage/mappreviews/act53side_ex04.png"
+    },
+    {
+      "address": "arts/ui/stage/mappreviews/act53side_ex05",
+      "bundle": "arts/ui/stage_mappreview_h2_act53side_a_0.ab",
+      "asset": "act53side_ex05",
+      "path": "dyn/arts/ui/stage/mappreviews/act53side_ex05.png"
+    },
+    {
+      "address": "arts/ui/stage/mappreviews/act53side_ex06",
+      "bundle": "arts/ui/stage_mappreview_h2_act53side_a_0.ab",
+      "asset": "act53side_ex06",
+      "path": "dyn/arts/ui/stage/mappreviews/act53side_ex06.png"
+    },
+    {
+      "address": "arts/ui/stage/mappreviews/act53side_ex07",
+      "bundle": "arts/ui/stage_mappreview_h2_act53side_a_0.ab",
+      "asset": "act53side_ex07",
+      "path": "dyn/arts/ui/stage/mappreviews/act53side_ex07.png"
+    },
+    {
+      "address": "arts/ui/stage/mappreviews/act53side_ex08",
+      "bundle": "arts/ui/stage_mappreview_h2_act53side_a_0.ab",
+      "asset": "act53side_ex08",
+      "path": "dyn/arts/ui/stage/mappreviews/act53side_ex08.png"
+    },
+    {
+      "address": "arts/ui/stage/mappreviews/act53side_mo01",
+      "bundle": "arts/ui/stage_mappreview_h2_act53side_a_0.ab",
+      "asset": "act53side_mo01",
+      "path": "dyn/arts/ui/stage/mappreviews/act53side_mo01.png"
+    },
+    {
+      "address": "arts/ui/stage/mappreviews/act53side_s01",
+      "bundle": "arts/ui/stage_mappreview_h2_act53side_a_0.ab",
+      "asset": "act53side_s01",
+      "path": "dyn/arts/ui/stage/mappreviews/act53side_s01.png"
+    },
+    {
+      "address": "arts/ui/stage/mappreviews/act53side_s02",
+      "bundle": "arts/ui/stage_mappreview_h2_act53side_a_0.ab",
+      "asset": "act53side_s02",
+      "path": "dyn/arts/ui/stage/mappreviews/act53side_s02.png"
+    },
+    {
+      "address": "arts/ui/stage/mappreviews/act53side_s03",
+      "bundle": "arts/ui/stage_mappreview_h2_act53side_a_0.ab",
+      "asset": "act53side_s03",
+      "path": "dyn/arts/ui/stage/mappreviews/act53side_s03.png"
+    },
+    {
+      "address": "arts/ui/stage/mappreviews/act53side_s04",
+      "bundle": "arts/ui/stage_mappreview_h2_act53side_a_0.ab",
+      "asset": "act53side_s04",
+      "path": "dyn/arts/ui/stage/mappreviews/act53side_s04.png"
+    },
+    {
+      "address": "arts/ui/stage/mappreviews/act53side_sp01",
+      "bundle": "arts/ui/stage_mappreview_h2_act53side_a_0.ab",
+      "asset": "act53side_sp01",
+      "path": "dyn/arts/ui/stage/mappreviews/act53side_sp01.png"
+    },
+    {
+      "address": "arts/ui/stage/mappreviews/act53side_sp02",
+      "bundle": "arts/ui/stage_mappreview_h2_act53side_a_0.ab",
+      "asset": "act53side_sp02",
+      "path": "dyn/arts/ui/stage/mappreviews/act53side_sp02.png"
+    },
+    {
+      "address": "arts/ui/stage/mappreviews/act53side_tr01",
+      "bundle": "arts/ui/stage_mappreview_h2_act53side_a_0.ab",
+      "asset": "act53side_tr01",
+      "path": "dyn/arts/ui/stage/mappreviews/act53side_tr01.png"
+    },
+    {
+      "address": "audio/sound_beta_2/customse/act53side#retro/act53side#retro_a_bat_main_ambience_rabbithole",
+      "bundle": "audio/custom_se/act53side.ab",
+      "asset": "act53side#retro_a_bat_main_ambience_rabbithole",
+      "path": "dyn/audio/sound_beta_2/customse/act53side#retro/act53side#retro_a_bat_main_ambience_rabbithole.wav"
+    },
+    {
+      "address": "audio/sound_beta_2/customse/act53side#retro/act53side#retro_a_bat_main_mouse_01",
+      "bundle": "audio/custom_se/act53side.ab",
+      "asset": "act53side#retro_a_bat_main_mouse_01",
+      "path": "dyn/audio/sound_beta_2/customse/act53side#retro/act53side#retro_a_bat_main_mouse_01.wav"
+    },
+    {
+      "address": "audio/sound_beta_2/customse/act53side#retro/act53side#retro_a_bat_main_mouse_02",
+      "bundle": "audio/custom_se/act53side.ab",
+      "asset": "act53side#retro_a_bat_main_mouse_02",
+      "path": "dyn/audio/sound_beta_2/customse/act53side#retro/act53side#retro_a_bat_main_mouse_02.wav"
+    },
+    {
+      "address": "audio/sound_beta_2/customse/act53side#retro/act53side#retro_a_bat_main_mouse_03",
+      "bundle": "audio/custom_se/act53side.ab",
+      "asset": "act53side#retro_a_bat_main_mouse_03",
+      "path": "dyn/audio/sound_beta_2/customse/act53side#retro/act53side#retro_a_bat_main_mouse_03.wav"
+    },
+    {
+      "address": "audio/sound_beta_2/customse/act53side#retro/act53side#retro_a_bat_main_stove1",
+      "bundle": "audio/custom_se/act53side.ab",
+      "asset": "act53side#retro_a_bat_main_stove1",
+      "path": "dyn/audio/sound_beta_2/customse/act53side#retro/act53side#retro_a_bat_main_stove1.wav"
+    },
+    {
+      "address": "audio/sound_beta_2/customse/act53side#retro/act53side#retro_a_bat_main_stove2",
+      "bundle": "audio/custom_se/act53side.ab",
+      "asset": "act53side#retro_a_bat_main_stove2",
+      "path": "dyn/audio/sound_beta_2/customse/act53side#retro/act53side#retro_a_bat_main_stove2.wav"
+    },
+    {
+      "address": "audio/sound_beta_2/customse/act53side#retro/act53side#retro_a_bat_main_stove3",
+      "bundle": "audio/custom_se/act53side.ab",
+      "asset": "act53side#retro_a_bat_main_stove3",
+      "path": "dyn/audio/sound_beta_2/customse/act53side#retro/act53side#retro_a_bat_main_stove3.wav"
+    },
+    {
+      "address": "audio/sound_beta_2/customse/act53side#retro/act53side#retro_a_bat_main_waterwheel",
+      "bundle": "audio/custom_se/act53side.ab",
+      "asset": "act53side#retro_a_bat_main_waterwheel",
+      "path": "dyn/audio/sound_beta_2/customse/act53side#retro/act53side#retro_a_bat_main_waterwheel.wav"
+    },
+    {
+      "address": "audio/sound_beta_2/customse/act53side#retro/act53side#retro_a_bat_main_windmill1",
+      "bundle": "audio/custom_se/act53side.ab",
+      "asset": "act53side#retro_a_bat_main_windmill1",
+      "path": "dyn/audio/sound_beta_2/customse/act53side#retro/act53side#retro_a_bat_main_windmill1.wav"
+    },
+    {
+      "address": "audio/sound_beta_2/customse/act53side#retro/act53side#retro_a_bat_main_windmill2",
+      "bundle": "audio/custom_se/act53side.ab",
+      "asset": "act53side#retro_a_bat_main_windmill2",
+      "path": "dyn/audio/sound_beta_2/customse/act53side#retro/act53side#retro_a_bat_main_windmill2.wav"
+    },
+    {
+      "address": "audio/sound_beta_2/customse/act53side#retro/act53side#retro_a_bat_main_windmill3",
+      "bundle": "audio/custom_se/act53side.ab",
+      "asset": "act53side#retro_a_bat_main_windmill3",
+      "path": "dyn/audio/sound_beta_2/customse/act53side#retro/act53side#retro_a_bat_main_windmill3.wav"
+    },
+    {
+      "address": "audio/sound_beta_2/customse/act53side#retro/act53side#retro_a_bat_main_windmill4",
+      "bundle": "audio/custom_se/act53side.ab",
+      "asset": "act53side#retro_a_bat_main_windmill4",
+      "path": "dyn/audio/sound_beta_2/customse/act53side#retro/act53side#retro_a_bat_main_windmill4.wav"
+    },
+    {
+      "address": "audio/sound_beta_2/customse/act53side/act53side_g_ui_load",
+      "bundle": "audio/custom_se/act53side.ab",
+      "asset": "act53side_g_ui_load",
+      "path": "dyn/audio/sound_beta_2/customse/act53side/act53side_g_ui_load.wav"
+    },
+    {
+      "address": "audio/sound_beta_2/customse/act53side/act53side_g_ui_switchhighway",
+      "bundle": "audio/custom_se/act53side.ab",
+      "asset": "act53side_g_ui_switchhighway",
+      "path": "dyn/audio/sound_beta_2/customse/act53side/act53side_g_ui_switchhighway.wav"
+    },
+    {
+      "address": "audio/sound_beta_2/customse/act53side/act53side_g_ui_switchskymirror",
+      "bundle": "audio/custom_se/act53side.ab",
+      "asset": "act53side_g_ui_switchskymirror",
+      "path": "dyn/audio/sound_beta_2/customse/act53side/act53side_g_ui_switchskymirror.wav"
+    },
+    {
+      "address": "audio/sound_beta_2/general/g_ui/g_ui_rchatbubble_normal",
+      "bundle": "local/history/act53side/audio/sound_beta_2/general_11.ab",
+      "asset": "g_ui_rchatbubble_normal",
+      "path": "dyn/audio/sound_beta_2/general/g_ui/g_ui_rchatbubble_normal.wav"
+    },
+    {
+      "address": "audio/sound_beta_2/general/g_ui/g_ui_rchatbubble_shock",
+      "bundle": "local/history/act53side/audio/sound_beta_2/general_11.ab",
+      "asset": "g_ui_rchatbubble_shock",
+      "path": "dyn/audio/sound_beta_2/general/g_ui/g_ui_rchatbubble_shock.wav"
+    },
+    {
+      "address": "audio/sound_beta_2/general/g_ui/g_ui_rchatbubble_think",
+      "bundle": "local/history/act53side/audio/sound_beta_2/general_11.ab",
+      "asset": "g_ui_rchatbubble_think",
+      "path": "dyn/audio/sound_beta_2/general/g_ui/g_ui_rchatbubble_think.wav"
+    },
+    {
+      "address": "audio/sound_beta_2/general/g_ui/g_ui_rdialogpopup",
+      "bundle": "local/history/act53side/audio/sound_beta_2/general_11.ab",
+      "asset": "g_ui_rdialogpopup",
+      "path": "dyn/audio/sound_beta_2/general/g_ui/g_ui_rdialogpopup.wav"
+    },
+    {
+      "address": "audio/sound_beta_2/general/g_ui/g_ui_rload1",
+      "bundle": "local/history/act53side/audio/sound_beta_2/general_11.ab",
+      "asset": "g_ui_rload1",
+      "path": "dyn/audio/sound_beta_2/general/g_ui/g_ui_rload1.wav"
+    },
+    {
+      "address": "audio/sound_beta_2/general/g_ui/g_ui_rload2",
+      "bundle": "local/history/act53side/audio/sound_beta_2/general_11.ab",
+      "asset": "g_ui_rload2",
+      "path": "dyn/audio/sound_beta_2/general/g_ui/g_ui_rload2.wav"
+    },
+    {
+      "address": "audio/sound_beta_2/general/g_ui/g_ui_rmissioncomplete",
+      "bundle": "local/history/act53side/audio/sound_beta_2/general_11.ab",
+      "asset": "g_ui_rmissioncomplete",
+      "path": "dyn/audio/sound_beta_2/general/g_ui/g_ui_rmissioncomplete.wav"
+    },
+    {
+      "address": "audio/sound_beta_2/general/g_ui/g_ui_rmissionstart",
+      "bundle": "local/history/act53side/audio/sound_beta_2/general_11.ab",
+      "asset": "g_ui_rmissionstart",
+      "path": "dyn/audio/sound_beta_2/general/g_ui/g_ui_rmissionstart.wav"
+    },
+    {
+      "address": "audio/sound_beta_2/general/g_ui/g_ui_ropentreasure",
+      "bundle": "local/history/act53side/audio/sound_beta_2/general_11.ab",
+      "asset": "g_ui_ropentreasure",
+      "path": "dyn/audio/sound_beta_2/general/g_ui/g_ui_ropentreasure.wav"
+    },
+    {
+      "address": "audio/sound_beta_2/general/g_ui/g_ui_rpanelenter",
+      "bundle": "local/history/act53side/audio/sound_beta_2/general_11.ab",
+      "asset": "g_ui_rpanelenter",
+      "path": "dyn/audio/sound_beta_2/general/g_ui/g_ui_rpanelenter.wav"
+    },
+    {
+      "address": "audio/sound_beta_2/general/g_ui/g_ui_rscenepopup",
+      "bundle": "local/history/act53side/audio/sound_beta_2/general_11.ab",
+      "asset": "g_ui_rscenepopup",
+      "path": "dyn/audio/sound_beta_2/general/g_ui/g_ui_rscenepopup.wav"
+    },
+    {
+      "address": "audio/sound_beta_2/general/g_ui/g_ui_rtargetcomplete",
+      "bundle": "local/history/act53side/audio/sound_beta_2/general_11.ab",
+      "asset": "g_ui_rtargetcomplete",
+      "path": "dyn/audio/sound_beta_2/general/g_ui/g_ui_rtargetcomplete.wav"
+    },
+    {
+      "address": "audio/sound_beta_2/general/g_ui/g_ui_rtargetrefresh",
+      "bundle": "local/history/act53side/audio/sound_beta_2/general_11.ab",
+      "asset": "g_ui_rtargetrefresh",
+      "path": "dyn/audio/sound_beta_2/general/g_ui/g_ui_rtargetrefresh.wav"
+    },
+    {
+      "address": "audio/sound_beta_2/music/act53side/m_bat2_act53side_intro",
+      "bundle": "audio/sound_beta_2/music/act53side/m_bat2_act53side.ab",
+      "asset": "m_bat2_act53side_intro",
+      "path": "dyn/audio/sound_beta_2/music/act53side/m_bat2_act53side_intro.ogg"
+    },
+    {
+      "address": "audio/sound_beta_2/music/act53side/m_bat2_act53side_loop",
+      "bundle": "audio/sound_beta_2/music/act53side/m_bat2_act53side.ab",
+      "asset": "m_bat2_act53side_loop",
+      "path": "dyn/audio/sound_beta_2/music/act53side/m_bat2_act53side_loop.ogg"
+    },
+    {
+      "address": "audio/sound_beta_2/music/act53side/m_bat_act53side_intro",
+      "bundle": "audio/sound_beta_2/music/act53side/m_bat_act53side.ab",
+      "asset": "m_bat_act53side_intro",
+      "path": "dyn/audio/sound_beta_2/music/act53side/m_bat_act53side_intro.ogg"
+    },
+    {
+      "address": "audio/sound_beta_2/music/act53side/m_bat_act53side_loop",
+      "bundle": "audio/sound_beta_2/music/act53side/m_bat_act53side.ab",
+      "asset": "m_bat_act53side_loop",
+      "path": "dyn/audio/sound_beta_2/music/act53side/m_bat_act53side_loop.ogg"
+    },
+    {
+      "address": "audio/sound_beta_2/music/act53side/m_bat_agbmes_loop",
+      "bundle": "audio/sound_beta_2/music/act53side/m_bat_agbmes.ab",
+      "asset": "m_bat_agbmes_loop",
+      "path": "dyn/audio/sound_beta_2/music/act53side/m_bat_agbmes_loop.ogg"
+    },
+    {
+      "address": "audio/sound_beta_2/music/act53side/m_sys2_act53side_loop",
+      "bundle": "audio/sound_beta_2/music/act53side/m_sys2_act53side.ab",
+      "asset": "m_sys2_act53side_loop",
+      "path": "dyn/audio/sound_beta_2/music/act53side/m_sys2_act53side_loop.ogg"
+    },
+    {
+      "address": "gamedata/levels/activities/act1arkhub/level_act1arkhub_brawl_1",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act1arkhub_brawl_1",
+      "path": "dyn/gamedata/levels/activities/act1arkhub/level_act1arkhub_brawl_1.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act1arkhub/level_act1arkhub_brawl_2",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act1arkhub_brawl_2",
+      "path": "dyn/gamedata/levels/activities/act1arkhub/level_act1arkhub_brawl_2.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act1arkhub/level_act1arkhub_brawl_3",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act1arkhub_brawl_3",
+      "path": "dyn/gamedata/levels/activities/act1arkhub/level_act1arkhub_brawl_3.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act1arkhub/level_act1arkhub_capture_1",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act1arkhub_capture_1",
+      "path": "dyn/gamedata/levels/activities/act1arkhub/level_act1arkhub_capture_1.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act1arkhub/level_act1arkhub_capture_2",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act1arkhub_capture_2",
+      "path": "dyn/gamedata/levels/activities/act1arkhub/level_act1arkhub_capture_2.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act1arkhub/level_act1arkhub_capture_3",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act1arkhub_capture_3",
+      "path": "dyn/gamedata/levels/activities/act1arkhub/level_act1arkhub_capture_3.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act1arkhub/level_act1arkhub_capture_4",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act1arkhub_capture_4",
+      "path": "dyn/gamedata/levels/activities/act1arkhub/level_act1arkhub_capture_4.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act1arkhub/level_act1arkhub_capture_5",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act1arkhub_capture_5",
+      "path": "dyn/gamedata/levels/activities/act1arkhub/level_act1arkhub_capture_5.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act1arkhub/level_act1arkhub_capture_6",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act1arkhub_capture_6",
+      "path": "dyn/gamedata/levels/activities/act1arkhub/level_act1arkhub_capture_6.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act1arkhub/level_act1arkhub_solo_1_1",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act1arkhub_solo_1_1",
+      "path": "dyn/gamedata/levels/activities/act1arkhub/level_act1arkhub_solo_1_1.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act1arkhub/level_act1arkhub_solo_1_2",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act1arkhub_solo_1_2",
+      "path": "dyn/gamedata/levels/activities/act1arkhub/level_act1arkhub_solo_1_2.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act1arkhub/level_act1arkhub_solo_1_3",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act1arkhub_solo_1_3",
+      "path": "dyn/gamedata/levels/activities/act1arkhub/level_act1arkhub_solo_1_3.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act1arkhub/level_act1arkhub_solo_3_1",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act1arkhub_solo_3_1",
+      "path": "dyn/gamedata/levels/activities/act1arkhub/level_act1arkhub_solo_3_1.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act1arkhub/level_act1arkhub_solo_3_2",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act1arkhub_solo_3_2",
+      "path": "dyn/gamedata/levels/activities/act1arkhub/level_act1arkhub_solo_3_2.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act1arkhub/level_act1arkhub_solo_3_3",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act1arkhub_solo_3_3",
+      "path": "dyn/gamedata/levels/activities/act1arkhub/level_act1arkhub_solo_3_3.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act1arkhub/level_act1arkhub_solo_3_4",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act1arkhub_solo_3_4",
+      "path": "dyn/gamedata/levels/activities/act1arkhub/level_act1arkhub_solo_3_4.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act1arkhub/level_act1arkhub_solo_3_5",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act1arkhub_solo_3_5",
+      "path": "dyn/gamedata/levels/activities/act1arkhub/level_act1arkhub_solo_3_5.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act1arkhub/level_act1arkhub_solo_3_6",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act1arkhub_solo_3_6",
+      "path": "dyn/gamedata/levels/activities/act1arkhub/level_act1arkhub_solo_3_6.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act53side/level_act53side_01",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act53side_01",
+      "path": "dyn/gamedata/levels/activities/act53side/level_act53side_01.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act53side/level_act53side_02",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act53side_02",
+      "path": "dyn/gamedata/levels/activities/act53side/level_act53side_02.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act53side/level_act53side_03",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act53side_03",
+      "path": "dyn/gamedata/levels/activities/act53side/level_act53side_03.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act53side/level_act53side_04",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act53side_04",
+      "path": "dyn/gamedata/levels/activities/act53side/level_act53side_04.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act53side/level_act53side_05",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act53side_05",
+      "path": "dyn/gamedata/levels/activities/act53side/level_act53side_05.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act53side/level_act53side_06",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act53side_06",
+      "path": "dyn/gamedata/levels/activities/act53side/level_act53side_06.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act53side/level_act53side_07",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act53side_07",
+      "path": "dyn/gamedata/levels/activities/act53side/level_act53side_07.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act53side/level_act53side_08",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act53side_08",
+      "path": "dyn/gamedata/levels/activities/act53side/level_act53side_08.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act53side/level_act53side_09",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act53side_09",
+      "path": "dyn/gamedata/levels/activities/act53side/level_act53side_09.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act53side/level_act53side_ex01",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act53side_ex01",
+      "path": "dyn/gamedata/levels/activities/act53side/level_act53side_ex01.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act53side/level_act53side_ex02",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act53side_ex02",
+      "path": "dyn/gamedata/levels/activities/act53side/level_act53side_ex02.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act53side/level_act53side_ex03",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act53side_ex03",
+      "path": "dyn/gamedata/levels/activities/act53side/level_act53side_ex03.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act53side/level_act53side_ex04",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act53side_ex04",
+      "path": "dyn/gamedata/levels/activities/act53side/level_act53side_ex04.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act53side/level_act53side_ex05",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act53side_ex05",
+      "path": "dyn/gamedata/levels/activities/act53side/level_act53side_ex05.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act53side/level_act53side_ex06",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act53side_ex06",
+      "path": "dyn/gamedata/levels/activities/act53side/level_act53side_ex06.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act53side/level_act53side_ex07",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act53side_ex07",
+      "path": "dyn/gamedata/levels/activities/act53side/level_act53side_ex07.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act53side/level_act53side_ex08",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act53side_ex08",
+      "path": "dyn/gamedata/levels/activities/act53side/level_act53side_ex08.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act53side/level_act53side_mo01",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act53side_mo01",
+      "path": "dyn/gamedata/levels/activities/act53side/level_act53side_mo01.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act53side/level_act53side_sp01",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act53side_sp01",
+      "path": "dyn/gamedata/levels/activities/act53side/level_act53side_sp01.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act53side/level_act53side_sp02",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act53side_sp02",
+      "path": "dyn/gamedata/levels/activities/act53side/level_act53side_sp02.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act53side/level_act53side_sub-1-1",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act53side_sub-1-1",
+      "path": "dyn/gamedata/levels/activities/act53side/level_act53side_sub-1-1.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act53side/level_act53side_sub-1-2",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act53side_sub-1-2",
+      "path": "dyn/gamedata/levels/activities/act53side/level_act53side_sub-1-2.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act53side/level_act53side_sub-1-3",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act53side_sub-1-3",
+      "path": "dyn/gamedata/levels/activities/act53side/level_act53side_sub-1-3.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act53side/level_act53side_sub-1-4",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act53side_sub-1-4",
+      "path": "dyn/gamedata/levels/activities/act53side/level_act53side_sub-1-4.bytes"
+    },
+    {
+      "address": "gamedata/levels/activities/act53side/level_act53side_tr01",
+      "bundle": "anon/f98e23961e5693a6576a6ae6bd3c642e.bin",
+      "asset": "level_act53side_tr01",
+      "path": "dyn/gamedata/levels/activities/act53side/level_act53side_tr01.bytes"
+    },
+    {
+      "address": "scenes/activities/act1arkhub/level_act1arkhub_brawl_1/level_act1arkhub_brawl_1_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act1arkhub_brawl_1_lighting_settings",
+      "path": "dyn/scenes/activities/act1arkhub/level_act1arkhub_brawl_1/level_act1arkhub_brawl_1_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act1arkhub/level_act1arkhub_brawl_2/level_act1arkhub_brawl_2_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act1arkhub_brawl_2_lighting_settings",
+      "path": "dyn/scenes/activities/act1arkhub/level_act1arkhub_brawl_2/level_act1arkhub_brawl_2_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act1arkhub/level_act1arkhub_brawl_3/level_act1arkhub_brawl_3_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act1arkhub_brawl_3_lighting_settings",
+      "path": "dyn/scenes/activities/act1arkhub/level_act1arkhub_brawl_3/level_act1arkhub_brawl_3_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act1arkhub/level_act1arkhub_capture_1/level_act1arkhub_capture_1_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act1arkhub_capture_1_lighting_settings",
+      "path": "dyn/scenes/activities/act1arkhub/level_act1arkhub_capture_1/level_act1arkhub_capture_1_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act1arkhub/level_act1arkhub_capture_2/level_act1arkhub_capture_2_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act1arkhub_capture_2_lighting_settings",
+      "path": "dyn/scenes/activities/act1arkhub/level_act1arkhub_capture_2/level_act1arkhub_capture_2_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act1arkhub/level_act1arkhub_capture_3/level_act1arkhub_capture_3_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act1arkhub_capture_3_lighting_settings",
+      "path": "dyn/scenes/activities/act1arkhub/level_act1arkhub_capture_3/level_act1arkhub_capture_3_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act1arkhub/level_act1arkhub_capture_4/level_act1arkhub_capture_4_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act1arkhub_capture_4_lighting_settings",
+      "path": "dyn/scenes/activities/act1arkhub/level_act1arkhub_capture_4/level_act1arkhub_capture_4_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act1arkhub/level_act1arkhub_capture_5/level_act1arkhub_capture_5_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act1arkhub_capture_5_lighting_settings",
+      "path": "dyn/scenes/activities/act1arkhub/level_act1arkhub_capture_5/level_act1arkhub_capture_5_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act1arkhub/level_act1arkhub_capture_6/level_act1arkhub_capture_6_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act1arkhub_capture_6_lighting_settings",
+      "path": "dyn/scenes/activities/act1arkhub/level_act1arkhub_capture_6/level_act1arkhub_capture_6_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act1arkhub/level_act1arkhub_solo_1_1/level_act1arkhub_solo_1_1_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act1arkhub_solo_1_1_lighting_settings",
+      "path": "dyn/scenes/activities/act1arkhub/level_act1arkhub_solo_1_1/level_act1arkhub_solo_1_1_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act1arkhub/level_act1arkhub_solo_1_2/level_act1arkhub_solo_1_2_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act1arkhub_solo_1_2_lighting_settings",
+      "path": "dyn/scenes/activities/act1arkhub/level_act1arkhub_solo_1_2/level_act1arkhub_solo_1_2_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act1arkhub/level_act1arkhub_solo_1_3/level_act1arkhub_solo_1_3_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act1arkhub_solo_1_3_lighting_settings",
+      "path": "dyn/scenes/activities/act1arkhub/level_act1arkhub_solo_1_3/level_act1arkhub_solo_1_3_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act1arkhub/level_act1arkhub_solo_3_1/level_act1arkhub_solo_3_1_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act1arkhub_solo_3_1_lighting_settings",
+      "path": "dyn/scenes/activities/act1arkhub/level_act1arkhub_solo_3_1/level_act1arkhub_solo_3_1_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act1arkhub/level_act1arkhub_solo_3_2/level_act1arkhub_solo_3_2_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act1arkhub_solo_3_2_lighting_settings",
+      "path": "dyn/scenes/activities/act1arkhub/level_act1arkhub_solo_3_2/level_act1arkhub_solo_3_2_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act1arkhub/level_act1arkhub_solo_3_3/level_act1arkhub_solo_3_3_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act1arkhub_solo_3_3_lighting_settings",
+      "path": "dyn/scenes/activities/act1arkhub/level_act1arkhub_solo_3_3/level_act1arkhub_solo_3_3_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act1arkhub/level_act1arkhub_solo_3_4/level_act1arkhub_solo_3_4_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act1arkhub_solo_3_4_lighting_settings",
+      "path": "dyn/scenes/activities/act1arkhub/level_act1arkhub_solo_3_4/level_act1arkhub_solo_3_4_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act1arkhub/level_act1arkhub_solo_3_5/level_act1arkhub_solo_3_5_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act1arkhub_solo_3_5_lighting_settings",
+      "path": "dyn/scenes/activities/act1arkhub/level_act1arkhub_solo_3_5/level_act1arkhub_solo_3_5_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act1arkhub/level_act1arkhub_solo_3_6/level_act1arkhub_solo_3_6_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act1arkhub_solo_3_6_lighting_settings",
+      "path": "dyn/scenes/activities/act1arkhub/level_act1arkhub_solo_3_6/level_act1arkhub_solo_3_6_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_01/level_act53side_01",
+      "bundle": "scenes/activities/act53side/level_act53side_01/level_act53side_01.ab",
+      "asset": "level_act53side_01",
+      "path": "dyn/scenes/activities/act53side/level_act53side_01/level_act53side_01.unity"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_01/level_act53side_01/lightingdata",
+      "bundle": "scenes/activities/act53side/level_act53side_01/level_act53side_01/lightingdata.ab",
+      "asset": "lightingdata",
+      "path": "dyn/scenes/activities/act53side/level_act53side_01/level_act53side_01/lightingdata.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_01/level_act53side_01/lightmap-0_comp_light",
+      "bundle": "scenes/activities/act53side/level_act53side_01/level_act53side_01/lightingdata.ab",
+      "asset": "lightmap-0_comp_light",
+      "path": "dyn/scenes/activities/act53side/level_act53side_01/level_act53side_01/lightmap-0_comp_light.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_01/level_act53side_01/lightmap-0_comp_shadowmask",
+      "bundle": "scenes/activities/act53side/level_act53side_01/level_act53side_01/lightingdata.ab",
+      "asset": "lightmap-0_comp_shadowmask",
+      "path": "dyn/scenes/activities/act53side/level_act53side_01/level_act53side_01/lightmap-0_comp_shadowmask.png"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_01/level_act53side_01/reflectionprobe-0",
+      "bundle": "scenes/activities/act53side/level_act53side_01/level_act53side_01/lightingdata.ab",
+      "asset": "reflectionprobe-0",
+      "path": "dyn/scenes/activities/act53side/level_act53side_01/level_act53side_01/reflectionprobe-0.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_01/level_act53side_01/reflectionprobe-1",
+      "bundle": "scenes/activities/act53side/level_act53side_01/level_act53side_01/lightingdata.ab",
+      "asset": "reflectionprobe-1",
+      "path": "dyn/scenes/activities/act53side/level_act53side_01/level_act53side_01/reflectionprobe-1.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_01/level_act53side_01_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act53side_01_lighting_settings",
+      "path": "dyn/scenes/activities/act53side/level_act53side_01/level_act53side_01_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_02/level_act53side_02",
+      "bundle": "scenes/activities/act53side/level_act53side_02/level_act53side_02.ab",
+      "asset": "level_act53side_02",
+      "path": "dyn/scenes/activities/act53side/level_act53side_02/level_act53side_02.unity"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_02/level_act53side_02/lightingdata",
+      "bundle": "scenes/activities/act53side/level_act53side_02/level_act53side_02/lightingdata.ab",
+      "asset": "lightingdata",
+      "path": "dyn/scenes/activities/act53side/level_act53side_02/level_act53side_02/lightingdata.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_02/level_act53side_02/lightmap-0_comp_light",
+      "bundle": "scenes/activities/act53side/level_act53side_02/level_act53side_02/lightingdata.ab",
+      "asset": "lightmap-0_comp_light",
+      "path": "dyn/scenes/activities/act53side/level_act53side_02/level_act53side_02/lightmap-0_comp_light.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_02/level_act53side_02/lightmap-0_comp_shadowmask",
+      "bundle": "scenes/activities/act53side/level_act53side_02/level_act53side_02/lightingdata.ab",
+      "asset": "lightmap-0_comp_shadowmask",
+      "path": "dyn/scenes/activities/act53side/level_act53side_02/level_act53side_02/lightmap-0_comp_shadowmask.png"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_02/level_act53side_02/reflectionprobe-0",
+      "bundle": "scenes/activities/act53side/level_act53side_02/level_act53side_02/lightingdata.ab",
+      "asset": "reflectionprobe-0",
+      "path": "dyn/scenes/activities/act53side/level_act53side_02/level_act53side_02/reflectionprobe-0.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_02/level_act53side_02/reflectionprobe-1",
+      "bundle": "scenes/activities/act53side/level_act53side_02/level_act53side_02/lightingdata.ab",
+      "asset": "reflectionprobe-1",
+      "path": "dyn/scenes/activities/act53side/level_act53side_02/level_act53side_02/reflectionprobe-1.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_02/level_act53side_02_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act53side_02_lighting_settings",
+      "path": "dyn/scenes/activities/act53side/level_act53side_02/level_act53side_02_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_03/level_act53side_03",
+      "bundle": "scenes/activities/act53side/level_act53side_03/level_act53side_03.ab",
+      "asset": "level_act53side_03",
+      "path": "dyn/scenes/activities/act53side/level_act53side_03/level_act53side_03.unity"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_03/level_act53side_03/lightingdata",
+      "bundle": "scenes/activities/act53side/level_act53side_03/level_act53side_03/lightingdata.ab",
+      "asset": "lightingdata",
+      "path": "dyn/scenes/activities/act53side/level_act53side_03/level_act53side_03/lightingdata.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_03/level_act53side_03/lightmap-0_comp_light",
+      "bundle": "scenes/activities/act53side/level_act53side_03/level_act53side_03/lightingdata.ab",
+      "asset": "lightmap-0_comp_light",
+      "path": "dyn/scenes/activities/act53side/level_act53side_03/level_act53side_03/lightmap-0_comp_light.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_03/level_act53side_03/lightmap-0_comp_shadowmask",
+      "bundle": "scenes/activities/act53side/level_act53side_03/level_act53side_03/lightingdata.ab",
+      "asset": "lightmap-0_comp_shadowmask",
+      "path": "dyn/scenes/activities/act53side/level_act53side_03/level_act53side_03/lightmap-0_comp_shadowmask.png"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_03/level_act53side_03/reflectionprobe-0",
+      "bundle": "scenes/activities/act53side/level_act53side_03/level_act53side_03/lightingdata.ab",
+      "asset": "reflectionprobe-0",
+      "path": "dyn/scenes/activities/act53side/level_act53side_03/level_act53side_03/reflectionprobe-0.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_03/level_act53side_03/reflectionprobe-1",
+      "bundle": "scenes/activities/act53side/level_act53side_03/level_act53side_03/lightingdata.ab",
+      "asset": "reflectionprobe-1",
+      "path": "dyn/scenes/activities/act53side/level_act53side_03/level_act53side_03/reflectionprobe-1.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_03/level_act53side_03_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act53side_03_lighting_settings",
+      "path": "dyn/scenes/activities/act53side/level_act53side_03/level_act53side_03_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_04/level_act53side_04",
+      "bundle": "scenes/activities/act53side/level_act53side_04/level_act53side_04.ab",
+      "asset": "level_act53side_04",
+      "path": "dyn/scenes/activities/act53side/level_act53side_04/level_act53side_04.unity"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_04/level_act53side_04/lightingdata",
+      "bundle": "scenes/activities/act53side/level_act53side_04/level_act53side_04/lightingdata.ab",
+      "asset": "lightingdata",
+      "path": "dyn/scenes/activities/act53side/level_act53side_04/level_act53side_04/lightingdata.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_04/level_act53side_04/lightmap-0_comp_light",
+      "bundle": "scenes/activities/act53side/level_act53side_04/level_act53side_04/lightingdata.ab",
+      "asset": "lightmap-0_comp_light",
+      "path": "dyn/scenes/activities/act53side/level_act53side_04/level_act53side_04/lightmap-0_comp_light.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_04/level_act53side_04/lightmap-0_comp_shadowmask",
+      "bundle": "scenes/activities/act53side/level_act53side_04/level_act53side_04/lightingdata.ab",
+      "asset": "lightmap-0_comp_shadowmask",
+      "path": "dyn/scenes/activities/act53side/level_act53side_04/level_act53side_04/lightmap-0_comp_shadowmask.png"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_04/level_act53side_04/reflectionprobe-0",
+      "bundle": "scenes/activities/act53side/level_act53side_04/level_act53side_04/lightingdata.ab",
+      "asset": "reflectionprobe-0",
+      "path": "dyn/scenes/activities/act53side/level_act53side_04/level_act53side_04/reflectionprobe-0.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_04/level_act53side_04/reflectionprobe-1",
+      "bundle": "scenes/activities/act53side/level_act53side_04/level_act53side_04/lightingdata.ab",
+      "asset": "reflectionprobe-1",
+      "path": "dyn/scenes/activities/act53side/level_act53side_04/level_act53side_04/reflectionprobe-1.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_04/level_act53side_04_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act53side_04_lighting_settings",
+      "path": "dyn/scenes/activities/act53side/level_act53side_04/level_act53side_04_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_05/level_act53side_05",
+      "bundle": "scenes/activities/act53side/level_act53side_05/level_act53side_05.ab",
+      "asset": "level_act53side_05",
+      "path": "dyn/scenes/activities/act53side/level_act53side_05/level_act53side_05.unity"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_05/level_act53side_05/lightingdata",
+      "bundle": "scenes/activities/act53side/level_act53side_05/level_act53side_05/lightingdata.ab",
+      "asset": "lightingdata",
+      "path": "dyn/scenes/activities/act53side/level_act53side_05/level_act53side_05/lightingdata.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_05/level_act53side_05/lightmap-0_comp_light",
+      "bundle": "scenes/activities/act53side/level_act53side_05/level_act53side_05/lightingdata.ab",
+      "asset": "lightmap-0_comp_light",
+      "path": "dyn/scenes/activities/act53side/level_act53side_05/level_act53side_05/lightmap-0_comp_light.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_05/level_act53side_05/lightmap-0_comp_shadowmask",
+      "bundle": "scenes/activities/act53side/level_act53side_05/level_act53side_05/lightingdata.ab",
+      "asset": "lightmap-0_comp_shadowmask",
+      "path": "dyn/scenes/activities/act53side/level_act53side_05/level_act53side_05/lightmap-0_comp_shadowmask.png"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_05/level_act53side_05/reflectionprobe-0",
+      "bundle": "scenes/activities/act53side/level_act53side_05/level_act53side_05/lightingdata.ab",
+      "asset": "reflectionprobe-0",
+      "path": "dyn/scenes/activities/act53side/level_act53side_05/level_act53side_05/reflectionprobe-0.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_05/level_act53side_05/reflectionprobe-1",
+      "bundle": "scenes/activities/act53side/level_act53side_05/level_act53side_05/lightingdata.ab",
+      "asset": "reflectionprobe-1",
+      "path": "dyn/scenes/activities/act53side/level_act53side_05/level_act53side_05/reflectionprobe-1.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_05/level_act53side_05_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act53side_05_lighting_settings",
+      "path": "dyn/scenes/activities/act53side/level_act53side_05/level_act53side_05_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_06/level_act53side_06",
+      "bundle": "scenes/activities/act53side/level_act53side_06/level_act53side_06.ab",
+      "asset": "level_act53side_06",
+      "path": "dyn/scenes/activities/act53side/level_act53side_06/level_act53side_06.unity"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_06/level_act53side_06/lightingdata",
+      "bundle": "scenes/activities/act53side/level_act53side_06/level_act53side_06/lightingdata.ab",
+      "asset": "lightingdata",
+      "path": "dyn/scenes/activities/act53side/level_act53side_06/level_act53side_06/lightingdata.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_06/level_act53side_06/lightmap-0_comp_light",
+      "bundle": "scenes/activities/act53side/level_act53side_06/level_act53side_06/lightingdata.ab",
+      "asset": "lightmap-0_comp_light",
+      "path": "dyn/scenes/activities/act53side/level_act53side_06/level_act53side_06/lightmap-0_comp_light.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_06/level_act53side_06/lightmap-0_comp_shadowmask",
+      "bundle": "scenes/activities/act53side/level_act53side_06/level_act53side_06/lightingdata.ab",
+      "asset": "lightmap-0_comp_shadowmask",
+      "path": "dyn/scenes/activities/act53side/level_act53side_06/level_act53side_06/lightmap-0_comp_shadowmask.png"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_06/level_act53side_06/reflectionprobe-0",
+      "bundle": "scenes/activities/act53side/level_act53side_06/level_act53side_06/lightingdata.ab",
+      "asset": "reflectionprobe-0",
+      "path": "dyn/scenes/activities/act53side/level_act53side_06/level_act53side_06/reflectionprobe-0.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_06/level_act53side_06/reflectionprobe-1",
+      "bundle": "scenes/activities/act53side/level_act53side_06/level_act53side_06/lightingdata.ab",
+      "asset": "reflectionprobe-1",
+      "path": "dyn/scenes/activities/act53side/level_act53side_06/level_act53side_06/reflectionprobe-1.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_06/level_act53side_06_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act53side_06_lighting_settings",
+      "path": "dyn/scenes/activities/act53side/level_act53side_06/level_act53side_06_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_07/level_act53side_07",
+      "bundle": "scenes/activities/act53side/level_act53side_07/level_act53side_07.ab",
+      "asset": "level_act53side_07",
+      "path": "dyn/scenes/activities/act53side/level_act53side_07/level_act53side_07.unity"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_07/level_act53side_07/lightingdata",
+      "bundle": "scenes/activities/act53side/level_act53side_07/level_act53side_07/lightingdata.ab",
+      "asset": "lightingdata",
+      "path": "dyn/scenes/activities/act53side/level_act53side_07/level_act53side_07/lightingdata.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_07/level_act53side_07/lightmap-0_comp_light",
+      "bundle": "scenes/activities/act53side/level_act53side_07/level_act53side_07/lightingdata.ab",
+      "asset": "lightmap-0_comp_light",
+      "path": "dyn/scenes/activities/act53side/level_act53side_07/level_act53side_07/lightmap-0_comp_light.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_07/level_act53side_07/lightmap-0_comp_shadowmask",
+      "bundle": "scenes/activities/act53side/level_act53side_07/level_act53side_07/lightingdata.ab",
+      "asset": "lightmap-0_comp_shadowmask",
+      "path": "dyn/scenes/activities/act53side/level_act53side_07/level_act53side_07/lightmap-0_comp_shadowmask.png"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_07/level_act53side_07/reflectionprobe-0",
+      "bundle": "scenes/activities/act53side/level_act53side_07/level_act53side_07/lightingdata.ab",
+      "asset": "reflectionprobe-0",
+      "path": "dyn/scenes/activities/act53side/level_act53side_07/level_act53side_07/reflectionprobe-0.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_07/level_act53side_07/reflectionprobe-1",
+      "bundle": "scenes/activities/act53side/level_act53side_07/level_act53side_07/lightingdata.ab",
+      "asset": "reflectionprobe-1",
+      "path": "dyn/scenes/activities/act53side/level_act53side_07/level_act53side_07/reflectionprobe-1.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_07/level_act53side_07_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act53side_07_lighting_settings",
+      "path": "dyn/scenes/activities/act53side/level_act53side_07/level_act53side_07_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_08/level_act53side_08",
+      "bundle": "scenes/activities/act53side/level_act53side_08/level_act53side_08.ab",
+      "asset": "level_act53side_08",
+      "path": "dyn/scenes/activities/act53side/level_act53side_08/level_act53side_08.unity"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_08/level_act53side_08/lightingdata",
+      "bundle": "scenes/activities/act53side/level_act53side_08/level_act53side_08/lightingdata.ab",
+      "asset": "lightingdata",
+      "path": "dyn/scenes/activities/act53side/level_act53side_08/level_act53side_08/lightingdata.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_08/level_act53side_08/lightmap-0_comp_light",
+      "bundle": "scenes/activities/act53side/level_act53side_08/level_act53side_08/lightingdata.ab",
+      "asset": "lightmap-0_comp_light",
+      "path": "dyn/scenes/activities/act53side/level_act53side_08/level_act53side_08/lightmap-0_comp_light.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_08/level_act53side_08/lightmap-0_comp_shadowmask",
+      "bundle": "scenes/activities/act53side/level_act53side_08/level_act53side_08/lightingdata.ab",
+      "asset": "lightmap-0_comp_shadowmask",
+      "path": "dyn/scenes/activities/act53side/level_act53side_08/level_act53side_08/lightmap-0_comp_shadowmask.png"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_08/level_act53side_08/reflectionprobe-0",
+      "bundle": "scenes/activities/act53side/level_act53side_08/level_act53side_08/lightingdata.ab",
+      "asset": "reflectionprobe-0",
+      "path": "dyn/scenes/activities/act53side/level_act53side_08/level_act53side_08/reflectionprobe-0.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_08/level_act53side_08/reflectionprobe-1",
+      "bundle": "scenes/activities/act53side/level_act53side_08/level_act53side_08/lightingdata.ab",
+      "asset": "reflectionprobe-1",
+      "path": "dyn/scenes/activities/act53side/level_act53side_08/level_act53side_08/reflectionprobe-1.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_08/level_act53side_08_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act53side_08_lighting_settings",
+      "path": "dyn/scenes/activities/act53side/level_act53side_08/level_act53side_08_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_09/level_act53side_09",
+      "bundle": "scenes/activities/act53side/level_act53side_09/level_act53side_09.ab",
+      "asset": "level_act53side_09",
+      "path": "dyn/scenes/activities/act53side/level_act53side_09/level_act53side_09.unity"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_09/level_act53side_09/lightingdata",
+      "bundle": "scenes/activities/act53side/level_act53side_09/level_act53side_09/lightingdata.ab",
+      "asset": "lightingdata",
+      "path": "dyn/scenes/activities/act53side/level_act53side_09/level_act53side_09/lightingdata.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_09/level_act53side_09/lightmap-0_comp_light",
+      "bundle": "scenes/activities/act53side/level_act53side_09/level_act53side_09/lightingdata.ab",
+      "asset": "lightmap-0_comp_light",
+      "path": "dyn/scenes/activities/act53side/level_act53side_09/level_act53side_09/lightmap-0_comp_light.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_09/level_act53side_09/lightmap-0_comp_shadowmask",
+      "bundle": "scenes/activities/act53side/level_act53side_09/level_act53side_09/lightingdata.ab",
+      "asset": "lightmap-0_comp_shadowmask",
+      "path": "dyn/scenes/activities/act53side/level_act53side_09/level_act53side_09/lightmap-0_comp_shadowmask.png"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_09/level_act53side_09/reflectionprobe-0",
+      "bundle": "scenes/activities/act53side/level_act53side_09/level_act53side_09/lightingdata.ab",
+      "asset": "reflectionprobe-0",
+      "path": "dyn/scenes/activities/act53side/level_act53side_09/level_act53side_09/reflectionprobe-0.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_09/level_act53side_09/reflectionprobe-1",
+      "bundle": "scenes/activities/act53side/level_act53side_09/level_act53side_09/lightingdata.ab",
+      "asset": "reflectionprobe-1",
+      "path": "dyn/scenes/activities/act53side/level_act53side_09/level_act53side_09/reflectionprobe-1.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_09/level_act53side_09_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act53side_09_lighting_settings",
+      "path": "dyn/scenes/activities/act53side/level_act53side_09/level_act53side_09_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex01/level_act53side_ex01",
+      "bundle": "scenes/activities/act53side/level_act53side_ex01/level_act53side_ex01.ab",
+      "asset": "level_act53side_ex01",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex01/level_act53side_ex01.unity"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex01/level_act53side_ex01/lightingdata",
+      "bundle": "scenes/activities/act53side/level_act53side_ex01/level_act53side_ex01/lightingdata.ab",
+      "asset": "lightingdata",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex01/level_act53side_ex01/lightingdata.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex01/level_act53side_ex01/lightmap-0_comp_light",
+      "bundle": "scenes/activities/act53side/level_act53side_ex01/level_act53side_ex01/lightingdata.ab",
+      "asset": "lightmap-0_comp_light",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex01/level_act53side_ex01/lightmap-0_comp_light.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex01/level_act53side_ex01/lightmap-0_comp_shadowmask",
+      "bundle": "scenes/activities/act53side/level_act53side_ex01/level_act53side_ex01/lightingdata.ab",
+      "asset": "lightmap-0_comp_shadowmask",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex01/level_act53side_ex01/lightmap-0_comp_shadowmask.png"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex01/level_act53side_ex01/reflectionprobe-0",
+      "bundle": "scenes/activities/act53side/level_act53side_ex01/level_act53side_ex01/lightingdata.ab",
+      "asset": "reflectionprobe-0",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex01/level_act53side_ex01/reflectionprobe-0.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex01/level_act53side_ex01/reflectionprobe-1",
+      "bundle": "scenes/activities/act53side/level_act53side_ex01/level_act53side_ex01/lightingdata.ab",
+      "asset": "reflectionprobe-1",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex01/level_act53side_ex01/reflectionprobe-1.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex01/level_act53side_ex01_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act53side_ex01_lighting_settings",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex01/level_act53side_ex01_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex02/level_act53side_ex02",
+      "bundle": "scenes/activities/act53side/level_act53side_ex02/level_act53side_ex02.ab",
+      "asset": "level_act53side_ex02",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex02/level_act53side_ex02.unity"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex02/level_act53side_ex02/lightingdata",
+      "bundle": "scenes/activities/act53side/level_act53side_ex02/level_act53side_ex02/lightingdata.ab",
+      "asset": "lightingdata",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex02/level_act53side_ex02/lightingdata.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex02/level_act53side_ex02/lightmap-0_comp_light",
+      "bundle": "scenes/activities/act53side/level_act53side_ex02/level_act53side_ex02/lightingdata.ab",
+      "asset": "lightmap-0_comp_light",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex02/level_act53side_ex02/lightmap-0_comp_light.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex02/level_act53side_ex02/lightmap-0_comp_shadowmask",
+      "bundle": "scenes/activities/act53side/level_act53side_ex02/level_act53side_ex02/lightingdata.ab",
+      "asset": "lightmap-0_comp_shadowmask",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex02/level_act53side_ex02/lightmap-0_comp_shadowmask.png"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex02/level_act53side_ex02/reflectionprobe-0",
+      "bundle": "scenes/activities/act53side/level_act53side_ex02/level_act53side_ex02/lightingdata.ab",
+      "asset": "reflectionprobe-0",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex02/level_act53side_ex02/reflectionprobe-0.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex02/level_act53side_ex02/reflectionprobe-1",
+      "bundle": "scenes/activities/act53side/level_act53side_ex02/level_act53side_ex02/lightingdata.ab",
+      "asset": "reflectionprobe-1",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex02/level_act53side_ex02/reflectionprobe-1.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex02/level_act53side_ex02_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act53side_ex02_lighting_settings",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex02/level_act53side_ex02_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex03/level_act53side_ex03",
+      "bundle": "scenes/activities/act53side/level_act53side_ex03/level_act53side_ex03.ab",
+      "asset": "level_act53side_ex03",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex03/level_act53side_ex03.unity"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex03/level_act53side_ex03/lightingdata",
+      "bundle": "scenes/activities/act53side/level_act53side_ex03/level_act53side_ex03/lightingdata.ab",
+      "asset": "lightingdata",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex03/level_act53side_ex03/lightingdata.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex03/level_act53side_ex03/lightmap-0_comp_light",
+      "bundle": "scenes/activities/act53side/level_act53side_ex03/level_act53side_ex03/lightingdata.ab",
+      "asset": "lightmap-0_comp_light",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex03/level_act53side_ex03/lightmap-0_comp_light.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex03/level_act53side_ex03/lightmap-0_comp_shadowmask",
+      "bundle": "scenes/activities/act53side/level_act53side_ex03/level_act53side_ex03/lightingdata.ab",
+      "asset": "lightmap-0_comp_shadowmask",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex03/level_act53side_ex03/lightmap-0_comp_shadowmask.png"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex03/level_act53side_ex03/reflectionprobe-0",
+      "bundle": "scenes/activities/act53side/level_act53side_ex03/level_act53side_ex03/lightingdata.ab",
+      "asset": "reflectionprobe-0",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex03/level_act53side_ex03/reflectionprobe-0.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex03/level_act53side_ex03/reflectionprobe-1",
+      "bundle": "scenes/activities/act53side/level_act53side_ex03/level_act53side_ex03/lightingdata.ab",
+      "asset": "reflectionprobe-1",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex03/level_act53side_ex03/reflectionprobe-1.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex03/level_act53side_ex03_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act53side_ex03_lighting_settings",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex03/level_act53side_ex03_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex04/level_act53side_ex04",
+      "bundle": "scenes/activities/act53side/level_act53side_ex04/level_act53side_ex04.ab",
+      "asset": "level_act53side_ex04",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex04/level_act53side_ex04.unity"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex04/level_act53side_ex04/lightingdata",
+      "bundle": "scenes/activities/act53side/level_act53side_ex04/level_act53side_ex04/lightingdata.ab",
+      "asset": "lightingdata",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex04/level_act53side_ex04/lightingdata.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex04/level_act53side_ex04/lightmap-0_comp_light",
+      "bundle": "scenes/activities/act53side/level_act53side_ex04/level_act53side_ex04/lightingdata.ab",
+      "asset": "lightmap-0_comp_light",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex04/level_act53side_ex04/lightmap-0_comp_light.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex04/level_act53side_ex04/lightmap-0_comp_shadowmask",
+      "bundle": "scenes/activities/act53side/level_act53side_ex04/level_act53side_ex04/lightingdata.ab",
+      "asset": "lightmap-0_comp_shadowmask",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex04/level_act53side_ex04/lightmap-0_comp_shadowmask.png"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex04/level_act53side_ex04/reflectionprobe-0",
+      "bundle": "scenes/activities/act53side/level_act53side_ex04/level_act53side_ex04/lightingdata.ab",
+      "asset": "reflectionprobe-0",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex04/level_act53side_ex04/reflectionprobe-0.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex04/level_act53side_ex04/reflectionprobe-1",
+      "bundle": "scenes/activities/act53side/level_act53side_ex04/level_act53side_ex04/lightingdata.ab",
+      "asset": "reflectionprobe-1",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex04/level_act53side_ex04/reflectionprobe-1.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex04/level_act53side_ex04_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act53side_ex04_lighting_settings",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex04/level_act53side_ex04_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex05/level_act53side_ex05",
+      "bundle": "scenes/activities/act53side/level_act53side_ex05/level_act53side_ex05.ab",
+      "asset": "level_act53side_ex05",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex05/level_act53side_ex05.unity"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex05/level_act53side_ex05/lightingdata",
+      "bundle": "scenes/activities/act53side/level_act53side_ex05/level_act53side_ex05/lightingdata.ab",
+      "asset": "lightingdata",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex05/level_act53side_ex05/lightingdata.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex05/level_act53side_ex05/lightmap-0_comp_light",
+      "bundle": "scenes/activities/act53side/level_act53side_ex05/level_act53side_ex05/lightingdata.ab",
+      "asset": "lightmap-0_comp_light",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex05/level_act53side_ex05/lightmap-0_comp_light.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex05/level_act53side_ex05/lightmap-0_comp_shadowmask",
+      "bundle": "scenes/activities/act53side/level_act53side_ex05/level_act53side_ex05/lightingdata.ab",
+      "asset": "lightmap-0_comp_shadowmask",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex05/level_act53side_ex05/lightmap-0_comp_shadowmask.png"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex05/level_act53side_ex05/reflectionprobe-0",
+      "bundle": "scenes/activities/act53side/level_act53side_ex05/level_act53side_ex05/lightingdata.ab",
+      "asset": "reflectionprobe-0",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex05/level_act53side_ex05/reflectionprobe-0.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex05/level_act53side_ex05/reflectionprobe-1",
+      "bundle": "scenes/activities/act53side/level_act53side_ex05/level_act53side_ex05/lightingdata.ab",
+      "asset": "reflectionprobe-1",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex05/level_act53side_ex05/reflectionprobe-1.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex05/level_act53side_ex05_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act53side_ex05_lighting_settings",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex05/level_act53side_ex05_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex06/level_act53side_ex06",
+      "bundle": "scenes/activities/act53side/level_act53side_ex06/level_act53side_ex06.ab",
+      "asset": "level_act53side_ex06",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex06/level_act53side_ex06.unity"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex06/level_act53side_ex06/lightingdata",
+      "bundle": "scenes/activities/act53side/level_act53side_ex06/level_act53side_ex06/lightingdata.ab",
+      "asset": "lightingdata",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex06/level_act53side_ex06/lightingdata.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex06/level_act53side_ex06/lightmap-0_comp_light",
+      "bundle": "scenes/activities/act53side/level_act53side_ex06/level_act53side_ex06/lightingdata.ab",
+      "asset": "lightmap-0_comp_light",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex06/level_act53side_ex06/lightmap-0_comp_light.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex06/level_act53side_ex06/lightmap-0_comp_shadowmask",
+      "bundle": "scenes/activities/act53side/level_act53side_ex06/level_act53side_ex06/lightingdata.ab",
+      "asset": "lightmap-0_comp_shadowmask",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex06/level_act53side_ex06/lightmap-0_comp_shadowmask.png"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex06/level_act53side_ex06/reflectionprobe-0",
+      "bundle": "scenes/activities/act53side/level_act53side_ex06/level_act53side_ex06/lightingdata.ab",
+      "asset": "reflectionprobe-0",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex06/level_act53side_ex06/reflectionprobe-0.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex06/level_act53side_ex06/reflectionprobe-1",
+      "bundle": "scenes/activities/act53side/level_act53side_ex06/level_act53side_ex06/lightingdata.ab",
+      "asset": "reflectionprobe-1",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex06/level_act53side_ex06/reflectionprobe-1.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex06/level_act53side_ex06_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act53side_ex06_lighting_settings",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex06/level_act53side_ex06_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex07/level_act53side_ex07",
+      "bundle": "scenes/activities/act53side/level_act53side_ex07/level_act53side_ex07.ab",
+      "asset": "level_act53side_ex07",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex07/level_act53side_ex07.unity"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex07/level_act53side_ex07/lightingdata",
+      "bundle": "scenes/activities/act53side/level_act53side_ex07/level_act53side_ex07/lightingdata.ab",
+      "asset": "lightingdata",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex07/level_act53side_ex07/lightingdata.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex07/level_act53side_ex07/lightmap-0_comp_light",
+      "bundle": "scenes/activities/act53side/level_act53side_ex07/level_act53side_ex07/lightingdata.ab",
+      "asset": "lightmap-0_comp_light",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex07/level_act53side_ex07/lightmap-0_comp_light.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex07/level_act53side_ex07/lightmap-0_comp_shadowmask",
+      "bundle": "scenes/activities/act53side/level_act53side_ex07/level_act53side_ex07/lightingdata.ab",
+      "asset": "lightmap-0_comp_shadowmask",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex07/level_act53side_ex07/lightmap-0_comp_shadowmask.png"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex07/level_act53side_ex07/reflectionprobe-0",
+      "bundle": "scenes/activities/act53side/level_act53side_ex07/level_act53side_ex07/lightingdata.ab",
+      "asset": "reflectionprobe-0",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex07/level_act53side_ex07/reflectionprobe-0.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex07/level_act53side_ex07/reflectionprobe-1",
+      "bundle": "scenes/activities/act53side/level_act53side_ex07/level_act53side_ex07/lightingdata.ab",
+      "asset": "reflectionprobe-1",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex07/level_act53side_ex07/reflectionprobe-1.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex07/level_act53side_ex07_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act53side_ex07_lighting_settings",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex07/level_act53side_ex07_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex08/level_act53side_ex08",
+      "bundle": "scenes/activities/act53side/level_act53side_ex08/level_act53side_ex08.ab",
+      "asset": "level_act53side_ex08",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex08/level_act53side_ex08.unity"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex08/level_act53side_ex08/lightingdata",
+      "bundle": "scenes/activities/act53side/level_act53side_ex08/level_act53side_ex08/lightingdata.ab",
+      "asset": "lightingdata",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex08/level_act53side_ex08/lightingdata.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex08/level_act53side_ex08/lightmap-0_comp_light",
+      "bundle": "scenes/activities/act53side/level_act53side_ex08/level_act53side_ex08/lightingdata.ab",
+      "asset": "lightmap-0_comp_light",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex08/level_act53side_ex08/lightmap-0_comp_light.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex08/level_act53side_ex08/lightmap-0_comp_shadowmask",
+      "bundle": "scenes/activities/act53side/level_act53side_ex08/level_act53side_ex08/lightingdata.ab",
+      "asset": "lightmap-0_comp_shadowmask",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex08/level_act53side_ex08/lightmap-0_comp_shadowmask.png"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex08/level_act53side_ex08/reflectionprobe-0",
+      "bundle": "scenes/activities/act53side/level_act53side_ex08/level_act53side_ex08/lightingdata.ab",
+      "asset": "reflectionprobe-0",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex08/level_act53side_ex08/reflectionprobe-0.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex08/level_act53side_ex08/reflectionprobe-1",
+      "bundle": "scenes/activities/act53side/level_act53side_ex08/level_act53side_ex08/lightingdata.ab",
+      "asset": "reflectionprobe-1",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex08/level_act53side_ex08/reflectionprobe-1.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_ex08/level_act53side_ex08_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act53side_ex08_lighting_settings",
+      "path": "dyn/scenes/activities/act53side/level_act53side_ex08/level_act53side_ex08_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_mo01/level_act53side_mo01",
+      "bundle": "scenes/activities/act53side/level_act53side_mo01/level_act53side_mo01.ab",
+      "asset": "level_act53side_mo01",
+      "path": "dyn/scenes/activities/act53side/level_act53side_mo01/level_act53side_mo01.unity"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_mo01/level_act53side_mo01/lightingdata",
+      "bundle": "scenes/activities/act53side/level_act53side_mo01/level_act53side_mo01/lightingdata.ab",
+      "asset": "lightingdata",
+      "path": "dyn/scenes/activities/act53side/level_act53side_mo01/level_act53side_mo01/lightingdata.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_mo01/level_act53side_mo01/lightmap-0_comp_light",
+      "bundle": "scenes/activities/act53side/level_act53side_mo01/level_act53side_mo01/lightingdata.ab",
+      "asset": "lightmap-0_comp_light",
+      "path": "dyn/scenes/activities/act53side/level_act53side_mo01/level_act53side_mo01/lightmap-0_comp_light.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_mo01/level_act53side_mo01/lightmap-0_comp_shadowmask",
+      "bundle": "scenes/activities/act53side/level_act53side_mo01/level_act53side_mo01/lightingdata.ab",
+      "asset": "lightmap-0_comp_shadowmask",
+      "path": "dyn/scenes/activities/act53side/level_act53side_mo01/level_act53side_mo01/lightmap-0_comp_shadowmask.png"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_mo01/level_act53side_mo01/reflectionprobe-0",
+      "bundle": "scenes/activities/act53side/level_act53side_mo01/level_act53side_mo01/lightingdata.ab",
+      "asset": "reflectionprobe-0",
+      "path": "dyn/scenes/activities/act53side/level_act53side_mo01/level_act53side_mo01/reflectionprobe-0.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_mo01/level_act53side_mo01/reflectionprobe-1",
+      "bundle": "scenes/activities/act53side/level_act53side_mo01/level_act53side_mo01/lightingdata.ab",
+      "asset": "reflectionprobe-1",
+      "path": "dyn/scenes/activities/act53side/level_act53side_mo01/level_act53side_mo01/reflectionprobe-1.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_mo01/level_act53side_mo01_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act53side_mo01_lighting_settings",
+      "path": "dyn/scenes/activities/act53side/level_act53side_mo01/level_act53side_mo01_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sp01/level_act53side_sp01",
+      "bundle": "scenes/activities/act53side/level_act53side_sp01/level_act53side_sp01.ab",
+      "asset": "level_act53side_sp01",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sp01/level_act53side_sp01.unity"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sp01/level_act53side_sp01/lightingdata",
+      "bundle": "scenes/activities/act53side/level_act53side_sp01/level_act53side_sp01/lightingdata.ab",
+      "asset": "lightingdata",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sp01/level_act53side_sp01/lightingdata.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sp01/level_act53side_sp01/lightmap-0_comp_light",
+      "bundle": "scenes/activities/act53side/level_act53side_sp01/level_act53side_sp01/lightingdata.ab",
+      "asset": "lightmap-0_comp_light",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sp01/level_act53side_sp01/lightmap-0_comp_light.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sp01/level_act53side_sp01/lightmap-0_comp_shadowmask",
+      "bundle": "scenes/activities/act53side/level_act53side_sp01/level_act53side_sp01/lightingdata.ab",
+      "asset": "lightmap-0_comp_shadowmask",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sp01/level_act53side_sp01/lightmap-0_comp_shadowmask.png"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sp01/level_act53side_sp01/reflectionprobe-0",
+      "bundle": "scenes/activities/act53side/level_act53side_sp01/level_act53side_sp01/lightingdata.ab",
+      "asset": "reflectionprobe-0",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sp01/level_act53side_sp01/reflectionprobe-0.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sp01/level_act53side_sp01/reflectionprobe-1",
+      "bundle": "scenes/activities/act53side/level_act53side_sp01/level_act53side_sp01/lightingdata.ab",
+      "asset": "reflectionprobe-1",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sp01/level_act53side_sp01/reflectionprobe-1.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sp01/level_act53side_sp01_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act53side_sp01_lighting_settings",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sp01/level_act53side_sp01_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sp02/level_act53side_sp02",
+      "bundle": "scenes/activities/act53side/level_act53side_sp02/level_act53side_sp02.ab",
+      "asset": "level_act53side_sp02",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sp02/level_act53side_sp02.unity"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sp02/level_act53side_sp02/lightingdata",
+      "bundle": "scenes/activities/act53side/level_act53side_sp02/level_act53side_sp02/lightingdata.ab",
+      "asset": "lightingdata",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sp02/level_act53side_sp02/lightingdata.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sp02/level_act53side_sp02/lightmap-0_comp_light",
+      "bundle": "scenes/activities/act53side/level_act53side_sp02/level_act53side_sp02/lightingdata.ab",
+      "asset": "lightmap-0_comp_light",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sp02/level_act53side_sp02/lightmap-0_comp_light.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sp02/level_act53side_sp02/lightmap-0_comp_shadowmask",
+      "bundle": "scenes/activities/act53side/level_act53side_sp02/level_act53side_sp02/lightingdata.ab",
+      "asset": "lightmap-0_comp_shadowmask",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sp02/level_act53side_sp02/lightmap-0_comp_shadowmask.png"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sp02/level_act53side_sp02/reflectionprobe-0",
+      "bundle": "scenes/activities/act53side/level_act53side_sp02/level_act53side_sp02/lightingdata.ab",
+      "asset": "reflectionprobe-0",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sp02/level_act53side_sp02/reflectionprobe-0.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sp02/level_act53side_sp02/reflectionprobe-1",
+      "bundle": "scenes/activities/act53side/level_act53side_sp02/level_act53side_sp02/lightingdata.ab",
+      "asset": "reflectionprobe-1",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sp02/level_act53side_sp02/reflectionprobe-1.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sp02/level_act53side_sp02_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act53side_sp02_lighting_settings",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sp02/level_act53side_sp02_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sub-1-1/level_act53side_sub-1-1",
+      "bundle": "scenes/activities/act53side/level_act53side_sub-1-1/level_act53side_sub-1-1.ab",
+      "asset": "level_act53side_sub-1-1",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sub-1-1/level_act53side_sub-1-1.unity"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sub-1-1/level_act53side_sub-1-1/lightingdata",
+      "bundle": "scenes/activities/act53side/level_act53side_sub-1-1/level_act53side_sub-1-1/lightingdata.ab",
+      "asset": "lightingdata",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sub-1-1/level_act53side_sub-1-1/lightingdata.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sub-1-1/level_act53side_sub-1-1/lightmap-0_comp_light",
+      "bundle": "scenes/activities/act53side/level_act53side_sub-1-1/level_act53side_sub-1-1/lightingdata.ab",
+      "asset": "lightmap-0_comp_light",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sub-1-1/level_act53side_sub-1-1/lightmap-0_comp_light.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sub-1-1/level_act53side_sub-1-1/lightmap-0_comp_shadowmask",
+      "bundle": "scenes/activities/act53side/level_act53side_sub-1-1/level_act53side_sub-1-1/lightingdata.ab",
+      "asset": "lightmap-0_comp_shadowmask",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sub-1-1/level_act53side_sub-1-1/lightmap-0_comp_shadowmask.png"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sub-1-1/level_act53side_sub-1-1/reflectionprobe-0",
+      "bundle": "scenes/activities/act53side/level_act53side_sub-1-1/level_act53side_sub-1-1/lightingdata.ab",
+      "asset": "reflectionprobe-0",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sub-1-1/level_act53side_sub-1-1/reflectionprobe-0.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sub-1-1/level_act53side_sub-1-1/reflectionprobe-1",
+      "bundle": "scenes/activities/act53side/level_act53side_sub-1-1/level_act53side_sub-1-1/lightingdata.ab",
+      "asset": "reflectionprobe-1",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sub-1-1/level_act53side_sub-1-1/reflectionprobe-1.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sub-1-1/level_act53side_sub-1-1_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act53side_sub-1-1_lighting_settings",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sub-1-1/level_act53side_sub-1-1_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sub-1-2/level_act53side_sub-1-2",
+      "bundle": "scenes/activities/act53side/level_act53side_sub-1-2/level_act53side_sub-1-2.ab",
+      "asset": "level_act53side_sub-1-2",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sub-1-2/level_act53side_sub-1-2.unity"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sub-1-2/level_act53side_sub-1-2/lightingdata",
+      "bundle": "scenes/activities/act53side/level_act53side_sub-1-2/level_act53side_sub-1-2/lightingdata.ab",
+      "asset": "lightingdata",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sub-1-2/level_act53side_sub-1-2/lightingdata.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sub-1-2/level_act53side_sub-1-2/lightmap-0_comp_light",
+      "bundle": "scenes/activities/act53side/level_act53side_sub-1-2/level_act53side_sub-1-2/lightingdata.ab",
+      "asset": "lightmap-0_comp_light",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sub-1-2/level_act53side_sub-1-2/lightmap-0_comp_light.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sub-1-2/level_act53side_sub-1-2/lightmap-0_comp_shadowmask",
+      "bundle": "scenes/activities/act53side/level_act53side_sub-1-2/level_act53side_sub-1-2/lightingdata.ab",
+      "asset": "lightmap-0_comp_shadowmask",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sub-1-2/level_act53side_sub-1-2/lightmap-0_comp_shadowmask.png"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sub-1-2/level_act53side_sub-1-2/reflectionprobe-0",
+      "bundle": "scenes/activities/act53side/level_act53side_sub-1-2/level_act53side_sub-1-2/lightingdata.ab",
+      "asset": "reflectionprobe-0",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sub-1-2/level_act53side_sub-1-2/reflectionprobe-0.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sub-1-2/level_act53side_sub-1-2/reflectionprobe-1",
+      "bundle": "scenes/activities/act53side/level_act53side_sub-1-2/level_act53side_sub-1-2/lightingdata.ab",
+      "asset": "reflectionprobe-1",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sub-1-2/level_act53side_sub-1-2/reflectionprobe-1.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sub-1-2/level_act53side_sub-1-2_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act53side_sub-1-2_lighting_settings",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sub-1-2/level_act53side_sub-1-2_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sub-1-3/level_act53side_sub-1-3",
+      "bundle": "scenes/activities/act53side/level_act53side_sub-1-3/level_act53side_sub-1-3.ab",
+      "asset": "level_act53side_sub-1-3",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sub-1-3/level_act53side_sub-1-3.unity"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sub-1-3/level_act53side_sub-1-3/lightingdata",
+      "bundle": "scenes/activities/act53side/level_act53side_sub-1-3/level_act53side_sub-1-3/lightingdata.ab",
+      "asset": "lightingdata",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sub-1-3/level_act53side_sub-1-3/lightingdata.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sub-1-3/level_act53side_sub-1-3/lightmap-0_comp_light",
+      "bundle": "scenes/activities/act53side/level_act53side_sub-1-3/level_act53side_sub-1-3/lightingdata.ab",
+      "asset": "lightmap-0_comp_light",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sub-1-3/level_act53side_sub-1-3/lightmap-0_comp_light.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sub-1-3/level_act53side_sub-1-3/lightmap-0_comp_shadowmask",
+      "bundle": "scenes/activities/act53side/level_act53side_sub-1-3/level_act53side_sub-1-3/lightingdata.ab",
+      "asset": "lightmap-0_comp_shadowmask",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sub-1-3/level_act53side_sub-1-3/lightmap-0_comp_shadowmask.png"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sub-1-3/level_act53side_sub-1-3/reflectionprobe-0",
+      "bundle": "scenes/activities/act53side/level_act53side_sub-1-3/level_act53side_sub-1-3/lightingdata.ab",
+      "asset": "reflectionprobe-0",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sub-1-3/level_act53side_sub-1-3/reflectionprobe-0.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sub-1-3/level_act53side_sub-1-3/reflectionprobe-1",
+      "bundle": "scenes/activities/act53side/level_act53side_sub-1-3/level_act53side_sub-1-3/lightingdata.ab",
+      "asset": "reflectionprobe-1",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sub-1-3/level_act53side_sub-1-3/reflectionprobe-1.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sub-1-3/level_act53side_sub-1-3_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act53side_sub-1-3_lighting_settings",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sub-1-3/level_act53side_sub-1-3_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sub-1-4/level_act53side_sub-1-4",
+      "bundle": "scenes/activities/act53side/level_act53side_sub-1-4/level_act53side_sub-1-4.ab",
+      "asset": "level_act53side_sub-1-4",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sub-1-4/level_act53side_sub-1-4.unity"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sub-1-4/level_act53side_sub-1-4/lightingdata",
+      "bundle": "scenes/activities/act53side/level_act53side_sub-1-4/level_act53side_sub-1-4/lightingdata.ab",
+      "asset": "lightingdata",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sub-1-4/level_act53side_sub-1-4/lightingdata.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sub-1-4/level_act53side_sub-1-4/lightmap-0_comp_light",
+      "bundle": "scenes/activities/act53side/level_act53side_sub-1-4/level_act53side_sub-1-4/lightingdata.ab",
+      "asset": "lightmap-0_comp_light",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sub-1-4/level_act53side_sub-1-4/lightmap-0_comp_light.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sub-1-4/level_act53side_sub-1-4/lightmap-0_comp_shadowmask",
+      "bundle": "scenes/activities/act53side/level_act53side_sub-1-4/level_act53side_sub-1-4/lightingdata.ab",
+      "asset": "lightmap-0_comp_shadowmask",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sub-1-4/level_act53side_sub-1-4/lightmap-0_comp_shadowmask.png"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sub-1-4/level_act53side_sub-1-4/reflectionprobe-0",
+      "bundle": "scenes/activities/act53side/level_act53side_sub-1-4/level_act53side_sub-1-4/lightingdata.ab",
+      "asset": "reflectionprobe-0",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sub-1-4/level_act53side_sub-1-4/reflectionprobe-0.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sub-1-4/level_act53side_sub-1-4/reflectionprobe-1",
+      "bundle": "scenes/activities/act53side/level_act53side_sub-1-4/level_act53side_sub-1-4/lightingdata.ab",
+      "asset": "reflectionprobe-1",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sub-1-4/level_act53side_sub-1-4/reflectionprobe-1.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_sub-1-4/level_act53side_sub-1-4_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act53side_sub-1-4_lighting_settings",
+      "path": "dyn/scenes/activities/act53side/level_act53side_sub-1-4/level_act53side_sub-1-4_lighting_settings.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_tr01/level_act53side_tr01",
+      "bundle": "scenes/activities/act53side/level_act53side_tr01/level_act53side_tr01.ab",
+      "asset": "level_act53side_tr01",
+      "path": "dyn/scenes/activities/act53side/level_act53side_tr01/level_act53side_tr01.unity"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_tr01/level_act53side_tr01/lightingdata",
+      "bundle": "scenes/activities/act53side/level_act53side_tr01/level_act53side_tr01/lightingdata.ab",
+      "asset": "lightingdata",
+      "path": "dyn/scenes/activities/act53side/level_act53side_tr01/level_act53side_tr01/lightingdata.asset"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_tr01/level_act53side_tr01/lightmap-0_comp_light",
+      "bundle": "scenes/activities/act53side/level_act53side_tr01/level_act53side_tr01/lightingdata.ab",
+      "asset": "lightmap-0_comp_light",
+      "path": "dyn/scenes/activities/act53side/level_act53side_tr01/level_act53side_tr01/lightmap-0_comp_light.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_tr01/level_act53side_tr01/lightmap-0_comp_shadowmask",
+      "bundle": "scenes/activities/act53side/level_act53side_tr01/level_act53side_tr01/lightingdata.ab",
+      "asset": "lightmap-0_comp_shadowmask",
+      "path": "dyn/scenes/activities/act53side/level_act53side_tr01/level_act53side_tr01/lightmap-0_comp_shadowmask.png"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_tr01/level_act53side_tr01/reflectionprobe-0",
+      "bundle": "scenes/activities/act53side/level_act53side_tr01/level_act53side_tr01/lightingdata.ab",
+      "asset": "reflectionprobe-0",
+      "path": "dyn/scenes/activities/act53side/level_act53side_tr01/level_act53side_tr01/reflectionprobe-0.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_tr01/level_act53side_tr01/reflectionprobe-1",
+      "bundle": "scenes/activities/act53side/level_act53side_tr01/level_act53side_tr01/lightingdata.ab",
+      "asset": "reflectionprobe-1",
+      "path": "dyn/scenes/activities/act53side/level_act53side_tr01/level_act53side_tr01/reflectionprobe-1.exr"
+    },
+    {
+      "address": "scenes/activities/act53side/level_act53side_tr01/level_act53side_tr01_lighting_settings",
+      "bundle": "local/history/act53side/scenes/lightingsettings/lighting_settings.ab",
+      "asset": "level_act53side_tr01_lighting_settings",
+      "path": "dyn/scenes/activities/act53side/level_act53side_tr01/level_act53side_tr01_lighting_settings.asset"
+    },
+    {
+      "address": "video/act53side/to01",
+      "bundle": "raw/video/act53side/to01.usm",
+      "asset": null,
+      "path": null
+    }
+  ],
+  "hubs": {
+    "homeentry": "arts/ui/stage/[uc]homeentry/act53side",
+    "theme": "arts/ui/stage/hometheme/act53side"
+  },
+  "monoScripts": [
+    {
+      "pathId": -6649845732453999077,
+      "record": "1a00000041637435335369646541726b4f6463456e747279506c7567696e0000000000001926648be53d0fbfa72a1c33af5a6da51a00000041637435335369646541726b4f6463456e747279506c7567696e00001a000000546f72617070752e41637469766974792e416374353353696465000013000000417373656d626c792d4353686172702e646c6c00"
+    },
+    {
+      "pathId": -4042666427768137151,
+      "record": "180000004163743533536964654d6973745374616765506c7567696e0000000020bd45cdb5870a00f26408b13c673ddf180000004163743533536964654d6973745374616765506c7567696e1a000000546f72617070752e41637469766974792e416374353353696465000013000000417373656d626c792d4353686172702e646c6c00"
+    },
+    {
+      "pathId": -495355226022506105,
+      "record": "1c0000004163743533536964655371756164486f6d65506c7567696e56696577000000003c4b4ea0c892e21fc40794fc1c0effb31c0000004163743533536964655371756164486f6d65506c7567696e566965771a000000546f72617070752e41637469766974792e416374353353696465000013000000417373656d626c792d4353686172702e646c6c00"
+    },
+    {
+      "pathId": 4203867979968462762,
+      "record": "1b0000004163743533536964654163746976697479436f6e74726f6c6c65720000000000f0a312e7d15ad833fe9977d6fa389ae61b0000004163743533536964654163746976697479436f6e74726f6c6c6572001a000000546f72617070752e41637469766974792e416374353353696465000013000000417373656d626c792d4353686172702e646c6c00"
+    }
+  ],
+  "assetMap": [
+    {
+      "aspect": "SQUAD_HOME_PLUGIN",
+      "key": "act53side",
+      "value": {
+        "resPath": "Activity/[UC]act53side/act53side_squad_plugin_view",
+        "activity": "act53side"
+      }
+    },
+    {
+      "aspect": "TEMPLATE_MISSION",
+      "key": "act53side_custom_mission_res_holder",
+      "value": {
+        "resPath": "Activity/[UC]act53side/Prefabs/act53side_mission_view_holder",
+        "activity": "act53side"
+      }
+    },
+    {
+      "aspect": "TEMPLATE_MISSION",
+      "key": "act53side_custom_mission_view_holder",
+      "value": {
+        "resPath": "Activity/[UC]act53side/Prefabs/act53side_mission_view_holder",
+        "activity": "act53side"
+      }
+    },
+    {
+      "aspect": "TEMPLATE_SHOP",
+      "key": "templateshop_shop_act53side",
+      "value": {
+        "resPath": "Activity/[UC]act53side/Prefabs/act53side_template_shop",
+        "activity": "act53side"
+      }
+    },
+    {
+      "aspect": "TEMPLATE_SHOP",
+      "key": "title_shop_act53side",
+      "value": {
+        "resPath": "Activity/[UC]act53side/Prefabs/act53side_template_shop",
+        "activity": "act53side"
+      }
+    },
+    {
+      "aspect": "ZONE_MAP",
+      "key": "act53side_zone1",
+      "value": {
+        "resPath": "Activity/[UC]act53side/ZoneMaps/zone_map_act53side_zone1",
+        "activity": "act53side"
+      }
+    },
+    {
+      "aspect": "ZONE_MAP",
+      "key": "act53side_zone2",
+      "value": {
+        "resPath": "Activity/[UC]act53side/ZoneMaps/zone_map_act53side_zone2",
+        "activity": "act53side"
+      }
+    },
+    {
+      "aspect": "ZONE_MAP",
+      "key": "act53side_zone3",
+      "value": {
+        "resPath": "Activity/[UC]act53side/ZoneMaps/zone_map_act53side_zone3",
+        "activity": "act53side"
+      }
+    }
+  ]
+}

@@ -16,10 +16,11 @@ from struct import pack_into
 from zipfile import ZipFile
 
 from ..const.filepath import GACHA_TABLE, VERSION_WINDOWS_JSON
+from ..gacha import professions as gacha_professions, schedule as gacha_schedule
+from ..resource import gacha_bundle, stock_base
+from ..resource.runtime_assets import generated_path
 from .const_json_loader import const_json_loader
-from . import gacha_bundle, gacha_professions, gacha_schedule, stock_base
 from .helper import get_asset_filename
-from .runtime_assets import generated_path
 
 
 def base_version():

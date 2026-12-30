@@ -1,0 +1,11 @@
+{
+  "reopen": {"kind": "story", "type": "MULTIPLAY_V3", "resources": "delta", "medals": "table"},
+  "restoration": {
+    "levelBundle": "anon/99c84424c379d84dce0d363f3a492903.bin",
+    "levels": 75,
+    "audioBundles": [
+      "audio/sound_beta_2/music/act2multiraft/m_bat_act2multiraft.ab"
+    ],
+    "routes": []
+  }
+}

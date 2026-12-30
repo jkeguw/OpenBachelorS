@@ -5,12 +5,12 @@ from fastapi.responses import JSONResponse
 from ..const.json_const import true, false, null
 from ..const.filepath import CONFIG_JSON, VERSION_JSON, ASSIST_JSON
 from ..util.const_json_loader import const_json_loader
-from ..util.opening_profile_cosmetics import (
-    opening_cosmetic_catalog,
+from ..user.profile_cosmetics import (
+    cosmetic_catalog,
     player_owns_opening_cosmetic,
 )
 from ..util.player_data import player_data_decorator
-from ..util.opening_social import get_opening_friend_card
+from ..social.friends import get_opening_friend_card
 from ..util.helper import (
     get_friend_uid_from_assist_lst_idx,
     get_assist_lst_idx_from_friend_uid,
@@ -109,7 +109,7 @@ async def businessCard_editNameCard(player_data, request: Request):
             if not player_owns_opening_cosmetic(player_data, "NAME_CARD_SKIN", skin_id):
                 return _name_card_edit_error("name card is unavailable")
         if flag & NAME_CARD_TEMPLATE:
-            skin = opening_cosmetic_catalog("NAME_CARD_SKIN")[skin_id]
+            skin = cosmetic_catalog("NAME_CARD_SKIN")[skin_id]
             template = request_content.get("skinTmpl")
             if (
                 not skin["canChangeTmpl"]

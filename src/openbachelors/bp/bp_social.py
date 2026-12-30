@@ -4,18 +4,22 @@ from fastapi import HTTPException
 from fastapi import Request
 
 from ..const.json_const import true, false, null
+from ..content.requests import require_opening_mode
 from ..const.filepath import CONFIG_JSON, GAMEDATA_CONST, VERSION_JSON
 from ..util.const_json_loader import const_json_loader
 from ..util.faketime import faketime
-from ..util.opening_base_visits import receive_opening_social_point
-from ..util.player_data import is_opening_mode, player_data_decorator
-from ..util.opening_social import (
+from ..building.visit import receive_opening_social_point
+from ..util.player_data import player_data_decorator
+from ..social.friends import (
+    FRIEND_ALIASES,
     delete_opening_friend,
-    opening_friend_and_sent_lists,
-    opening_friend_details,
-    opening_friend_ids,
-    opening_social_context,
-    opening_sort_friends,
+    friend_and_sent_lists,
+    friend_details,
+    friend_ids,
+    name_card_with_status,
+    set_star_friends,
+    social_context,
+    sort_friends,
     process_opening_friend_request,
     send_opening_friend_request,
 )
@@ -23,15 +27,8 @@ from ..util.opening_social import (
 
 router = APIRouter()
 
-
-async def require_opening_mode():
-    if not is_opening_mode():
-        raise HTTPException(status_code=404)
-
-
 opening_router = APIRouter(dependencies=[Depends(require_opening_mode)])
 
-FRIEND_ALIASES = "opening_friend_aliases"
 # Defensive bound on stored text; the client's own input limit is not known.
 MAX_FRIEND_ALIAS_LENGTH = 64
 
@@ -46,7 +43,7 @@ async def social_getSortListInfo(player_data, request: Request):
     request_json = await request.json()
     if player_data.is_opening:
         payload = request_json.get("param") or {}
-        return opening_sort_friends(player_data, request_json.get("type", 1), payload.get("nickName", ""))
+        return sort_friends(player_data, request_json.get("type", 1), payload.get("nickName", ""))
     return {"result": []}
 
 
@@ -55,7 +52,7 @@ async def social_getSortListInfo(player_data, request: Request):
 async def social_getFriendList(player_data, request: Request):
     request_json = await request.json()
     if player_data.is_opening:
-        response = opening_friend_details(player_data, request_json["idList"], "friends")
+        response = friend_details(player_data, request_json["idList"], "friends")
         aliases = _friend_aliases(player_data)
         response["friendAlias"] = [aliases.get(uid, "") for uid in response["resultIdList"]]
         return response
@@ -66,20 +63,27 @@ async def social_getFriendList(player_data, request: Request):
 @player_data_decorator
 async def social_searchPlayer(player_data, request: Request):
     payload = await request.json()
-    return opening_friend_details(player_data, payload["idList"], "players")
+    return friend_details(player_data, payload["idList"], "players")
+
+
+@opening_router.post("/social/getNameCardWithStatus")
+@player_data_decorator
+async def social_getNameCardWithStatus(player_data, request: Request):
+    payload = await request.json()
+    return name_card_with_status(player_data, payload["uid"])
 
 
 @opening_router.post("/social/getFriendRequestList")
 @player_data_decorator
 async def social_getFriendRequestList(player_data, request: Request):
     payload = await request.json()
-    return opening_friend_details(player_data, payload["idList"], "requestList")
+    return friend_details(player_data, payload["idList"], "requestList")
 
 
 @opening_router.post("/social/getFriendAndRequestSendList")
 @player_data_decorator
 async def social_getFriendAndRequestSendList(player_data, request: Request):
-    response = opening_friend_and_sent_lists(player_data)
+    response = friend_and_sent_lists(player_data)
     aliases = _friend_aliases(player_data)
     for friend in response["friendsList"]:
         friend["friendAlias"] = aliases.get(friend["uid"])
@@ -100,7 +104,7 @@ async def social_sendFriendRequest(player_data, request: Request):
 @player_data_decorator
 async def social_processFriendRequest(player_data, request: Request):
     payload = await request.json()
-    state, uid = opening_social_context(player_data)
+    state, uid = social_context(player_data)
     accepts_pending = payload["action"] == 1 and [payload["friendId"], uid] in state["requests"]
     response = process_opening_friend_request(player_data, payload["friendId"], payload["action"])
     if accepts_pending and response["result"] == 0:
@@ -128,8 +132,8 @@ async def social_setFriendAlias(player_data, request: Request):
         raise HTTPException(status_code=400, detail="Invalid friend alias")
     if len(alias) > MAX_FRIEND_ALIAS_LENGTH:
         return {"result": 1}
-    state, uid = opening_social_context(player_data)
-    if friend_id not in opening_friend_ids(state, uid):
+    state, uid = social_context(player_data)
+    if friend_id not in friend_ids(state, uid):
         return {"result": 6}
     aliases = player_data.extra_save.save_obj.setdefault(FRIEND_ALIASES, {})
     if alias:
@@ -222,7 +226,8 @@ def _requested_medal_board(payload):
 @player_data_decorator
 async def social_setStarFriendList(player_data, request: Request):
     request_json = await request.json()
-
+    if player_data.is_opening:
+        return set_star_friends(player_data, request_json["idList"])
     response = {
         "result": 0,
         "newIdList": [],

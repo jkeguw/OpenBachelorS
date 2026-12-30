@@ -13,11 +13,11 @@ really change.
 
 import logging
 
+from ..admin.players import existing_player_path, load_existing_player, profile_view
+from ..char_build.equipment import module_mission_target
 from ..const.filepath import UNIEQUIP_TABLE
-from .admin_players import existing_player_path, load_existing_player, profile_view
 from .const_json_loader import const_json_loader
-from .opening_equipment import module_mission_target
-from .opening_save import backup_opening_profile, get_opening_profile_lock, write_opening_profile
+from .profile_store import backup_opening_profile, get_opening_profile_lock, write_opening_profile
 
 logger = logging.getLogger(__name__)
 

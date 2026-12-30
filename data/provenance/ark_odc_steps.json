@@ -1,0 +1,4 @@
+[
+  {"target": "/ark_odc_act53side/operations", "class": "推断", "source": "No table says which variable an operation sets. Read from the actorShowCondition rows of arkventDataMap in res/excel/arkvent_table.json, which client 2.8.01 follows (ark_odc_table.json is an older draft): the value that hides the actor of the operation and shows the next one. Applied in the order of these conditions, the steps end in the finished topic of data/tmpl.json, all 40 variables equal; played to the end in the client", "recorded": "2026-12-25"},
+  {"target": "/ark_odc_act53side/stories", "class": "推断", "source": "logic_game_end_p1 in arkventDataMap of res/excel/arkvent_table.json starts this guide while bool_end_guide_done is 0; no operation reports it, so the variable follows the guide's story flag", "recorded": "2026-12-25"}
+]

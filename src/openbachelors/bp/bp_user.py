@@ -1,3 +1,4 @@
+from hashlib import sha256
 import json
 
 from fastapi import APIRouter
@@ -9,13 +10,13 @@ from ..const.filepath import CONFIG_JSON, GAMEDATA_CONST, VERSION_JSON
 from ..util.const_json_loader import const_json_loader
 from ..util.faketime import faketime
 from ..util.helper import get_username_by_token
-from ..util.opening_ap import ApRecoveryError, buy_ap, use_ap_supplies
-from ..util.opening_handbook import claim_team_collection_reward
-from ..util.opening_item_use import ItemUseError, consume_opening_consumable
-from ..util.opening_mission import OPENING_RENAME_CARD_IDS
-from ..util.opening_profile_cosmetics import player_owns_opening_cosmetic
-from ..util.opening_recharge import find_opening_cash_checkout, opening_paid_amount_and_name
-from ..util.opening_social import get_opening_public_uid
+from ..user.ap import ApRecoveryError, buy_ap, use_ap_supplies
+from ..char_build.handbook import claim_team_collection_reward
+from ..depot.item_use import ItemUseError, consume_opening_consumable
+from ..mission.missions import OPENING_RENAME_CARD_IDS
+from ..user.profile_cosmetics import player_owns_opening_cosmetic
+from ..shop.cash import find_opening_cash_checkout, paid_amount_and_name
+from ..social.friends import get_opening_public_uid
 from ..util.player_data import (
     is_opening_mode,
     player_data_decorator,
@@ -48,7 +49,7 @@ async def user_pay_order_v2_create_app_product(request: Request):
         return {"status": 101, "msg": "未找到该本地订单", "data": None, "type": "A"}
 
     order_id, order = checkout
-    amount, name = opening_paid_amount_and_name(order)
+    amount, name = paid_amount_and_name(order)
     return {
         # The Android SDK acknowledges 116 as already paid without opening checkout.
         "status": 116,
@@ -78,9 +79,13 @@ async def user_auth_v1_token_by_phone_password(request: Request):
 async def user_info_v1_basic(request: Request):
     token = request.query_params.get("token", "")
     username = get_username_by_token(token)
+    # Android keys quick switch by hgId. The login name stays fixed when the public UID changes.
+    hg_id = "123456789"
+    if is_opening_mode():
+        hg_id = str(10**14 + int.from_bytes(sha256(username.encode()).digest()[:6], "big"))
     response = {
         "data": {
-            "hgId": "123456789",
+            "hgId": hg_id,
             "phone": username,
             "email": null,
             "identityNum": "123456789",
@@ -202,11 +207,12 @@ async def user_exchangeDiamondShard(player_data, request: Request):
 @serialize_legacy_player_request
 @player_data_decorator
 async def user_buyAp(player_data, request: Request):
+    response = {"result": 0}
     try:
-        buy_ap(player_data, int(faketime()))
+        buy_ap(player_data, int(faketime()), response)
     except ApRecoveryError as error:
         return JSONResponse({"result": 1, "errMsg": str(error)})
-    return {"result": 0}
+    return response
 
 
 @router.post("/user/useItem")
@@ -219,11 +225,12 @@ async def user_useItems(player_data, request: Request):
         items = [payload]
     else:
         items = payload.get("items") if isinstance(payload, dict) else None
+    response = {"items": []}
     try:
-        use_ap_supplies(player_data, items, int(faketime()))
+        use_ap_supplies(player_data, items, int(faketime()), response)
     except ApRecoveryError as error:
         return JSONResponse({"result": 1, "errMsg": str(error), "items": []})
-    return {"items": []}
+    return response
 
 
 @router.post("/user/login")

@@ -17,9 +17,9 @@ from struct import error as StructError, pack, pack_into, unpack_from
 from zipfile import ZipFile
 
 from ..const.filepath import ACTIVITY_TABLE
-from . import gacha_bundle, gacha_linkage_asset as unity, stock_base
+from ..resource import gacha_bundle, gacha_linkage_asset as unity, stock_base
+from ..resource.stock_base import StockError
 from .const_json_loader import const_json_loader
-from .stock_base import StockError
 
 # The end of the years the stage page of the protocol stays open.
 FUTURE = 4092580799  # 2099-12-31 23:59:59

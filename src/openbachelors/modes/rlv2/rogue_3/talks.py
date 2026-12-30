@@ -1,0 +1,160 @@
+"""rogue_3 探索者的银凇止境: the 命运所指 of each 访谈对象 (month squads).
+
+Amounts from the choice descriptions of the topic table; floors, places and results from PRTS 探索者档案 and 事件一览.
+"""
+from ..event_battle import NODE_BATTLE
+from ..game import RUN_PROGRESS, roguelike_theme
+from ..incident_events import ALL, option
+from ..month_team import MONTH_TEAM
+from ..nodes import register_host, register_node_content
+from ..route import STORY, end_column, insert_cell, put_scene
+from .depths import GOLD, HOPE, LIFE, Depths
+from .events import FLYER, SamiIncidents
+
+
+KIND = "STORY"
+# squad: (scene, floor, number of the column opened for it)
+PLACES = {
+    "month_team_1": ("scene_ro3_month1_enter", 3, 2),
+    "month_team_2": ("scene_ro3_month2_enter", 4, 4),
+    "month_team_3": ("scene_ro3_month3_enter", 4, 2),
+    "month_team_4": ("scene_ro3_month4_enter", 3, 2),
+    "month_team_5": ("scene_ro3_month5_enter", 1, 2),
+    "month_team_6": ("scene_ro3_month6_enter", 4, 2),
+    "month_team_7": ("scene_ro3_month7_enter", 3, 2),
+    "month_team_8": ("scene_ro3_month8_enter", 4, 2),
+}
+
+SHIELD, PURIFY = "rogue_3_shield", "rogue_3_chaos_purify"
+HAMMER = "rogue_3_relic_explore_6"
+
+_CLEAR_COLLAPSE = "choice_ro3_month2_1"
+_DEPTHS = Depths("month6", "talk", (option("choice_ro3_month6_23", (("pool_relic", 1),)),))
+
+# Rows for the engine of 不期而遇; without floors that engine never places them itself.
+TALKS = {
+    "scene_ro3_month1_enter": {
+        "floors": (),
+        "scenes": {"scene_ro3_month1_enter": (
+            option("choice_ro3_month1_1", ((LIFE, ALL), (HOPE, 3), ("rogue_3_upgrade_ticket_all", 1))),
+            option("choice_ro3_month1_2", (("rogue_3_hpmax", 3),)),
+            option("choice_ro3_month1_3", ((HOPE, 3),)),
+            option("choice_ro3_month1_4", (("rogue_3_squad_capacity", 1),)),
+        )},
+    },
+    "scene_ro3_month2_enter": {
+        "floors": (),
+        "scenes": {
+            "scene_ro3_month2_enter": (
+                option(_CLEAR_COLLAPSE), option("choice_ro3_month2_2"), option("choice_ro3_month2_3"),
+            ),
+            "scene_ro3_month2_3": (
+                option("choice_ro3_month2_4", (("pool_relic", 1),), (("rogue_3_chaos", 3),)),
+                option("choice_ro3_month2_5", (("pool_relic", 1),), gate=("vision>", 5)),
+                option("choice_ro3_month2_6"),
+            ),
+        },
+    },
+    "scene_ro3_month3_enter": {
+        "floors": (),
+        "scenes": {
+            "scene_ro3_month3_enter": (
+                option("choice_ro3_month3_4"), option("choice_ro3_month3_3", costs=((LIFE, 3),)),
+                option("choice_ro3_month3_2", ((LIFE, 5), (SHIELD, 10))),
+            ),
+            "scene_ro3_month3_1": (option("choice_ro3_month3_5"),),
+            "scene_ro3_month3_3": (option("choice_ro3_month3_1"),),
+        },
+        "battle": {
+            "choice_ro3_month3_1": tuple(f"ro3_e_4_{number}" for number in range(1, 8)),
+            "choice_ro3_month3_5": tuple(f"ro3_e_5_{number}" for number in range(1, 8)),
+        },
+    },
+    # The table keeps the text of a gate at choice_ro3_month4_3; PRTS shows it without one.
+    "scene_ro3_month4_enter": {
+        "floors": (),
+        "scenes": {"scene_ro3_month4_enter": (
+            option("choice_ro3_month4_1", (("rogue_3_relic_fight_8", 1),)),
+            option("choice_ro3_month4_2", (("rogue_3_relic_fight_9", 1),)),
+            option("choice_ro3_month4_3", (("pool_rare_relic", 1),)),
+            option("choice_ro3_month4_4"),
+        )},
+    },
+    "scene_ro3_month5_enter": {
+        "floors": (),
+        "scenes": {"scene_ro3_month5_enter": (
+            option("choice_ro3_month5_1", (("pool_all_totem", 1),)),
+            option("choice_ro3_month5_2", (("pool_rare_totem", 2),)),
+        )},
+    },
+    "scene_ro3_month6_enter": _DEPTHS.event,
+    "scene_ro3_month7_enter": {
+        "floors": (),
+        "scenes": {"scene_ro3_month7_enter": (
+            option("choice_ro3_month7_1"),
+            option("choice_ro3_month7_2", (("rogue_3_recruit_ticket_all", 1),)),
+            option("choice_ro3_month7_3", ((HOPE, 2), ("rogue_3_recruit_ticket_all", 1)), gate=("vision>", 3)),
+            option("choice_ro3_month7_4", ((HOPE, 2), ("rogue_3_recruit_ticket_all_discount", 1))),
+        )},
+    },
+    "scene_ro3_month8_enter": {
+        "floors": (),
+        "scenes": {"scene_ro3_month8_enter": (
+            option("choice_ro3_month8_1", (("pool_small_relic", 1),)),
+            option("choice_ro3_month8_2", (("pool_relic", 2),), gate=FLYER),
+            option("choice_ro3_month8_3", (("pool_relic", 2),), ((HAMMER, 1),), gate=("relic", HAMMER)),
+            option("choice_ro3_month8_4", ((SHIELD, 5), (HOPE, 8), (GOLD, 20))),
+        )},
+    },
+}
+
+
+class TalkNodes(SamiIncidents):
+    """STORY content of the month squads; place_talk puts the node on its floor."""
+
+    kind = KIND
+    bucket = "talkNodes"
+
+    def room(self, route, floor):
+        return 0
+
+    def place(self, route, zone, floor):
+        return []
+
+    def options(self, route, scene_id, record):
+        drawn = _DEPTHS.options(route, scene_id, record["tries"] if "tries" in record else 0)
+        return super().options(route, scene_id, record) if drawn is None else drawn
+
+    def outcome(self, route, scene_id, choice_id, record):
+        tries = record["tries"] if "tries" in record else 0
+        if (found := _DEPTHS.outcome(route, choice_id, tries)) is not None:
+            return found
+        if choice_id == _CLEAR_COLLAPSE and (value := route.player_data["rlv2"]["current"]["module"]["chaos"]["value"]):
+            return {"rewards": ((PURIFY, value),)}
+        return super().outcome(route, scene_id, choice_id, record)
+
+    def chosen(self, route, record, scene_id, choice_id):
+        follow = super().chosen(route, record, scene_id, choice_id)
+        if follow is not None and follow["type"] == NODE_BATTLE:
+            node, stage = route.get_current_node(), roguelike_theme(route.theme_id)["stages"][follow["stageId"]]
+            kind = route.NodeType.ELITE_BATTLE if stage["isElite"] else route.NodeType.BATTLE
+            node["type"] = route.get_node_type_int(route.theme_id, kind)
+            del node["realContent"]
+        return follow
+
+
+register_node_content(KIND, TalkNodes())
+
+
+def place_talk(run, zone, floor):
+    """Open a column for the 命运所指 of the squad on its floor; every way leads through it."""
+    game = run.player_data["rlv2"]["current"]["game"]
+    if game["mode"] != MONTH_TEAM or game["predefined"] not in PLACES:
+        return
+    scene, own_floor, column = PLACES[game["predefined"]]
+    if floor != own_floor:
+        return
+    boss_type = run.get_node_type_int(run.theme_id, run.NodeType.BOSS_BATTLE)
+    node = insert_cell(zone["nodes"], run.get_node_idx, min(column, end_column(zone["nodes"], boss_type)))
+    put_scene(node, STORY, scene)
+    register_host(run.player_data.extra_save.save_obj[RUN_PROGRESS], zone["index"], node["index"], KIND)

@@ -10,10 +10,10 @@ import json
 import logging
 import os
 
+from ..char_build.equipment import battle_stats
 from ..const.filepath import STAGE_TABLE, STORY_TABLE, TMPL_JSON
+from ..mission.missions import grant_mission_reward
 from .const_json_loader import const_json_loader
-from .opening_equipment import opening_battle_stats
-from .opening_mission import grant_mission_reward
 
 
 logger = logging.getLogger(__name__)
@@ -214,7 +214,7 @@ def record_hidden_stage_facts(player_data, stage_id, complete_state, summary):
     """Remember what one cleared battle proves about a stage's hidden conditions."""
     if complete_state < PASSED:
         return
-    stats = opening_battle_stats(summary)
+    stats = battle_stats(summary)
     if not stats:
         return
     if stage_id in _special_story_source_stages():

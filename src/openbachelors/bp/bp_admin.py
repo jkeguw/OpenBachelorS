@@ -2,52 +2,72 @@ import asyncio
 import json
 import logging
 import socket
+import re
 from datetime import datetime, timezone
 from functools import lru_cache
 from ipaddress import ip_address
 from pathlib import Path
 from typing import Literal
 from urllib.parse import quote
+from uuid import uuid4
 from zipfile import BadZipFile, ZipFile
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.responses import FileResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, RedirectResponse, Response, StreamingResponse
 from pydantic import (
     BaseModel, ConfigDict, Field, FiniteFloat, StrictBool, StrictInt, StrictStr, ValidationError, create_model,
 )
 
+from .. import activities, features
+from ..modes.run_economy_choice import choose_tiers, tier_settings
+from ..modes.season_admin import season_settings
 from ..const.filepath import CHARACTER_TABLE, CONFIG_JSON
-from ..util import admin_backup, admin_gacha, admin_graduation, admin_mail, admin_modules, admin_operators, admin_players, admin_shop_bundles
-from ..util import battle_reports
-from ..util import gacha_bundle, gacha_history, gacha_linkage_asset, gacha_schedule, gacha_shop_bundle
-from ..util import lan_admin, opening_assist, opening_explore_rules, opening_weekly_supply, runtime_assets, stock_base
+from ..admin import (
+    backup as admin_backup, gacha, graduation, mail as admin_mail, players as admin_players, shop_bundles,
+)
+from ..admin import battle_report_labels, custom_operators as admin_custom_operators, operator_edit, search
+from ..admin import battle_reports
+from ..resource import gacha_bundle, gacha_history, gacha_linkage_asset, gacha_shop_bundle
+from ..gacha import schedule as gacha_schedule
+from ..stages import explore_rules
+from ..admin import lan_admin
+from ..push_message import hints
+from ..util import obc_assist
+from ..util import admin_modules, admin_operators
+from ..resource import runtime_assets, stock_base
+from ..quest import weekly_supply
 from ..util.faketime import faketime
-from ..util.resource_runtime_state import active_resources, resource_runtime, resource_view
-from ..util.resource_inputs import acquisition_lock, run_file_operation
-from ..util.resource_jobs import ResourceJobFailure, ResourceSettingRequest
-from ..util.resource_publications import ResourcePublicationError, ResourceRevisionConflict
-from ..util.resource_runtime import require_resource_runtime, resource_overlay_items
+from ..resource.state import active_resources, resource_runtime, resource_view
+from ..resource.inputs import acquisition_lock, run_file_operation
+from ..resource.jobs import ResourceJobConflict, ResourceJobFailure, ResourceJobRequest, ResourceSettingRequest
+from ..resource.publications import ResourcePublicationError, ResourceRevisionConflict
+from ..resource.runtime import require_resource_runtime, resource_overlay_items
+from ..resource.storage import CLEANABLE, StorageBusy
 from ..util.const_json_loader import const_json_loader
-from ..util.gacha_professions import POOLS as PROFESSION_POOLS, special_operator_ids
-from ..util.gacha_schedule import SHOP_CLIENT_TABLE
+from ..gacha.professions import LOCAL_POOLS, pool_excluded_ids
+from ..gacha.schedule import SHOP_CLIENT_TABLE
 from ..util.helper import get_asset_filename, get_httpx_client, is_valid_asset_filename
 from ..util.web_player import web_token_for_player
-from ..util.opening_base_efficiency import BASE_EFFICIENCY_PATH, MAX_BASE_MULTIPLIER, load_base_efficiency
-from ..util.opening_drop_refresh import (
+from ..building.efficiency import (
+    BASE_EFFICIENCY_PATH, MAX_BASE_MULTIPLIER, ONE_SECOND_TRAINING_PATH, load_base_efficiency, load_one_second_training,
+)
+from ..quest.drop_refresh import (
     DropRefreshError, can_refresh_drops, drop_refresh_status, refresh_drop_snapshot,
 )
-from ..util.opening_drops import STAGE_DROPS_PATH, load_stage_drop_multiplier
-from ..util.opening_recruitment import RECRUIT_SETTINGS_PATH, load_guaranteed_senior_tags
-from ..util.opening_shop_diagnostics import shop_overlay_items
-from ..util.opening_shop_order import SHOP_ORDER_SETTINGS_PATH, load_newest_first
-from ..util.opening_side_story import side_story_missing_stages
-from ..util.opening_side_story_reopen import (
+from ..quest.drops import STAGE_DROPS_PATH, load_stage_drop_multiplier
+from ..mission.missions import mission_template_items, side_story_mission_items
+from ..gacha.normal_gacha import RECRUIT_SETTINGS_PATH, load_guaranteed_senior_tags
+from ..shop.diagnostics import shop_overlay_items
+from ..shop.ordering import SHOP_ORDER_SETTINGS_PATH, load_newest_first
+from ..side_story.events import side_story_missing_stages, unsupported_event_items
+from ..side_story.reopen import (
     ACTIVITY_ID, DEFAULT_BATTLE_END, apply_reopen_setting, build_reopen_window, reopen_settings,
 )
-from ..util.opening_trust import TRUST_SETTINGS_PATH, load_opening_trust_multiplier
+from ..social import uids
+from ..char_build.favor import TRUST_SETTINGS_PATH, load_opening_trust_multiplier
 from ..util.player_data import is_opening_mode
-from ..util.request_origin import reject_cross_site
+from ..admin.request_origin import reject_cross_site
 from .bp_assetbundle import DownloadAssetResult, HOT_UPDATE_LIST_JSON, download_asset
 from .bp_config import prepare_android_assets
 
@@ -139,6 +159,15 @@ class MailDraft(BaseModel):
     subject: str
     content: str = ""
     attachments: list[Attachment] = Field(default_factory=list)
+    expireDays: StrictInt = admin_mail.MAIL_LIFETIME_DAYS
+
+
+class StorageCleaning(BaseModel):
+    categories: list[Literal[CLEANABLE]] = Field(min_length=1)
+
+
+class GraduationDraft(BaseModel):
+    features: list[str] | None = None
 
 
 class IdentityDraft(BaseModel):
@@ -160,6 +189,10 @@ class OperatorGrantDraft(BaseModel):
     kind: Literal["favor", "potential", "skills", "training"] = "training"
 
 
+class UidDraft(BaseModel):
+    uid: str
+
+
 class ReassignDraft(BaseModel):
     login: str
 
@@ -171,6 +204,19 @@ class PoolEntry(BaseModel):
 
 class PoolDraft(BaseModel):
     rows: list[PoolEntry]
+
+
+class SeasonChoiceDraft(BaseModel):
+    crisis_v2: str | None = None
+    crisis: str | None = None
+    tower: str | None = None
+    campaign_v2: str | None = None
+    campaign_all: str | None = None
+
+
+class RunEconomyDraft(BaseModel):
+    rlv2: str | None = None
+    sandbox_perm: str | None = None
 
 
 class PoolScheduleDraft(BaseModel):
@@ -200,6 +246,10 @@ class BaseEfficiencyDraft(BaseModel):
     multiplier: FiniteFloat = Field(ge=1, le=MAX_BASE_MULTIPLIER, strict=True)
 
 
+class OneSecondTrainingDraft(BaseModel):
+    enabled: StrictBool
+
+
 class RecruitSettingsDraft(BaseModel):
     enabled: StrictBool
 
@@ -208,7 +258,15 @@ class ShopOrderDraft(BaseModel):
     newestFirst: StrictBool
 
 
+class HintDraft(BaseModel):
+    enabled: StrictBool
+
+
 class WeeklySupplyDraft(BaseModel):
+    enabled: StrictBool
+
+
+class CustomOperatorDraft(BaseModel):
     enabled: StrictBool
 
 
@@ -224,9 +282,9 @@ AssistDraft = create_model(
     __config__=ConfigDict(extra="forbid"),
     win_delay_s=(
         FiniteFloat,
-        Field(opening_assist.DEFAULT_WIN_DELAY, ge=0, le=opening_assist.MAX_WIN_DELAY, strict=True),
+        Field(obc_assist.DEFAULT_WIN_DELAY, ge=0, le=obc_assist.MAX_WIN_DELAY, strict=True),
     ),
-    **{key: (StrictBool, False) for key in opening_assist.ASSIST_KEYS},
+    **{key: (StrictBool, False) for key in obc_assist.ASSIST_KEYS},
 )
 
 
@@ -369,15 +427,15 @@ async def update_trust_settings(draft: TrustDraft):
 @router.get("/api/explore-rules")
 async def explore_rules_settings():
     return {
-        "active": opening_explore_rules.active_explore_rule_set_id(),
-        "default": opening_explore_rules.default_explore_rule_set_id(),
-        "sets": opening_explore_rules.explore_rule_set_choices(),
+        "active": explore_rules.active_explore_rule_set_id(),
+        "default": explore_rules.default_explore_rule_set_id(),
+        "sets": explore_rules.explore_rule_set_choices(),
     }
 
 
 @router.put("/api/explore-rules")
 async def update_explore_rules_settings(draft: ExploreRulesDraft):
-    choice = next((row for row in opening_explore_rules.explore_rule_set_choices() if row["id"] == draft.set), None)
+    choice = next((row for row in explore_rules.explore_rule_set_choices() if row["id"] == draft.set), None)
     if choice is None:
         raise HTTPException(status_code=422, detail="没有这套规则。")
     if not choice["available"]:
@@ -385,7 +443,7 @@ async def update_explore_rules_settings(draft: ExploreRulesDraft):
     try:
         await asyncio.to_thread(
             gacha_schedule.write_atomic,
-            opening_explore_rules.EXPLORE_RULES_SETTINGS_PATH,
+            explore_rules.EXPLORE_RULES_SETTINGS_PATH,
             json.dumps({"set": draft.set}).encode(),
         )
     except OSError as error:
@@ -414,6 +472,24 @@ async def update_base_efficiency_settings(draft: BaseEfficiencyDraft):
         logger.warning("Could not save base efficiency settings: %s", error)
         raise HTTPException(status_code=500, detail="保存基建时间倍率失败。") from error
     return {"multiplier": updated.configured_multiplier}
+
+
+@router.get("/api/one-second-training")
+async def one_second_training_settings():
+    return {"enabled": load_one_second_training(), "default": False}
+
+
+@router.put("/api/one-second-training")
+async def update_one_second_training_settings(draft: OneSecondTrainingDraft):
+    settings = draft.model_dump()
+    try:
+        await asyncio.to_thread(
+            gacha_schedule.write_atomic, ONE_SECOND_TRAINING_PATH, json.dumps(settings).encode()
+        )
+    except OSError as error:
+        logger.warning("Could not save one-second training setting: %s", error)
+        raise HTTPException(status_code=500, detail="保存训练时间设置失败。") from error
+    return settings
 
 
 @router.get("/api/recruit-settings")
@@ -451,12 +527,30 @@ async def update_shop_order_settings(draft: ShopOrderDraft):
     return {"newestFirst": draft.newestFirst, "default": True}
 
 
+@router.get("/api/hints")
+async def hint_settings():
+    return {"enabled": hints.load_hints_enabled(), "default": True}
+
+
+@router.put("/api/hints")
+async def update_hint_settings(draft: HintDraft):
+    settings = draft.model_dump()
+    try:
+        await asyncio.to_thread(
+            gacha_schedule.write_atomic, hints.HINT_SETTINGS_PATH, json.dumps(settings).encode()
+        )
+    except OSError as error:
+        logger.warning("Could not save hint settings: %s", error)
+        raise HTTPException(status_code=500, detail="保存游戏内提示设置失败。") from error
+    return settings
+
+
 @router.get("/api/weekly-supply")
 async def weekly_supply_settings():
     return _with_resource_revision({
-        "enabled": opening_weekly_supply.configured(),
-        "active": opening_weekly_supply.enabled(),
-        "unavailableReason": opening_weekly_supply.unavailable_reason(),
+        "enabled": weekly_supply.configured(),
+        "active": weekly_supply.enabled(),
+        "unavailableReason": weekly_supply.unavailable_reason(),
     })
 
 
@@ -497,13 +591,82 @@ async def save_resource_settings(change: ResourceSettingRequest, response: Respo
     return await _resource_settings_response(runtime, change)
 
 
+@router.get("/api/custom-operators")
+async def custom_operators():
+    const_json_loader.local_operator.rescan()
+    runtime, active = resource_runtime(), active_resources()
+    if runtime is None or active is None:
+        # Without the resource manager none can be in play.
+        choices = dict.fromkeys(const_json_loader.local_operator.configured, False)
+        return {"operators": admin_custom_operators.list_operators({}, choices)}
+    saved = await _resource_settings_response(runtime)
+    return {"operators": admin_custom_operators.list_operators(
+        active.settings, saved["customOperators"], drafted="custom-operators" in saved["pending"],
+    )}
+
+
+@router.get("/api/custom-operators/{operator_id}/avatar")
+async def custom_operator_avatar(operator_id: str):
+    operator = const_json_loader.local_operator.configured.get(operator_id)
+    if operator is None:
+        raise HTTPException(status_code=404)
+    headers = {"Cache-Control": "no-cache"}
+    for filename in ("avatar.png", "portrait.png"):
+        picture = operator.folder / filename
+        if picture.is_file():
+            return FileResponse(picture, media_type="image/png", headers=headers)
+    skin = quote(operator.stand_in[operator_id + "#1"], safe="")
+    return RedirectResponse(f"https://web.hycdn.cn/arknights/game/assets/char_skin/avatar/{skin}.png", headers=headers)
+
+
+@router.put("/api/custom-operators/{operator_id}")
+async def update_custom_operator(operator_id: str, draft: CustomOperatorDraft, runtime=Depends(require_resource_runtime)):
+    const_json_loader.local_operator.rescan()
+    change = ResourceSettingRequest(
+        scope="custom-operators", input={"operatorId": operator_id, "enabled": draft.enabled},
+    )
+    saved = await _resource_settings_response(runtime, change)
+    if "custom-operators" in saved["pending"]:
+        request = ResourceJobRequest(
+            scope="rebuild", input={"draftRevision": saved["draftRevision"]}, baseRevision=saved["revision"],
+            requestId=uuid4().hex,
+        )
+        try:
+            await runtime.jobs.submit(request)
+        except (ResourceJobConflict, ResourceJobFailure) as error:
+            logger.info("The operator switch stays saved for a later rebuild: %s", error)
+    return await custom_operators()
+
+
+@router.get("/api/official-files")
+async def read_official_files(response: Response, runtime=Depends(require_resource_runtime)):
+    response.headers["Cache-Control"] = "no-store"
+    return await runtime.official_files_state()
+
+
+@router.get("/api/storage")
+async def read_storage(response: Response, runtime=Depends(require_resource_runtime)):
+    response.headers["Cache-Control"] = "no-store"
+    return await runtime.storage.view()
+
+
+@router.post("/api/storage/clean")
+async def clean_storage(draft: StorageCleaning, response: Response, runtime=Depends(require_resource_runtime)):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        freed = await runtime.storage.clean(draft.categories)
+    except StorageBusy as error:
+        raise HTTPException(409, str(error)) from error
+    return {**await runtime.storage.view(), "freedBytes": freed}
+
+
 @router.put("/api/weekly-supply")
 async def update_weekly_supply_settings(draft: WeeklySupplyDraft):
     if active_resources() is not None:
         return await _save_resource_setting("weekly-supply", draft.model_dump(), weekly_supply_settings)
     async with side_story_reopen_lock, weekly_supply_lock:
         try:
-            await asyncio.to_thread(opening_weekly_supply.save_settings, draft.enabled)
+            await asyncio.to_thread(weekly_supply.save_settings, draft.enabled)
         except (BadZipFile, ValueError) as error:
             raise HTTPException(status_code=409, detail=str(error)) from error
         except OSError as error:
@@ -514,17 +677,19 @@ async def update_weekly_supply_settings(draft: WeeklySupplyDraft):
 
 @router.get("/api/assist")
 async def assist_settings():
-    return opening_assist.admin_view()
+    return obc_assist.admin_view()
 
 
 @router.get("/api/side-story-reopen")
 async def side_story_reopen_settings():
-    return _with_resource_revision(await asyncio.to_thread(reopen_settings))
+    settings = await asyncio.to_thread(reopen_settings)
+    search.add_activity_fields(settings["activities"])
+    return _with_resource_revision(settings)
 
 
 @router.put("/api/side-story-reopen")
 async def update_side_story_reopen(draft: SideStoryReopenDraft):
-    from ..util.opening_side_story_assets import reopen_publication_ready
+    from ..side_story.assets import reopen_publication_ready
 
     if not draft.model_fields_set:
         raise HTTPException(status_code=422, detail="请选择当前活动。")
@@ -556,6 +721,45 @@ async def update_side_story_reopen(draft: SideStoryReopenDraft):
         return await side_story_reopen_settings()
 
 
+@router.get("/api/season-choice")
+async def season_choice_settings():
+    return await asyncio.to_thread(season_settings)
+
+
+@router.put("/api/season-choice")
+async def update_season_choice(draft: SeasonChoiceDraft):
+    changes = draft.model_dump(exclude_unset=True)
+    if not changes:
+        raise HTTPException(status_code=422, detail="请选择赛季。")
+    try:
+        return await asyncio.to_thread(season_settings, changes)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except OSError as error:
+        logger.warning("Could not save the season choice: %s", error)
+        raise HTTPException(status_code=500, detail="保存赛季失败。") from error
+
+
+@router.get("/api/run-economy")
+async def run_economy_settings():
+    return await asyncio.to_thread(tier_settings)
+
+
+@router.put("/api/run-economy")
+async def update_run_economy(draft: RunEconomyDraft):
+    changes = draft.model_dump(exclude_unset=True)
+    if not changes:
+        raise HTTPException(status_code=422, detail="请选择档位。")
+    try:
+        await asyncio.to_thread(choose_tiers, changes)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except OSError as error:
+        logger.warning("Could not save the run economy choice: %s", error)
+        raise HTTPException(status_code=500, detail="保存数值档位失败。") from error
+    return await run_economy_settings()
+
+
 @router.put("/api/assist")
 async def update_assist_settings(request: Request):
     # Parsed here because FastAPI cannot serialise the error for a NaN or infinite delay.
@@ -569,17 +773,17 @@ async def update_assist_settings(request: Request):
     updates = draft.model_dump(exclude_unset=True)
     async with assist_lock:
         if updates:
-            state = opening_assist.merged_state(updates)
+            state = obc_assist.merged_state(updates)
             try:
                 await asyncio.to_thread(
-                    gacha_schedule.write_atomic, opening_assist.ASSIST_PATH,
-                    opening_assist.encode_state(state),
+                    gacha_schedule.write_atomic, obc_assist.ASSIST_PATH,
+                    obc_assist.encode_state(state),
                 )
             except OSError as error:
                 logger.warning("Could not save the battle assist settings: %s", error)
                 raise HTTPException(status_code=500, detail="保存战斗辅助设置失败。") from error
-            opening_assist.accept_state(state)
-        return opening_assist.admin_view()
+            obc_assist.accept_state(state)
+        return obc_assist.admin_view()
 
 
 @router.get("/api/backup")
@@ -593,17 +797,22 @@ async def download_backup():
     return SaveBackupResponse(backup, f"OpenBachelorS-{stamp}.zip")
 
 
+@router.get("/api/graduation-features")
+async def graduation_features():
+    return graduation.graduation_features()
+
+
 @router.post("/api/players/{player_id}/graduate")
-async def graduate_player(player_id: str):
+async def graduate_player(player_id: str, draft: GraduationDraft | None = None):
     try:
-        return await admin_graduation.graduate_player(player_id)
+        return await graduation.graduate_player(player_id, None if draft is None else draft.features)
     except FileNotFoundError as error:
         raise HTTPException(status_code=404, detail="找不到此玩家的开荒存档。") from error
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
     except OSError as error:
         logger.warning("Could not replace opening profile for graduation: %s", error)
-        raise HTTPException(status_code=500, detail="加载完全体存档失败。") from error
+        raise HTTPException(status_code=500, detail="毕业失败，存档没有改动。") from error
 
 
 @router.get("/api/players/{player_id}/modules")
@@ -695,7 +904,7 @@ async def reassign_player(player_id: str, draft: ReassignDraft):
 @router.get("/api/players/{player_id}/identity")
 async def player_identity(player_id: str):
     try:
-        return {"player": await admin_players.get_player_identity(player_id)}
+        return {"player": await admin_players.get_player_identity(player_id), "uid": uids.player_uid(player_id)}
     except FileNotFoundError as error:
         raise HTTPException(status_code=404, detail="找不到此玩家的开荒存档。") from error
 
@@ -704,6 +913,16 @@ async def player_identity(player_id: str):
 async def update_player_identity(player_id: str, draft: IdentityDraft):
     try:
         return {"player": await admin_players.update_player_identity(player_id, draft.name, draft.number)}
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=404, detail="找不到此玩家的开荒存档。") from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@router.put("/api/players/{player_id}/uid")
+async def change_player_uid(player_id: str, draft: UidDraft):
+    try:
+        return {"uid": await uids.change_player_uid(player_id, draft.uid)}
     except FileNotFoundError as error:
         raise HTTPException(status_code=404, detail="找不到此玩家的开荒存档。") from error
     except ValueError as error:
@@ -733,6 +952,61 @@ async def remove_player_operator(player_id: str, inst_id: str):
         raise HTTPException(status_code=500, detail="移除干员失败。") from error
 
 
+class OperatorSkillEdit(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    form: StrictStr
+    index: StrictInt
+    specializeLevel: StrictInt
+
+
+class OperatorModuleEdit(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    form: StrictStr
+    id: StrictStr
+    level: StrictInt
+
+
+class OperatorEditDraft(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    phase: StrictInt | None = None
+    level: StrictInt | None = None
+    potential: StrictInt | None = None
+    trust: StrictInt | None = None
+    skillLevel: StrictInt | None = None
+    skills: list[OperatorSkillEdit] | None = Field(default_factory=list, max_length=32)
+    modules: list[OperatorModuleEdit] | None = Field(default_factory=list, max_length=32)
+
+
+@router.get("/api/players/{player_id}/operators/{inst_id}")
+async def player_operator(player_id: str, inst_id: str):
+    try:
+        return await operator_edit.get_operator_detail(player_id, inst_id)
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=404, detail="找不到此玩家的开荒存档。") from error
+    except admin_players.OperatorNotOwned as error:
+        raise HTTPException(status_code=404, detail="找不到该干员。") from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@router.put("/api/players/{player_id}/operators/{inst_id}")
+async def edit_player_operator(player_id: str, inst_id: str, draft: OperatorEditDraft):
+    try:
+        return await operator_edit.edit_player_operator(player_id, inst_id, draft.model_dump(exclude_none=True))
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=404, detail="找不到此玩家的开荒存档。") from error
+    except admin_players.OperatorNotOwned as error:
+        raise HTTPException(status_code=404, detail="找不到该干员。") from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except OSError as error:
+        logger.exception("Could not edit operator %s of an opening profile", inst_id)
+        raise HTTPException(status_code=500, detail="编辑干员失败。") from error
+
+
 @router.get("/api/players/{player_id}/export")
 async def export_player(player_id: str):
     try:
@@ -754,7 +1028,7 @@ async def export_player(player_id: str):
 @router.get("/api/players/{player_id}/shop-bundle-limits")
 async def player_bundle_limits(player_id: str):
     try:
-        return {"bundles": await admin_shop_bundles.get_bundle_limits(player_id)}
+        return {"bundles": await shop_bundles.get_bundle_limits(player_id)}
     except FileNotFoundError as error:
         raise HTTPException(status_code=404, detail="找不到此玩家的开荒存档。") from error
 
@@ -762,7 +1036,7 @@ async def player_bundle_limits(player_id: str):
 @router.delete("/api/players/{player_id}/shop-bundle-limits/{good_id}")
 async def reset_player_bundle_limit(player_id: str, good_id: str):
     try:
-        return {"bundle": await admin_shop_bundles.reset_bundle_limit(player_id, good_id)}
+        return {"bundle": await shop_bundles.reset_bundle_limit(player_id, good_id)}
     except FileNotFoundError as error:
         raise HTTPException(status_code=404, detail="找不到此玩家的开荒存档。") from error
     except ValueError as error:
@@ -793,11 +1067,10 @@ async def player_battle_reports(
     return {"reports": reports, "limit": battle_reports.report_limit(), "unreadable": unreadable}
 
 
-@router.get("/api/players/{player_id}/battle-reports/{report_id}")
-async def player_battle_report(player_id: str, report_id: int):
+async def _player_battle_report(player_id, report_id, *, raw=False):
     try:
         profile = admin_players.existing_player_path(player_id)
-        return await battle_reports.get_report(profile, report_id)
+        report = await battle_reports.get_report(profile, report_id, raw=raw)
     except FileNotFoundError as error:
         raise HTTPException(status_code=404, detail="找不到此玩家的开荒存档。") from error
     except battle_reports.ReportNotFound as error:
@@ -805,6 +1078,30 @@ async def player_battle_report(player_id: str, report_id: int):
     except battle_reports.UnreadableReport as error:
         logger.warning("Could not read battle report %s for %s", report_id, profile)
         raise HTTPException(status_code=500, detail="读取战报失败。") from error
+    return profile, report
+
+
+@router.get("/api/players/{player_id}/battle-reports/{report_id}")
+async def player_battle_report(player_id: str, report_id: int):
+    profile, report = await _player_battle_report(player_id, report_id)
+    return await battle_report_labels.enrich_report(profile, report)
+
+
+@router.get("/api/players/{player_id}/battle-reports/{report_id}/raw")
+async def raw_player_battle_report(player_id: str, report_id: str, download: bool = False):
+    if not report_id.isascii() or not report_id.isdecimal():
+        raise HTTPException(status_code=404, detail="找不到该战报。")
+    try:
+        report_number = int(report_id)
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail="找不到该战报。") from error
+    _, encoded = await _player_battle_report(player_id, report_number, raw=True)
+    headers = {"X-Content-Type-Options": "nosniff"}
+    if download:
+        safe_save = re.sub(r"[^a-zA-Z0-9_.-]+", "_", player_id)
+        filename = f"battle-report-{safe_save}-{report_number:08d}.json"
+        headers["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return Response(encoded, media_type="application/json; charset=utf-8", headers=headers)
 
 
 @router.get("/api/catalog")
@@ -814,8 +1111,8 @@ async def catalog(kind: admin_mail.AttachmentKind, q: str = "", min_rarity: int 
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
     if for_pool:
-        special = special_operator_ids()
-        items = [item for item in items if item["id"] not in special]
+        excluded = pool_excluded_ids()
+        items = [item for item in items if item["id"] not in excluded]
     return {"items": items}
 
 
@@ -832,7 +1129,7 @@ async def send_mail(player_id: str, draft: MailDraft):
     try:
         mail = await admin_mail.send_admin_mail(
             player_id, draft.subject, draft.content,
-            [attachment.model_dump() for attachment in draft.attachments],
+            [attachment.model_dump() for attachment in draft.attachments], draft.expireDays,
         )
     except FileNotFoundError as error:
         raise HTTPException(status_code=404, detail="找不到此玩家的开荒存档。") from error
@@ -851,20 +1148,43 @@ async def delete_mail(player_id: str, mail_id: int | None = None):
 
 @router.get("/api/pools")
 async def pools():
-    return {"pools": admin_gacha.list_admin_pools()}
+    return {"pools": gacha.list_admin_pools()}
 
 
 def pool_schedule_response(schedule):
-    pools = gacha_schedule.list_schedule_pools(schedule, admin_gacha.load_pool_overrides())
+    overrides = gacha.load_pool_overrides()
+    pools = gacha_schedule.list_schedule_pools(schedule, overrides)
+    search.add_schedule_fields(pools, overrides)
     return _with_resource_revision({"pools": pools})
+
+
+def _rule_set_reports():
+    """The report functions of the rule sets, each returning overview rows."""
+    from ..medals import overview as medal_overview
+    from ..modes.rlv2 import overview_items as rlv2_overview_items
+    from ..modes.sandbox_perm.topics import topic_overlay_items
+    from ..building.buffs.base import base_skill_overlay_items
+    from ..crisis_v2.assets import season_overlay_items
+    from ..quest.drops import drop_calibration_overlay_items
+    from ..char_build.equipment import module_mission_template_items
+    from ..tower.missions import tower_mission_template_items
+    from ..gacha.normal_gacha import recruit_tag_overlay_items
+    from ..gacha.linkage import linkage_overview_items
+    from ..user.template import operator_asset_issues
+    from .. import special_operator
+
+    return (
+        side_story_missing_stages, unsupported_event_items, side_story_mission_items, activities.overview_items,
+        shop_overlay_items, drop_calibration_overlay_items, recruit_tag_overlay_items, base_skill_overlay_items,
+        season_overlay_items, topic_overlay_items, medal_overview.overview_items, mission_template_items,
+        module_mission_template_items, rlv2_overview_items, tower_mission_template_items, linkage_overview_items,
+        special_operator.overview_items, operator_asset_issues, const_json_loader.local_operator.overview_items,
+    )
 
 
 @router.get("/api/overlays")
 async def overlays():
-    from ..util.opening_base_skills import base_skill_overlay_items
-    from ..util.opening_drops import drop_calibration_overlay_items
-    from ..util.opening_home_cosmetic_assets import home_cosmetic_overlay_items
-    from .bp_gacha import opening_recruit_tag_overlay_items
+    from ..shop.home_cosmetic_assets import home_cosmetic_overlay_items
 
     active = active_resources()
     configured = active.settings["gachaSchedule"] if active else await asyncio.to_thread(gacha_schedule.load_configured_schedule)
@@ -874,7 +1194,7 @@ async def overlays():
         table, prepared = gacha_schedule.table_pool_ids(), active.settings.get("gachaPoolIds", [])
 
         def pending_reason(pool_id):
-            if pool_id in PROFESSION_POOLS:
+            if pool_id in LOCAL_POOLS:
                 return "历史卡池资源待准备。"
             if pool_id not in table:
                 return "当前卡池表没有此卡池。"
@@ -884,22 +1204,22 @@ async def overlays():
 
         items.extend({"id": f"gacha-pool:{pool_id}", "state": "off", "reason": pending_reason(pool_id)}
                      for pool_id in sorted(active.settings.get("gachaPending", {})))
-    local_items = await asyncio.to_thread(
-        lambda: side_story_missing_stages() + shop_overlay_items() + drop_calibration_overlay_items()
-        + opening_recruit_tag_overlay_items() + base_skill_overlay_items()
-    )
+    local_items = await asyncio.to_thread(lambda: [item for report in _rule_set_reports() for item in report()])
     for item in local_items:
         stock_base.log_off(item["id"], item["reason"])
     items.extend(local_items)
     items.extend(home_cosmetic_overlay_items())
     items.extend(resource_overlay_items())
-    reopen = await side_story_reopen_settings()
+    for hook in features.FEATURES.hooks("overlay_items"):
+        items.extend(hook())
+    reopen = await asyncio.to_thread(reopen_settings, issues=items)
     if reopen["configuredActivityId"] is not None:
         item_id = f"activity-reopen:{reopen['configuredActivityId']}"
         reason = reopen["unavailableReason"]
         if reason is not None:
             stock_base.log_off(item_id, reason)
         items.append({"id": item_id, "state": "off" if reason else "on", "reason": reason})
+    items.extend(stock_base.unsupported_items())
     for item in items:
         item.setdefault("code", None)
     return {
@@ -978,7 +1298,7 @@ def prepare_historical_pools(version, pools):
     }
     metadata = gacha_history.prepare_history(sources, dependency_paths)
     path = gacha_bundle.asset_path(version).with_name("gacha_history.json")
-    if pools.keys() & gacha_schedule.LINKAGE_NATIVE_UI_POOLS:
+    if pools.keys() & gacha_schedule.linkage_native_ui_pools():
         metadata["linkageScripts"] = gacha_linkage_asset.publish_rule_scripts(
             runtime_assets.source_path(
                 gacha_schedule.base_version(), get_asset_filename(gacha_linkage_asset.entry_name()),
@@ -1132,7 +1452,7 @@ async def save_all_pool_schedules(draft: BulkPoolScheduleDraft):
         candidates = gacha_schedule.schedule_pools() if draft.mode == "open" else active
         selected = gacha_schedule.editable_pool_ids(candidates, draft.category)
         if draft.category is None:
-            selected -= PROFESSION_POOLS.keys()
+            selected -= LOCAL_POOLS.keys()
         schedule = gacha_schedule.apply_schedule_selection(active, selected, draft.mode)
         if (
             schedule != active
@@ -1161,7 +1481,7 @@ async def save_pool_schedule(pool_id: str, draft: PoolScheduleDraft):
 @router.get("/api/pools/{pool_id}")
 async def pool_override(pool_id: str):
     try:
-        rows = admin_gacha.get_pool_override(pool_id)
+        rows = gacha.get_pool_override(pool_id)
     except FileNotFoundError as error:
         raise HTTPException(status_code=404, detail="找不到可编辑的标准寻访卡池。") from error
     characters = const_json_loader[CHARACTER_TABLE]
@@ -1176,7 +1496,7 @@ async def pool_override(pool_id: str):
 @router.put("/api/pools/{pool_id}")
 async def save_pool_override(pool_id: str, draft: PoolDraft):
     try:
-        return {"rows": admin_gacha.set_pool_override(pool_id, [row.model_dump() for row in draft.rows])}
+        return {"rows": gacha.set_pool_override(pool_id, [row.model_dump() for row in draft.rows])}
     except FileNotFoundError as error:
         raise HTTPException(status_code=404, detail="找不到可编辑的标准寻访卡池。") from error
     except ValueError as error:
@@ -1186,7 +1506,7 @@ async def save_pool_override(pool_id: str, draft: PoolDraft):
 @router.delete("/api/pools/{pool_id}")
 async def remove_pool_override(pool_id: str):
     try:
-        admin_gacha.clear_pool_override(pool_id)
+        gacha.clear_pool_override(pool_id)
     except FileNotFoundError as error:
         raise HTTPException(status_code=404, detail="找不到可编辑的标准寻访卡池。") from error
     return {"rows": None}

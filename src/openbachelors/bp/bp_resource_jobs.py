@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
-from ..util.resource_jobs import ResourceJobConflict, ResourceJobFailure, ResourceJobRequest, ResourceJobs
+from ..resource.jobs import ResourceJobConflict, ResourceJobFailure, ResourceJobRequest, ResourceJobs
 
 
 def create_resource_jobs_router(jobs) -> APIRouter:
@@ -17,6 +17,17 @@ def create_resource_jobs_router(jobs) -> APIRouter:
     @router.get("/{job_id}")
     async def read_resource_job(job_id: str, response: Response, jobs: ResourceJobs = Depends(resolve)):
         job = await jobs.get(job_id)
+        if job is None:
+            raise HTTPException(404, "资源任务不存在。")
+        response.headers["Cache-Control"] = "no-store"
+        return job
+
+    @router.post("/{job_id}/cancel")
+    async def cancel_resource_job(job_id: str, response: Response, jobs: ResourceJobs = Depends(resolve)):
+        try:
+            job = await jobs.cancel(job_id)
+        except ResourceJobConflict as error:
+            raise HTTPException(409, str(error)) from error
         if job is None:
             raise HTTPException(404, "资源任务不存在。")
         response.headers["Cache-Control"] = "no-store"

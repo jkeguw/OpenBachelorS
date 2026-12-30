@@ -11,16 +11,16 @@ change.
 import logging
 from functools import lru_cache
 
+from ..admin.players import existing_player_path, load_existing_player, profile_view
 from ..const.filepath import CHARACTER_TABLE, HANDBOOK_INFO_TABLE, RES_EXCEL_DIRPATH
+from ..medals.activity import refresh_historical_side_story_operator_medal
+from ..medals.award import refresh_opening_medals
+from ..user.template import add_opening_operator
 from .admin_modules import apply_missions, unlock_profile_modules
-from .admin_players import existing_player_path, load_existing_player, profile_view
 from .const_json_loader import const_json_loader
 from .faketime import faketime
 from .helper import get_char_num_id
-from .opening_activity_medals import refresh_historical_side_story_operator_medal
-from .opening_medals import refresh_opening_medals
-from .opening_save import backup_opening_profile, get_opening_profile_lock, write_opening_profile
-from .opening_template import add_opening_operator
+from .profile_store import backup_opening_profile, get_opening_profile_lock, write_opening_profile
 
 logger = logging.getLogger(__name__)
 

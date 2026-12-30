@@ -2,12 +2,12 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from ..util.faketime import faketime
-from ..util.opening_item_use import (
+from ..depot.item_use import (
     ItemUseError,
     consume_opening_consumable,
     depot_voucher_definition,
 )
-from ..util.operator_reward import award_opening_operator
+from ..user.operator_reward import award_opening_operator
 from ..util.player_data import player_data_decorator
 
 

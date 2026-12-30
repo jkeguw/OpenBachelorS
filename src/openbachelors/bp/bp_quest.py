@@ -2,13 +2,12 @@ from fastapi import APIRouter
 from fastapi import Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 
-from ..const.json_const import true, false, null
+from ..const.json_const import false
 from ..const.filepath import CONFIG_JSON, VERSION_JSON, ASSIST_JSON
 from ..util.const_json_loader import const_json_loader
 from ..util.faketime import faketime
 from ..util.player_data import player_data_decorator
 from ..util.helper import (
-    decode_battle_log,
     decode_battle_replay,
     get_friend_uid_from_assist_lst_idx,
     get_assist_lst_idx_from_friend_uid,
@@ -16,42 +15,31 @@ from ..util.helper import (
     get_assist_lst_idx_from_friend_uid_ext,
 )
 from ..util.battle_log_logger import log_battle_log_if_necessary
+from ..util.battle_replay_manager import EXPIRED_REPLAYS
 from ..util.assist_ext import (
-    build_assist_char_obj,
+    squad_assist,
     profession_lst,
     profession_assist_lst_dict,
 )
-from ..util.opening_activity_battle_medals import record_opening_activity_battle_medals
-from ..util.opening_base_visits import record_opening_assist_clear
-from ..util.opening_campaign import opening_replay_attempt
-from ..util.opening_chapter_records import claim_opening_chapter_records
-from ..util.opening_content_progress import record_opening_content_battle, record_opening_content_story
-from ..util.opening_enemy_archive import record_opening_enemy_encounters
-from ..util.opening_mission import (
-    record_opening_battle_missions,
-    refresh_opening_missions,
-)
-from ..util.opening_equipment import (
-    award_opening_battle_trust,
-    opening_squad_equipment_available,
-    record_opening_module_battle,
+from ..campaign_v2.battle import campaign_replay_stage
+from ..quest.battle import battle_finish, battle_start
+from ..quest.mainline_record import claim_opening_chapter_records
+from ..mission.missions import refresh_opening_missions
+from ..char_build.equipment import (
+    squad_equipment_available,
     record_opening_module_replay,
-    remember_opening_battle_squad,
 )
-from ..util.opening_hidden_stage import claim_special_story_reward
-from ..util.opening_quest import (
+from ..quest.stage import (
     BATTLE_ATTEMPT_KEY,
-    FAILED,
     award_story_stage_extras,
     battle_error,
-    confirm_opening_six_star_reward,
     edit_opening_stage_runes,
     finish_opening_story_stage,
     get_opening_stage,
-    settle_opening_battle,
-    start_opening_battle,
 )
-from ..util.opening_six_star import confirm_six_star_rewards, unlock_six_star_fog
+from ..quest.six_star import confirm_six_star_rewards, unlock_six_star_fog
+from ..activities import SIDE_STORIES
+from ..side_story.events import side_story_stage_activity
 
 from .bp_mission import require_opening_missions
 
@@ -66,7 +54,7 @@ async def quest_squadFormation(player_data, request: Request):
 
     squad_id = request_json["squadId"]
     slots = request_json["slots"]
-    if player_data.is_opening and not opening_squad_equipment_available(player_data, slots):
+    if player_data.is_opening and not squad_equipment_available(player_data, slots):
         return battle_error("Squad module is unavailable")
     player_data["troop"]["squads"][squad_id]["slots"] = slots
     if player_data.is_opening:
@@ -88,52 +76,13 @@ async def quest_changeSquadName(player_data, request: Request):
     return response
 
 
-def opening_battle_start(player_data, request_json):
-    extra = player_data.extra_save.save_obj
-    previous = extra.get(BATTLE_ATTEMPT_KEY)
-    response = start_opening_battle(player_data, request_json)
-    attempt = extra.get(BATTLE_ATTEMPT_KEY)
-    if response["result"] == 0 and attempt is not previous:
-        remember_opening_battle_squad(
-            player_data, attempt, request_json.get("squad"), request_json.get("squadId"),
-            request_json.get("assistFriend"),
-        )
-    return response
-
-
-def opening_battle_finish(player_data, request_json):
-    data = request_json.get("data")
-    if not isinstance(data, str):
-        return battle_error("Missing battle result")
-    try:
-        summary = decode_battle_log(player_data, data)
-    except ValueError:
-        return battle_error("Invalid battle result")
-    if "battleData" not in summary and "battleData" in request_json:
-        summary["battleData"] = request_json["battleData"]
-    response = settle_opening_battle(player_data, summary)
-    if response["result"] == 0:
-        attempt = player_data.extra_save.save_obj[BATTLE_ATTEMPT_KEY]
-        if not attempt["practice"]:
-            record_opening_enemy_encounters(player_data, attempt["stageId"], summary)
-        trust_changed = award_opening_battle_trust(player_data, attempt, summary)
-        record_opening_module_battle(player_data, attempt, summary)
-        record_opening_battle_missions(player_data, attempt)
-        record_opening_assist_clear(player_data, attempt, attempt["completeState"])
-        if trust_changed and attempt["completeState"] == FAILED:
-            refresh_opening_missions(player_data)
-        record_opening_activity_battle_medals(player_data, attempt, summary)
-        record_opening_content_battle(player_data, attempt, summary, response)
-    return response
-
-
 @router.post("/quest/battleStart")
 @player_data_decorator
 async def quest_battleStart(player_data, request: Request):
     request_json = await request.json()
 
     if player_data.is_opening:
-        return opening_battle_start(player_data, request_json)
+        return battle_start(player_data, request_json)
 
     stage_id = request_json["stageId"]
     player_data.extra_save.save_obj["cur_stage_id"] = stage_id
@@ -155,7 +104,7 @@ async def quest_battleFinish(player_data, request: Request):
     request_json = await request.json()
 
     if player_data.is_opening:
-        return opening_battle_finish(player_data, request_json)
+        return battle_finish(player_data, request_json)
 
     log_battle_log_if_necessary(player_data, request_json["data"])
 
@@ -263,24 +212,7 @@ async def quest_getAssistList(player_data, request: Request):
     response = {"allowAskTs": 1700000000, "assistList": []}
 
     for assist_char_id, friend_uid in zip(assist_lst, friend_uid_lst):
-        assist_char_obj = build_assist_char_obj(player_data, assist_char_id)
-        response["assistList"].append(
-            {
-                "uid": friend_uid,
-                "aliasName": null,
-                "nickName": "Undergraduate",
-                "nickNumber": "1234",
-                "level": 120,
-                "avatarId": "0",
-                "avatar": {"type": "ICON", "id": "avatar_def_01"},
-                "lastOnlineTime": 1700000000,
-                "assistCharList": [assist_char_obj, null, null],
-                "powerScore": 0,
-                "isFriend": true,
-                "canRequestFriend": false,
-                "assistSlotIndex": 0,
-            }
-        )
+        response["assistList"].append(squad_assist(player_data, assist_char_id, friend_uid))
 
     return response
 
@@ -304,26 +236,27 @@ async def quest_saveBattleReplay(player_data, request: Request):
 
     response = {}
 
-    battle_replay = request_json["battleReplay"]
+    battle_id = request_json.get("battleId")
+    campaign_stage = campaign_replay_stage(player_data, battle_id) if player_data.is_opening else None
+    stage_id = campaign_stage or player_data.extra_save.save_obj.get("cur_stage_id")
+    if stage_id is None:
+        return response
+
     attempt = None
-    if player_data.is_opening:
-        attempt = opening_replay_attempt(player_data, request_json.get("battleId"))
-        if attempt is None or attempt.get("practice"):
-            return response
-        stage_id = attempt["stageId"]
-        if not replay_battle_cleared(attempt):
-            return response
-    else:
-        stage_id = player_data.extra_save.save_obj.get("cur_stage_id", None)
-        if stage_id is None:
+    if player_data.is_opening and not campaign_stage:
+        attempt = player_data.extra_save.save_obj.get(BATTLE_ATTEMPT_KEY)
+        if (
+            not attempt or attempt["stageId"] != stage_id or attempt["battleId"] != battle_id
+            or attempt["practice"] or attempt.get("completeState") != 3 or attempt.get("moduleReplayRecorded")
+        ):
             return response
 
+    battle_replay = request_json["battleReplay"]
     await player_data.battle_replay_manager.save_battle_replay(stage_id, battle_replay)
+    player_data.extra_save.save_obj.get(EXPIRED_REPLAYS, {}).pop(stage_id, None)
 
-    stages = player_data["dungeon"]["stages"]
-    if stage_id in stages:
-        stages[stage_id]["hasBattleReplay"] = 1
-    if player_data.is_opening and not attempt.get("moduleReplayRecorded"):
+    player_data["dungeon"]["stages"][stage_id]["hasBattleReplay"] = 1
+    if attempt:
         record_opening_module_replay(player_data, attempt, decode_battle_replay(battle_replay))
 
     return response
@@ -348,11 +281,7 @@ async def quest_finishStoryStage(player_data, request: Request):
     request_json = await request.json()
 
     if player_data.is_opening:
-        stage_id = request_json.get("stageId")
-        response = finish_opening_story_stage(player_data, stage_id)
-        if response["result"] == 0:
-            record_opening_content_story(player_data, stage_id, response)
-        return response
+        return finish_opening_story_stage(player_data, request_json.get("stageId"))
 
     response = {
         "result": 0,
@@ -405,20 +334,6 @@ async def quest_getMainlineRecordRewards(player_data, request: Request):
         return JSONResponse({"items": [], "playerDataDelta": {"modified": {}, "deleted": {}}})
     return {"items": items}
 
-
-@router.post("/quest/confirmSixStarReward")
-@player_data_decorator
-async def quest_confirmSixStarReward(player_data, request: Request):
-    request_json = await request.json()
-
-    group_id = request_json.get("groupId")
-    reward_ids = request_json.get("rewardIds") or []
-
-    if player_data.is_opening:
-        items = confirm_opening_six_star_reward(player_data, group_id, reward_ids)
-        if items is None:
-            return JSONResponse({"result": 1, "error": "Invalid six star milestone group"})
-        return {"items": items}
 
     response = {"items": []}
     return response
@@ -489,5 +404,11 @@ async def quest_unlockStageFog(player_data, request: Request):
 
     if not player_data.is_opening:
         return {}
-    error = unlock_six_star_fog(player_data, request_json.get("stageId"))
+    stage_id = request_json.get("stageId")
+    activity_id = side_story_stage_activity(stage_id)
+    play = SIDE_STORIES.get(activity_id) if activity_id else None
+    if play and play.unlock_stage_fog:
+        error = play.unlock_stage_fog(player_data, activity_id, stage_id)
+    else:
+        error = unlock_six_star_fog(player_data, stage_id)
     return battle_error(error) if error else {}
