@@ -6,8 +6,6 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from weakref import WeakValueDictionary
 
-import aiofiles
-
 from .windows_sharing import retry_windows_sharing
 
 
@@ -15,6 +13,9 @@ OPENING_TEMPLATE_VERSION = 1
 OPENING_PROFILE_DIR_PREFIX = "+"
 BASE32_LOWER = frozenset("abcdefghijklmnopqrstuvwxyz234567")
 opening_profile_locks = WeakValueDictionary()
+# The text of every save that was read or written, so that a save that did not
+# change is not written again.
+_known_text: dict[str, str] = {}
 
 
 def encode_opening_profile_dir(player_id):
@@ -65,11 +66,18 @@ def get_opening_profile_lock(path):
 
 
 async def load_opening_profile(path):
+    """The save of a profile; the file is read in a thread, it is a big one."""
+    return await asyncio.to_thread(read_opening_profile, path)
+
+
+def read_opening_profile(path):
+    """The save of a profile, and the text it was read from."""
     try:
-        async with aiofiles.open(path, encoding="utf-8") as f:
-            return decode_opening_profile(await f.read())
+        raw = Path(path).read_text(encoding="utf-8")
     except FileNotFoundError:
         return None
+    _known_text[str(path)] = raw
+    return decode_opening_profile(raw)
 
 
 def decode_opening_profile(content):
@@ -120,6 +128,17 @@ def backup_opening_profile(path, operation):
 
 
 def write_opening_profile(path, profile):
+    """Write a save, unless the file already holds it.
+
+    The text of the save of an account is megabytes, and most requests change
+    nothing, so writing it again would cost more than the request itself.
+    """
+    key = str(path)
+    text = json.dumps(profile, ensure_ascii=False, separators=(",", ":"))
+    if _known_text.get(key) == text:
+        return False
+
+    path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = None
     try:
@@ -131,10 +150,12 @@ def write_opening_profile(path, profile):
             delete=False,
         ) as f:
             tmp_path = Path(f.name)
-            json.dump(profile, f, ensure_ascii=False, indent=4)
+            f.write(text)
             f.flush()
             os.fsync(f.fileno())
         retry_windows_sharing(os.replace, tmp_path, path)
     finally:
         if tmp_path is not None:
             tmp_path.unlink(missing_ok=True)
+    _known_text[key] = text
+    return True
