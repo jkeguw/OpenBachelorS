@@ -68,6 +68,7 @@ from ..gacha.advanced_gacha import initialize_open_linkage_pity
 from ..gacha.local import sync_profession_pity
 from ..modes.rlv2.saved_run import resume_saved_run
 from ..special_operator.nodes import adopt_owned
+from ..util.client_shop import client_shop
 from ..shop.skin import repair_skin_purchase_bonus
 
 router = APIRouter()
