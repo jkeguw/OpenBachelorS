@@ -153,9 +153,9 @@ async def config_prod_official_Android_version(request: Request):
 @router.get("/config/prod/official/Windows/version")
 async def config_prod_official_Windows_version(request: Request):
     version = const_json_loader[VERSION_WINDOWS_JSON]["version"].copy()
-    if gacha_schedule.schedule_supported():
+    if schedule.schedule_supported():
         published = await bp_assetbundle.prepare_windows_publication(
-            version["resVersion"], gacha_schedule.load_schedule(),
+            version["resVersion"], schedule.load_schedule(),
         )
         if published is not None:
             version["resVersion"] = published
