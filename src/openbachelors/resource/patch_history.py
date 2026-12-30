@@ -9,6 +9,7 @@ from zipfile import BadZipFile, ZipFile
 from zlib import error as ZipDataError
 
 from . import bundle_patch, gacha_bundle, gacha_linkage_asset, entry_hub
+from ..features.permanent_side_story_medals.patch import reopened_medal_edits
 from ..side_story import assets as side
 from ..util import startup_progress
 from . import stock_base
@@ -276,6 +277,7 @@ def _load_delta(activity_id, root, remote_files=None):
 
 def _shared_bundles(index, delta, activity_id):
     names = {kind: index.locate(kind) for kind in WINDOW_TABLES}
+    names["medal"] = index.locate("medal")
     if _base_record(activity_id):
         names["hub"] = index.locate("hub")
     if delta is not None:
@@ -289,11 +291,9 @@ def _shared_bundles(index, delta, activity_id):
     return names
 
 
-def history_patch_members(window, manifest_bytes, raw_index, *, template_root=SIDE_STORY_RESOURCES):
+def history_patch_members(window, stock):
     """Declare which stock members must be verified before compiling one activity patch."""
-    _, entries, index = _stock_layout(manifest_bytes, raw_index)
-    delta = _load_delta(window.activity_id, template_root)
-    return _members(window, entries, index, delta)
+    return _members(window, stock.manifest.entries, stock.index, _load_delta(window.activity_id, SIDE_STORY_RESOURCES))
 
 
 def _members(window, entries, index, delta):
@@ -711,6 +711,7 @@ def build_history_patch(
             if names[kind] not in defer_windows:
                 operations.extend(_window_edits(kind, names[kind], members[names[kind]], plan, window))
             startup_progress.tick()
+        operations.extend(reopened_medal_edits(names["medal"], members[names["medal"]], window))
         if delta is not None:
             added, inputs = _delta_operations(
                 delta, entries, raw_index, index, names, members, read_member, member_edits,

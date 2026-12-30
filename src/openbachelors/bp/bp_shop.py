@@ -135,11 +135,12 @@ async def shop_buySocialGood(player_data, request: Request):
 @router.post("/shop/getLowGoodList")
 @player_data_decorator
 async def shop_getLowGoodList(player_data, request: Request):
-    response = low_good_catalog()
-    if player_data.is_opening:
-        keep_in_order("/shop/getLowGoodList")
-        refresh_opening_shop(player_data, "LS", int(faketime()))
-    return response
+    if not player_data.is_opening:
+        return low_good_catalog()
+    now = int(faketime())
+    keep_in_order("/shop/getLowGoodList")
+    refresh_opening_shop(player_data, "LS", now)
+    return low_good_catalog(now)
 
 
 @router.post("/shop/buyLowGood")
@@ -165,7 +166,8 @@ async def shop_getHighGoodList(player_data, request: Request):
         response = high_catalog(player_data, int(faketime()))
         goods = response["goodList"]
         response["goodList"] = newest_first(
-            goods, pool_goods_key(goods, high_good_kind), route="/shop/getHighGoodList",
+            goods, pool_goods_key(goods, high_good_kind, reference_kinds=("one-time", "recurring")),
+            route="/shop/getHighGoodList",
             renumber=("slotId", "number"),
         )
         return response

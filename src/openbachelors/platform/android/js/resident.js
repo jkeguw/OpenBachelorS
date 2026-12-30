@@ -3857,6 +3857,9 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
 
   // src/resident/java-hooks.ts
   var parameters = {};
+  function localServer() {
+    return parameters.no_proxy ? void 0 : parameters.proxy_url?.replace(/\/+$/, "");
+  }
   function proxyUrl(url) {
     if (!parameters.proxy_url || parameters.no_proxy || !url.startsWith("https://") && !url.startsWith("http://")) {
       return url;
@@ -3970,9 +3973,9 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
     }
     let installed = 0;
     let skipped = 0;
-    for (const install of hooks) {
+    for (const install4 of hooks) {
       try {
-        install();
+        install4();
         installed++;
       } catch (error) {
         skipped++;
@@ -4000,6 +4003,955 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
       }
     }
   };
+
+  // src/resident/enemy_numbers.ts
+  var ratings = [
+    ["_hp", "maxHp"],
+    ["_attack", "atk"],
+    ["_defence", "def"],
+    ["_magDef", "magicResistance"],
+    ["_moveSpeed", "moveSpeed"],
+    ["_atkSpeed", "baseAttackTime"],
+    ["_enemyDamageRes", "epDamageResistance"],
+    ["_enemyRes", "epResistance"]
+  ];
+  function applyRaid(runes, id, values) {
+    if (!runes)
+      return null;
+    const out = values.slice();
+    const keys = ["max_hp", "atk", "def", "magic_resistance", "move_speed", "", "", "", "attack_speed"];
+    const used = /* @__PURE__ */ new Map();
+    for (const { key, board } of runes) {
+      if (/^(char_|cbuff_|gbuff_|global_|level_(hidden_group_|predefines_)|enemy_(attackradius_|weight_|skill_(cd_|radius_|init_cd_|sp_))|ebuff_(attack_radius|weight|skill_cd|skill_radius))/.test(key))
+        continue;
+      if (/^(env_system_new|map_tile_blackb_)/.test(key) && ![...board.keys()].some((k) => /(^|\.)(atk|def|max_hp|magic_resistance|move_speed|attack_speed|base_attack_time|ep_resistance|ep_damage_resistance|speed_scale)$/.test(k)))
+        continue;
+      if (key === "level_enemy_replace")
+        return null;
+      const targets = String(board.get("enemy") ?? "").split("|");
+      if (board.has("enemy") && !targets.every((t) => /^enemy_\w+$/.test(t)))
+        return null;
+      if (board.has("enemy") && !targets.includes(id))
+        continue;
+      const excluded = String(board.get("enemy_exclude") ?? "").split("|");
+      if (board.has("enemy_exclude") && !excluded.every((t) => /^enemy_\w+$/.test(t)))
+        return null;
+      if (excluded.includes(id))
+        continue;
+      if (key !== "enemy_attribute_mul" && key !== "enemy_attribute_add")
+        return null;
+      for (const [stat, value] of board) {
+        if (["enemy", "enemy_exclude", "mass_level"].includes(stat))
+          continue;
+        const i = keys.indexOf(stat);
+        if (!stat || i < 0 || typeof value !== "number" || !Number.isFinite(value) || used.has(i) && used.get(i) !== key || i === 8 && value < 0)
+          return null;
+        used.set(i, key);
+        const v = Math.fround(key.endsWith("_mul") ? out[i] * value : out[i] + value);
+        out[i] = i >= 3 ? v : v % 2 === 0.5 ? Math.floor(v) : Math.round(v);
+      }
+    }
+    return out.some((v, i) => Number.isFinite(v) && v !== values[i]) ? out : void 0;
+  }
+  var formulas = /* @__PURE__ */ new Map();
+  for (const [attr, op, prefixes] of [
+    ["atk", "scale", "RayTile RayTileM2"],
+    ["def", "scale", "RayTile RayTileM2"],
+    ["magic_resistance", "scale", "RayTile RayTileM2"],
+    ["def", "add", "reduce_def MarkStunAttack_S1 MarkStunAttack_S2"],
+    ["def", "percent", "trap_debuff"],
+    ["atk", "add", "AttriUp SameTargetAtkUp gems growth.enemy_xdseal_t[stack]"],
+    ["atk", "percent", "Advance AfterReborn Animal Atkup Attack AttackUp Aura Debuff Doom Duel_S1 Eat Killed"],
+    ["atk", "percent", "LevelUp M2 M2BuffAura M2LimitCrazyBonus Overload P2Buff P3_Passive Passive2 PassiveM2"],
+    ["atk", "percent", "PowerHit Rage S2Passive Steal Swim Sword Talent1 atkUp atkup aura"],
+    ["atk", "percent", "aura.enemy_dsuply_2_t[attr_buff] aura.enemy_dsuply_t[attr_buff] basic config get_frgzac"],
+    ["atk", "percent", "liberty p1_growth reborn strength t trap_debuff triggerrage"],
+    ["atk", "scale", "AtkDesWeaken CheckStun SandStorm"],
+    ["attack_speed", "add", "AcidRain AfterReborn ArcticBlast AttackSpeedUp AttackUp AuraAttributeUp Berserk Blink"],
+    ["attack_speed", "add", "BlockCtrl BlockedBoom BloodFog Bound ChainBuff Charge DeadBoom Die Guide M0CrazyBonus"],
+    ["attack_speed", "add", "M0Shield M2GainAttribute Mode_A Passive Rage Reborn Roar S2Passive SelfBuff Sneak"],
+    ["attack_speed", "add", "Summon Turret Victory absorb_fireseed atkspeedup atkup attackSpeed buff confinement"],
+    ["attack_speed", "add", "courage enhance low_hp multiAttack over_energy reborn refracting selfbuff shield"],
+    ["attack_speed", "add", "strength traitAbility triggerrage"],
+    ["attack_speed", "percent", "AttackSelf EnrichEnemys Talent1 atkSpeedDown buffEnemy"],
+    ["attack_speed", "scale", "PetrifiedRay"],
+    ["def", "add", "AgpackCarry Armor AtkUp Attack Berserk CrossAttack Def DefReduce PassiveP2 PowerAttack Reborn"],
+    ["def", "add", "Stronger Victory Weak auraDefup confinement defup enhance growth.enemy_xdseal_t[stack] reborn"],
+    ["def", "add", "strength takeDamage"],
+    ["def", "percent", "AttriUp AttributeUP Awake Buff ChargeRift DefDesc Devour Eat HitDown PassiveM2 PassiveM4"],
+    ["def", "percent", "Shiled advance config halfhp haveEquip p1_growth"],
+    ["def", "scale", "BringDown debuff over_energy"],
+    ["magic_resistance", "add", "AuraAttributeUp HitDown MagicResistance MagicResitance PassiveM2 PassiveP2 Shiled"],
+    ["magic_resistance", "add", "Victory Weak advance buff config enhance growth.enemy_xdseal_t[stack] liberty"],
+    ["magic_resistance", "add", "over_energy reborn takeDamage"],
+    ["magic_resistance", "percent", "AttriUp halfhp rage"],
+    ["magic_resistance", "scale", "BringDown"],
+    ["max_hp", "percent", "Aura Devour HPAura HpAura reborn shield"],
+    ["move_speed", "add", "ModeCtrl MoveCheck score"],
+    ["move_speed", "percent", "AirSupSpeedUp DemonBuff NightBuff P1AuraBuff Rush Stronger WarningTalent WindMove"],
+    ["move_speed", "percent", "courage speedUp"],
+    ["move_speed", "scale", "Animal Die IntoFire Overload StartRun movespeedup speed speedup"]
+  ]) {
+    for (const prefix of prefixes.split(" "))
+      formulas.set(prefix + "." + attr, op);
+  }
+  function modifier(group, attr, value, duration, grenade) {
+    if (!value || !Number.isFinite(value))
+      return null;
+    const key = group + "." + attr;
+    switch (key) {
+      case "MoveSpeedUp.move_speed":
+        return duration === grenade ? null : duration ? "scale" : "percent";
+      case "DefDown.def":
+        return value < 0 ? "add" : value < 1 ? "scale" : null;
+      case "shield.def":
+      case "shield.magic_resistance":
+      case "buff.def":
+      case "AtkUp.atk":
+      case "Reborn.atk":
+      case "enhance.atk":
+        return value >= 30 ? "add" : value > 0 && value <= 3 ? "percent" : null;
+      default:
+        return formulas.get(key) ?? null;
+    }
+  }
+  var attributes = [
+    ["atk", "\u653B\u51FB\u529B", /攻击力/],
+    ["def", "\u9632\u5FA1\u529B", /防御力?/],
+    ["magic_resistance", "\u6CD5\u672F\u6297\u6027", /法术抗性|法抗/],
+    ["move_speed", "\u79FB\u52A8\u901F\u5EA6", /移动速度|移速/],
+    ["attack_speed", "\u653B\u51FB\u901F\u5EA6", /攻击速度|攻速/],
+    ["max_hp", "\u751F\u547D\u4E0A\u9650", /最大生命|生命值?上限/]
+  ];
+  function abilityNotes(lines, board, skills, move) {
+    const notes = /* @__PURE__ */ new Map();
+    const groups = /* @__PURE__ */ new Map();
+    for (const [key, value] of board) {
+      const dot = key.lastIndexOf(".");
+      if (dot < 1)
+        continue;
+      const prefix = key.slice(0, dot);
+      if (!groups.has(prefix))
+        groups.set(prefix, /* @__PURE__ */ new Map());
+      groups.get(prefix).set(key.slice(dot + 1), value);
+    }
+    const sources = [...Array.from(groups, ([key, board2]) => ({ key, board: board2 })), ...skills];
+    const pretty = (n) => Number(n.toFixed(4));
+    const clauses = lines.map((line) => line.split(/[，。；但]/));
+    for (const [index, line] of lines.entries()) {
+      if (lines.indexOf(line) !== index || lines.lastIndexOf(line) !== index)
+        continue;
+      const parts = [];
+      const matched = /* @__PURE__ */ new Set();
+      for (const clause of clauses[index]) {
+        const sign = /提升|提高|增加|上升|加快|加速|强化|增强|升高|变快/.test(clause);
+        if (sign === /降低|减少|下降|减慢|减速|削弱|变慢/.test(clause))
+          continue;
+        const named = attributes.filter(([, , pattern]) => pattern.test(clause)).sort((a, b) => clause.search(a[2]) - clause.search(b[2]));
+        const joint = sources.filter((s) => named.every(([attr]) => s.board.has(attr)));
+        for (const [attr, title, pattern] of named) {
+          if (clauses[index].some((other) => other !== clause && pattern.test(other)))
+            continue;
+          const candidates = named.length > 1 && joint.length === 1 ? joint : sources.filter((s) => s.board.has(attr));
+          const hits = [];
+          for (const source of candidates) {
+            const v = pretty(Number(source.board.get(attr)));
+            const op = modifier(source.key, attr, v, source.board.has("speed_up_duration"), board.has("Combat.attack@atk_scale"));
+            if (!op) {
+              hits.length = 0;
+              break;
+            }
+            const scale = op === "scale" && v > 0;
+            const delta = scale ? v - 1 : v;
+            if (!delta || delta > 0 !== sign)
+              continue;
+            const number = op === "add" && attr === "move_speed" ? (v > 0 ? "+" : "") + pretty(v * move) + "\u683C/\u79D2" : scale ? "\xD7" + v : (v > 0 ? "+" : "") + (op === "add" ? v : pretty(v * 100) + "%");
+            hits.push({ source, number });
+          }
+          if (hits.length !== 1 || lines.some((other) => other !== line && pattern.test(other) && (sign ? /提升|提高|增加|加快/ : /减少|降低|下降/).test(other)))
+            continue;
+          parts.push(title + " " + hits[0].number);
+          matched.add(hits[0].source.board);
+        }
+      }
+      if (matched.size === 1) {
+        const [data] = matched;
+        const duration = Number(data.get("duration"));
+        const stacks = Number(data.get("max_stack_cnt"));
+        if (/一段时间|一定时间/.test(line) && duration > 0)
+          parts.push(`\u6301\u7EED ${pretty(duration)}\u79D2`);
+        if (/层|叠加|逐渐|有上限/.test(line) && stacks > 0)
+          parts.push(`\u6700\u591A ${stacks} \u5C42`);
+      }
+      if (line.includes("\u6298\u5C04") && board.has("refracting.magic_resistance")) {
+        parts.push(`\u6CD5\u672F\u6297\u6027 +${board.get("refracting.magic_resistance")}`);
+      }
+      if (/闪避/.test(line) && !/[%％]/.test(line) && lines.filter((s) => /闪避/.test(s)).length === 1 && board.has("Evade.prob")) {
+        parts.push(`\u95EA\u907F\u6982\u7387 ${pretty(Number(board.get("Evade.prob")) * 100)}%`);
+      }
+      if (parts.length)
+        notes.set(line, [...new Set(parts)].join("\uFF0C"));
+    }
+    return notes;
+  }
+  function install() {
+    const image = Il2Cpp.domain.assembly("Assembly-CSharp").image;
+    const book = (suffix) => image.class("Torappu.UI.EnemyHandBook.EnemyHandBook" + suffix);
+    const model = book("EverViewModel");
+    const detail = book("DetailView");
+    const scroll = book("ScrollView");
+    const attrs = image.class("Torappu.EnemyDatabase").nested("AttributesData");
+    const text = Il2Cpp.domain.assembly("UnityEngine.UI").image.class("UnityEngine.UI.Text");
+    function method(cls, name, result2, ...params) {
+      const m = cls.method(name, params.length);
+      if (m.isStatic || m.returnType.class.name !== result2 || m.virtualAddress.isNull() || m.parameters.some(({ type }, i) => type.class.name + (type.isByReference ? "&" : "") !== params[i])) {
+        throw new Error(`unexpected signature ${m}`);
+      }
+      return m;
+    }
+    const compute = method(image.class("Torappu.EnemyDB"), "_ComputeEnemyHBData", "InternalEnemyHBData", "EnemyData", "EnemyData", "Boolean&");
+    const ability = image.class("Torappu.EnemyHandBookData").nested("Abilty");
+    const description = method(image.class("Torappu.UI.EnemyHandBook.EnemyHandbookDetailDescItem"), "Render", "Void", ability.name);
+    ability.field("text");
+    ability.field("textFormat");
+    for (const [, key] of ratings)
+      compute.returnType.class.field(key);
+    const row = method(book("ItemView"), "Render", "Void", "Int32", model.name, "Boolean");
+    const changed = method(scroll, "OnValueChanged", "Void", "EnemyHandBookShowProperty");
+    const selected = method(book("ShowViewModel"), "TryGetSelectEnemy", "Boolean", model.name + "&");
+    const init = method(detail, "Init", "Void", model.name);
+    const enter = method(book("State"), "OnEnter", "Void");
+    const source = compute.parameters[1].type.class.field("attributes");
+    if (!source.type.class.handle.equals(attrs.handle))
+      throw new Error(`unexpected ${source}`);
+    for (const field of ["unlockType", "isInStage", "invisible"])
+      model.field(field);
+    model.field("enemyData");
+    scroll.field("_detailView");
+    scroll.field("_emptyView");
+    for (const [field] of ratings)
+      detail.field(field);
+    method(text, "set_text", "Void", "String");
+    method(text, "get_fontSize", "Int32");
+    method(text, "set_resizeTextForBestFit", "Void", "Boolean");
+    method(text, "get_preferredWidth", "Single");
+    method(text, "set_fontSize", "Void", "Int32");
+    method(text, "set_alignment", "Void", "TextAnchor");
+    method(text, "set_supportRichText", "Void", "Boolean");
+    const rect = Il2Cpp.domain.assembly("UnityEngine.CoreModule").image.class("UnityEngine.RectTransform");
+    method(rect, "get_offsetMin", "Vector2");
+    method(rect, "get_offsetMax", "Vector2");
+    method(rect, "set_offsetMin", "Void", "Vector2");
+    const ctor = method(model, ".ctor", "Void", "EnemyHandBookData", "Boolean");
+    const stageCtor = method(model, ".ctor", "Void", "EnemyDataDbReference", "EnemyHandBookData", "Boolean");
+    const load = image.class("Torappu.Battle.LevelUtils").method("LoadLevel", 1);
+    if (!load.isStatic || load.parameters[0].type.class.name !== "String" || load.returnType.class.name !== "LevelData" || load.virtualAddress.isNull())
+      throw new Error(`unexpected ${load}`);
+    load.returnType.class.field("enemyDbRefs");
+    const pages = [
+      method(book("StateBean"), "LoadDataFromStageId", "Void", "String"),
+      method(image.class("Torappu.UI.ActivityStage.TemplateActivitySpecialZoneState"), "_OnJumpToEnemyHandbook", "Void", "IStateBean"),
+      method(image.class("Torappu.Activity.Act24side.Act24sideQuestState"), "_OnJumpToEnemyHandbook", "Void", "IStateBean"),
+      method(image.class("Torappu.Activity.Act1Lock.UI.Act1LockMapState"), "_OnJumpToEnemyHandBook", "Void", "IStateBean"),
+      method(image.class("Torappu.Activity.Act5D1.Act5D1RuneStageState"), "OnClickToEnemyHandBook", "Void")
+    ];
+    const previews = [
+      method(image.class("Torappu.UI.Stage.StagePreviewState"), "_OnJumpToEnemyHandBook", "Void", "IStateBean"),
+      method(image.class("Torappu.UI.ActivityStage.TemplateActivityMapPreviewView"), "OnOpenEnemyClick", "Void")
+    ];
+    for (const page of previews)
+      method(page.class, "_GetCurrentSelectedStageViewModel", "StageViewModel");
+    const four = image.class("Torappu.LevelData").nested("Difficulty").field("FOUR_STAR").value.field("value__").value;
+    const enumValue = (obj, name) => obj.field(name).value.field("value__").value;
+    const pagesByThread = /* @__PURE__ */ new Map();
+    const handbook = image.class("Torappu.StageDataUtil").method("LoadEnemyHandbook", 2);
+    const byId = image.class("Torappu.Battle.BattleDataConverter").method("LoadEnemyList", 1);
+    for (const loader of [handbook, byId]) {
+      if (!loader.isStatic || loader.parameters[0].type.class.name !== "String" || loader.virtualAddress.isNull()) {
+        throw new Error(`unexpected stage id in ${loader}`);
+      }
+    }
+    function readRunes(level) {
+      const rules = [];
+      const list = level.field("runes").value;
+      if (list.isNull())
+        return null;
+      for (const rune of list) {
+        if ((enumValue(rune, "difficultyMask") & four) !== four)
+          continue;
+        const rawKey = rune.field("key").value.content;
+        const key = rawKey === "ebuff_attribute" ? "enemy_attribute_mul" : rawKey;
+        if (key?.startsWith("enemy_attribute_") && (enumValue(rune, "professionMask") !== 1023 || enumValue(rune, "buildableMask") !== 3))
+          return null;
+        if (!key)
+          return null;
+        rules.unshift({ key, board: readBoard(rune.field("blackboard").value.handle, true) });
+      }
+      return rules;
+    }
+    const input = compute.parameters[1].type.class;
+    input.field("talentBlackboard");
+    input.field("skills");
+    const speed = attrs.field("attackSpeed").offset;
+    const raw = attrs.field("attackSpeed").type.class;
+    const status = raw.field("m_defined");
+    const value = raw.field("m_value");
+    if (!raw.isValueType || status.type.class.name !== "Boolean" || status.offset !== Il2Cpp.Object.headerSize || value.offset !== status.offset + 4 || value.type.class.name !== "Single") {
+      throw new Error(`unexpected speed layout ${raw}`);
+    }
+    const common = Il2Cpp.domain.assembly("Torappu.Common").image;
+    const defaults = common.class("Torappu.SharedConsts");
+    const defaultSpeed = defaults.field("DEFAULT_ATTACK_SPEED").value;
+    const boardClass = image.class("Torappu.Blackboard");
+    const count = boardClass.field("_size").offset;
+    const items = boardClass.field("_items").offset;
+    const pair = boardClass.nested("DataPair");
+    const width = pair.valueTypeSize;
+    const header = Il2Cpp.Array.headerSize;
+    const keyOffset = pair.field("key").offset - Il2Cpp.Object.headerSize;
+    const numberOffset = pair.field("value").offset - Il2Cpp.Object.headerSize;
+    const stringOffset = pair.field("valueStr").offset - Il2Cpp.Object.headerSize;
+    if (!pair.isValueType || keyOffset < 0 || numberOffset < 0 || stringOffset < 0 || stringOffset >= width) {
+      throw new Error(`unexpected pair layout ${pair}`);
+    }
+    function readBoard(board, rune = false) {
+      const result2 = /* @__PURE__ */ new Map();
+      if (board.isNull())
+        return result2;
+      const size = board.add(count).readS32();
+      const data = board.add(items).readPointer().add(header);
+      for (let i = 0; i < size; i++) {
+        const entry = data.add(i * width);
+        const key = new Il2Cpp.String(entry.add(keyOffset).readPointer()).content;
+        if (!key)
+          continue;
+        const str = entry.add(stringOffset).readPointer();
+        if (str.isNull())
+          result2.set(rune ? key.toLowerCase() : key, entry.add(numberOffset).readFloat());
+        else if (rune)
+          result2.set(key.toLowerCase(), new Il2Cpp.String(str).content ?? "");
+      }
+      return result2;
+    }
+    const lookupEnemy = method(image.class("Torappu.EnemyDB"), "TryGet", "Boolean", "EnemyDataDbReference", "EnemyData&");
+    const fullType = lookupEnemy.parameters[1].type.class;
+    fullType.field("skills");
+    fullType.field("talentBlackboard");
+    const constructing = /* @__PURE__ */ new Map();
+    function abilities(record) {
+      const board = readBoard(record.field("talentBlackboard").value.handle);
+      const skills = [];
+      const list = record.field("skills").value;
+      if (!list.isNull())
+        for (const skill of list) {
+          if (skill.isNull())
+            continue;
+          const key = skill.field("prefabKey").value.content;
+          if (key)
+            skills.push({ key, board: readBoard(skill.field("blackboard").value.handle) });
+        }
+      return { board, skills };
+    }
+    function snapshot(db, record, ref) {
+      const data = record.add(source.offset).readPointer();
+      const field = data.add(speed);
+      const attackSpeed = data.isNull() ? NaN : field.readU8() ? field.add(4).readFloat() : defaultSpeed;
+      const runes = pagesByThread.get(Process.getCurrentThreadId())?.runes;
+      const stage = ref ? { db: db.ref(false), ref: ref.ref(false) } : null;
+      return { attackSpeed, runes, stage, details: stage ? null : abilities(new Il2Cpp.Object(record)) };
+    }
+    function release(entry) {
+      entry.stage?.db.free();
+      entry.stage?.ref.free();
+      entry.stage = null;
+    }
+    function resolve(entry) {
+      if (entry.stage) {
+        const { db, ref } = entry.stage;
+        try {
+          const output = new Il2Cpp.Reference(Memory.alloc(Process.pointerSize), fullType.type);
+          if (db.target.method("TryGet", 2).invoke(ref.target, output) && !output.value.isNull()) {
+            entry.details = abilities(output.value);
+          }
+        } finally {
+          release(entry);
+        }
+      }
+      return entry.details;
+    }
+    const move = defaults.field("DEFAULT_MOVE_MULTIPLIER").value;
+    const formula = image.class("Torappu.Battle.BattleFormula").initialize();
+    const constant = (key) => formula.field(key).value.method("AsFloat", 0).invoke();
+    const min = constant("MIN_ATTACK_SPEED");
+    const max = constant("MAX_ATTACK_SPEED");
+    const divider = constant("ATTACK_SPEED_DIVIDER");
+    if (!(move > 0 && min > 0 && max >= min && divider > 0))
+      throw new Error("invalid speed constants");
+    function format(attr, value2, speed2) {
+      if (!Number.isFinite(value2))
+        return null;
+      if (attr === "moveSpeed")
+        return Number((value2 * move).toFixed(4)) + "\u683C/\u79D2";
+      if (attr !== "baseAttackTime")
+        return String(Number(value2.toFixed(4)));
+      if (!(value2 > 0 && Number.isFinite(speed2)))
+        return null;
+      const rate = Math.max(min, Math.min(speed2, max)) / divider / value2;
+      return Number(rate.toFixed(2)) + "\u6B21/\u79D2";
+    }
+    function previewOnly(vm) {
+      return !vm.isNull() && vm.field("isInStage").value && !vm.field("unlockType").value;
+    }
+    let pending = /* @__PURE__ */ new Map();
+    let active = pending;
+    function lookup(vm) {
+      const key = vm.field("enemyData").value.handle.toString();
+      return pending.get(key) ?? active.get(key);
+    }
+    function notesFor(vm) {
+      const entry = lookup(vm);
+      if (!entry || vm.field("invisible").value)
+        return null;
+      const list = vm.field("data").value.field("abilityList").value;
+      if (list.isNull())
+        return null;
+      const rows = list.field("_items").value;
+      const lines = Array.from({ length: list.field("_size").value }, (_, i) => rows.get(i).field("text").value.content ?? "");
+      const data = resolve(entry);
+      return data ? abilityNotes(lines, data.board, data.skills, move) : null;
+    }
+    function draw(target, field, label) {
+      const rect2 = target.method("get_rectTransform", 0).invoke();
+      const parent = rect2.method("get_parent", 0).invoke();
+      const sibling = parent.method("Find", 1).invoke(Il2Cpp.string("const_text"));
+      const caption = sibling.isNull() ? null : sibling.method("GetComponent", 1).overload("System.String").invoke(Il2Cpp.string("Text"));
+      const units = label.match(/(格|次)\/秒$/);
+      let left = 24;
+      if (caption && !caption.isNull()) {
+        if (units)
+          caption.method("set_text", 1).invoke(Il2Cpp.string(field === "_moveSpeed" ? "\u79FB\u901F" : "\u653B\u901F"));
+        if (field === "_hp")
+          caption.method("set_fontSize", 1).invoke(label.length >= 5 ? 16 : 20);
+        left = caption.method("get_preferredWidth", 0).invoke() - 60.6 + 4;
+      }
+      const lower = rect2.method("get_offsetMin", 0).invoke();
+      const right = rect2.method("get_offsetMax", 0).invoke().field("x").value;
+      lower.field("x").value = left;
+      rect2.method("set_offsetMin", 1).invoke(lower);
+      target.method("set_alignment", 1).invoke(8);
+      target.method("set_resizeTextForBestFit", 1).invoke(false);
+      target.method("set_supportRichText", 1).invoke(true);
+      let size = 30;
+      for (; ; ) {
+        target.method("set_fontSize", 1).invoke(size);
+        const value2 = units ? label.slice(0, units.index) + `<size=${Math.round(size * 0.6)}>${units[0]}</size>` : label;
+        target.method("set_text", 1).invoke(Il2Cpp.string(value2));
+        const width2 = target.method("get_preferredWidth", 0).invoke();
+        if (width2 <= right - left || size <= 10)
+          break;
+        size = Math.max(10, Math.floor(size * (right - left) / width2));
+      }
+    }
+    function numbers(view, vm) {
+      if (vm.field("invisible").value)
+        return;
+      const stats = vm.field("enemyData").value;
+      if (stats.isNull())
+        return;
+      const entry = lookup(vm);
+      const base = [...ratings.map(([, attr]) => stats.field(attr).value), entry?.attackSpeed ?? NaN];
+      const id = vm.field("data").value.field("enemyId").value.content;
+      const raid = entry?.runes === void 0 ? void 0 : id ? applyRaid(entry.runes, id, base) : null;
+      if (raid !== void 0) {
+        const name = view.field("_enemyName").value;
+        const title = name.method("get_text", 0).invoke().content;
+        const mark = raid ? "\u7A81\u88AD" : "\u5B58\u5728\u672A\u77E5\u7A81\u88AD\u52A0\u6210";
+        name.method("set_supportRichText", 1).invoke(true);
+        if (title)
+          name.method("set_text", 1).invoke(Il2Cpp.string(`${title} <size=16>\xB7 ${mark}</size>`));
+      }
+      const values = raid ?? base;
+      ratings.forEach(([field, attr], i) => {
+        const label = format(attr, values[i], values[8]);
+        if (!label)
+          return;
+        const target = view.field(field).value;
+        if (target.isNull())
+          return;
+        draw(target, field, label);
+      });
+    }
+    const listeners = [];
+    try {
+      listeners.push(Interceptor.attach(stageCtor.virtualAddress, {
+        onEnter(args) {
+          constructing.set(this.threadId, new Il2Cpp.Object(args[1]));
+        },
+        onLeave() {
+          constructing.delete(this.threadId);
+        }
+      }));
+      listeners.push(Interceptor.attach(compute.virtualAddress, {
+        onEnter(args) {
+          if (!args[2].isNull())
+            this.values = snapshot(new Il2Cpp.Object(args[0]), args[2], constructing.get(this.threadId));
+        },
+        onLeave(result2) {
+          if (!this.values)
+            return;
+          if (result2.isNull())
+            release(this.values);
+          else
+            pending.set(result2.toString(), this.values);
+        }
+      }));
+      listeners.push(Interceptor.attach(enter.virtualAddress, function() {
+        if (pending.size) {
+          if (active !== pending)
+            active.forEach(release);
+          active = pending;
+          pending = /* @__PURE__ */ new Map();
+        }
+      }));
+      const notes = /* @__PURE__ */ new Map();
+      listeners.push(Interceptor.attach(description.virtualAddress, function(args) {
+        const current = notes.get(this.threadId);
+        if (!current?.size || args[1].isNull())
+          return;
+        const original = new Il2Cpp.Object(args[1]);
+        const line = original.field("text").value.content;
+        const suffix = line && current.get(line);
+        if (!suffix)
+          return;
+        const copy = ability.alloc();
+        copy.field("text").value = Il2Cpp.string(`${line}\uFF08${suffix}\uFF09`);
+        copy.field("textFormat").value = original.field("textFormat").value;
+        args[1] = copy.handle;
+      }));
+      listeners.push(Interceptor.attach(init.virtualAddress, {
+        onEnter(args) {
+          this.view = new Il2Cpp.Object(args[0]);
+          this.vm = new Il2Cpp.Object(args[1]);
+          try {
+            const current = notesFor(this.vm);
+            if (current)
+              notes.set(this.threadId, current);
+          } catch (error) {
+            log(`enemy_numbers descriptions skipped: ${error}`);
+          }
+        },
+        onLeave() {
+          try {
+            notes.delete(this.threadId);
+            numbers(this.view, this.vm);
+          } catch (error) {
+            log(`enemy_numbers detail skipped: ${error}`);
+          }
+        }
+      }));
+      for (const page of [...pages, ...previews]) {
+        page.implementation = function(...args) {
+          const owner = this;
+          const id = Process.getCurrentThreadId();
+          const previous = pagesByThread.get(id);
+          const ctx = {};
+          pagesByThread.set(id, ctx);
+          try {
+            if (previews.includes(page)) {
+              try {
+                const stage = owner.method("_GetCurrentSelectedStageViewModel", 0).invoke();
+                if (!stage.isNull() && enumValue(stage, "stageDifficulty") === four) {
+                  ctx.runes = null;
+                  ctx.raidId = stage.field("levelId").value.content;
+                }
+              } catch (error) {
+                log(`enemy_numbers difficulty skipped: ${error}`);
+              }
+            }
+            owner.method(page.name, args.length).invoke(...args);
+          } finally {
+            ctx.level?.free();
+            if (previous)
+              pagesByThread.set(id, previous);
+            else
+              pagesByThread.delete(id);
+          }
+        };
+      }
+      listeners.push(Interceptor.attach(handbook.virtualAddress, {
+        onEnter(args) {
+          if (!new Il2Cpp.String(args[0]).content?.endsWith("#f#"))
+            return;
+          this.previous = pagesByThread.get(this.threadId);
+          this.scope = { raidId: true, runes: null };
+          pagesByThread.set(this.threadId, this.scope);
+        },
+        onLeave() {
+          if (!this.scope)
+            return;
+          this.scope.level?.free();
+          if (this.previous)
+            pagesByThread.set(this.threadId, this.previous);
+          else
+            pagesByThread.delete(this.threadId);
+        }
+      }));
+      listeners.push(Interceptor.attach(byId.virtualAddress, function(args) {
+        const ctx = pagesByThread.get(this.threadId);
+        if (ctx && new Il2Cpp.String(args[0]).content?.endsWith("#f#")) {
+          ctx.raidId = true;
+          ctx.runes = null;
+        }
+      }));
+      listeners.push(Interceptor.attach(load.virtualAddress, {
+        onEnter(args) {
+          this.ctx = pagesByThread.get(this.threadId);
+          if (this.ctx)
+            this.levelId = new Il2Cpp.String(args[0]).content;
+        },
+        onLeave(result2) {
+          const ctx = this.ctx;
+          if (!ctx || result2.isNull())
+            return;
+          const level = new Il2Cpp.Object(result2);
+          ctx.level?.free();
+          ctx.level = level.ref(false);
+          if (ctx.raidId === true || ctx.raidId && ctx.raidId === this.levelId)
+            ctx.runes = readRunes(level);
+        }
+      }));
+      ctor.implementation = function(data, unlocked) {
+        const vm = this;
+        const level = pagesByThread.get(Process.getCurrentThreadId())?.level?.target;
+        if (level && !data.isNull()) {
+          const id = data.field("enemyId").value.content;
+          const refs = level.field("enemyDbRefs").value;
+          if (!refs.isNull())
+            for (const ref of refs) {
+              if (!ref.isNull() && ref.field("id").value.content === id) {
+                vm.method(".ctor", 3).invoke(ref, data, unlocked);
+                return;
+              }
+            }
+        }
+        vm.method(".ctor", 2).invoke(data, unlocked);
+      };
+      row.implementation = function(index, modelArg, disableNew) {
+        const render2 = this.method("Render", 3);
+        const vm = modelArg;
+        if (!previewOnly(vm))
+          return void render2.invoke(index, modelArg, disableNew);
+        const flag = vm.field("unlockType");
+        flag.value = true;
+        try {
+          render2.invoke(index, vm, true);
+        } finally {
+          flag.value = false;
+        }
+      };
+      const selections = /* @__PURE__ */ new Map();
+      listeners.push(Interceptor.attach(selected.virtualAddress, {
+        onEnter(args) {
+          if (selections.has(this.threadId))
+            this.output = args[1];
+        },
+        onLeave(result2) {
+          if (this.output && result2.toInt32())
+            selections.set(this.threadId, new Il2Cpp.Object(this.output.readPointer()));
+        }
+      }));
+      changed.implementation = function(property) {
+        const view = this;
+        const id = Process.getCurrentThreadId();
+        selections.set(id, null);
+        try {
+          view.method("OnValueChanged", 1).invoke(property);
+          const vm = selections.get(id);
+          if (!vm || !previewOnly(vm))
+            return;
+          const panel = view.field("_detailView").value;
+          const empty = view.field("_emptyView").value;
+          const obj = panel.method("get_gameObject", 0).invoke();
+          obj.method("SetActive", 1).invoke(true);
+          panel.method("Init", 1).invoke(vm);
+          empty.method("SetActive", 1).invoke(false);
+        } finally {
+          selections.delete(id);
+        }
+      };
+    } catch (error) {
+      for (const listener of listeners)
+        listener.detach();
+      for (const hook of [...pages, ...previews, ctor, row])
+        hook.revert();
+      throw error;
+    }
+  }
+  var enemyNumbers = { name: "enemy_numbers", install };
+
+  // src/resident/campaign_jump_time.ts
+  function install2() {
+    const image = Il2Cpp.domain.assembly("Assembly-CSharp").image;
+    const view = image.class("Torappu.UI.Campaign.CampaignZoneMapJumpView");
+    const render2 = view.method("RenderView", 1);
+    const row = image.class("Torappu.UI.Campaign.CampaignZoneJumpViewModel");
+    const stage = row.field("mapViewModel").type.class;
+    const kind = stage.field("stageType").type.class;
+    const rotate = kind.field("ROTATE").value.field("value__").value;
+    const training = kind.field("TRAINING").value.field("value__").value;
+    const end = image.class("Torappu.CampaignDataUtil").method("GetStageEndTs", 1);
+    const now = Il2Cpp.domain.assembly("Torappu.Common").image.class("Torappu.DateTimeUtil").method("get_timeStampNow", 0);
+    if (render2.isStatic || render2.virtualAddress.isNull() || render2.returnType.enumValue !== Il2Cpp.Type.Enum.VOID || !render2.parameters[0].type.class.generics[0]?.handle.equals(row.handle) || stage.field("stageId").type.class.name !== "String" || stage.field("endTs").type.enumValue !== Il2Cpp.Type.Enum.LONG || !end.isStatic || end.parameters[0].type.class.name !== "String" || end.returnType.enumValue !== Il2Cpp.Type.Enum.LONG || !now.isStatic || now.returnType.enumValue !== Il2Cpp.Type.Enum.LONG) {
+      throw new Error(`unexpected campaign signature ${render2} / ${end}`);
+    }
+    for (const field of ["_rotateRemainText", "_trainRemainText", "_clockIcon"]) {
+      view.field(field).type.class.method("set_enabled", 1);
+    }
+    const load = image.class("Torappu.CampaignDataUtil").method("LoadStageEndTimes", 0);
+    const player = image.class("Torappu.PlayerData");
+    const instance = player.method("get_instance", 0);
+    const data = player.method("get_data", 0);
+    const open = data.returnType.class.field("campaign").type.class.field("open").type.class;
+    const put = load.returnType.class.method("set_Item", 2);
+    if (!load.isStatic || load.virtualAddress.isNull() || !instance.isStatic || data.isStatic || open.field("rotateGroup").type.class.name !== "String" || open.field("rotate").type.class.name !== "String" || put.parameters[0].type.class.name !== "String" || put.parameters[1].type.enumValue !== Il2Cpp.Type.Enum.LONG) {
+      throw new Error(`unexpected campaign dictionary ${load} / ${put}`);
+    }
+    load.implementation = function() {
+      const campaign = instance.invoke().method("get_data", 0).invoke().field("campaign").value;
+      const info = campaign.field("open").value;
+      const group = info.field("rotateGroup");
+      const original = group.value;
+      const id = info.field("rotate").value;
+      if (original.isNull() || id.isNull())
+        return load.invoke();
+      const keep = original.object.ref(false);
+      let times;
+      try {
+        group.value = new Il2Cpp.String(ptr(0));
+        times = load.invoke();
+      } finally {
+        group.value = original;
+        keep.free();
+      }
+      if (!times.isNull())
+        times.method("set_Item", 2).invoke(id, end.invoke(id));
+      return times;
+    };
+    render2.implementation = function(list) {
+      const panel = this;
+      let hideRotate = false;
+      let hideTraining = false;
+      try {
+        const entries = list;
+        const items = entries.field("_items").value;
+        const count = entries.field("_size").value;
+        const time = now.invoke();
+        for (let i = 0; i < count; i++) {
+          const map = items.get(i).field("mapViewModel").value;
+          const type = map.field("stageType").value.field("value__").value;
+          if (map.field("endTs").value.compare(time) > 0)
+            continue;
+          if (type === rotate)
+            hideRotate = true;
+          if (type === training) {
+            hideTraining = true;
+          }
+        }
+      } catch (error) {
+        log(`campaign_jump_time skipped: ${error}`);
+      }
+      panel.method("RenderView", 1).invoke(list);
+      panel.field("_rotateRemainText").value.method("set_enabled", 1).invoke(!hideRotate);
+      panel.field("_trainRemainText").value.method("set_enabled", 1).invoke(!hideTraining);
+      panel.field("_clockIcon").value.method("set_enabled", 1).invoke(!hideTraining);
+    };
+  }
+  var campaignJumpTime = { name: "campaign_jump_time", install: install2 };
+
+  // src/resident/opening_film.ts
+  var FLAG_HARDWARE_ACCELERATED = 16777216;
+  var films = /* @__PURE__ */ new Map();
+  function setFilms(entries) {
+    films = new Map(Object.entries(entries));
+  }
+  function accelerate(view) {
+    const image = Il2Cpp.domain.assembly("UnityEngine.AndroidJNIModule").image;
+    const java = image.class("UnityEngine.AndroidJavaObject");
+    const pick = (name2, returns) => java.methods.find((method) => method.name === name2 && method.isGeneric === returns && method.parameters[1]?.type.name === "System.Object[]");
+    const [get, getStatic] = ["Call", "CallStatic"].map((name2) => pick(name2, true).inflate(java));
+    const list = (...items) => Il2Cpp.array(Il2Cpp.corlib.class("System.Object"), items);
+    const flag = new Il2Cpp.ValueType(Memory.alloc(4).writeS32(FLAG_HARDWARE_ACCELERATED), Il2Cpp.corlib.class("System.Int32").type).box();
+    const name = new Il2Cpp.Object(view.method("get_name").invoke().handle);
+    const call = (method, target, name2, ...items) => method.bind(target).invoke(Il2Cpp.string(name2), list(...items));
+    const managers = image.class("UnityEngine.AndroidJavaClass").alloc();
+    managers.method(".ctor", 1).overload("System.String").invoke(Il2Cpp.string("com.onevcat.uniwebview.UniWebViewManager"));
+    const dialog = call(get, call(getStatic, managers, "Instance"), "getUniWebViewDialog", name);
+    call(pick("Call", false), call(get, dialog, "getWindow"), "addFlags", flag);
+  }
+  function install3() {
+    if (!films.size)
+      return;
+    const game = Il2Cpp.domain.assembly("Assembly-CSharp").image;
+    const core = Il2Cpp.domain.assembly("UnityEngine.CoreModule").image;
+    const browser = Il2Cpp.domain.assembly("ThirdPartyAssembly").image.class("UniWebView");
+    const panel = game.class("Torappu.AVG.AVGVideoPanel");
+    const manager = game.class("Torappu.Video.VideoManager").method("get_instance", 0);
+    const audio = game.class("Torappu.AudioManager");
+    const mute = audio.method("GenerateMuteAudioChannelEffect", 0);
+    const apply = audio.method("ApplyChannelEffect", 1);
+    const remove = audio.method("RemoveChannelEffect", 1);
+    const destroy = core.class("UnityEngine.Object").method("Destroy", 1);
+    const execute = panel.method("_ExecuteVideo", 1);
+    panel.method("FinishCommand", 0);
+    panel.field("m_finishCb");
+    let current = null;
+    function release(session, resume) {
+      if (current !== session)
+        return;
+      current = null;
+      clearTimeout(session.timeout);
+      try {
+        destroy.invoke(session.owner);
+      } catch (error) {
+        log("opening film close failed: " + error);
+      }
+      try {
+        remove.invoke(session.mute);
+      } catch (error) {
+        log("opening film audio restore failed: " + error);
+      }
+      try {
+        const target = session.panel;
+        if (resume && target.method("get_isExecuting").invoke() && target.field("m_finishCb").value.handle.equals(session.callback.handle)) {
+          target.method("FinishCommand", 0).invoke();
+        }
+      } finally {
+        for (const pin of session.pins)
+          pin.free();
+      }
+    }
+    function finish(session, reason) {
+      if (current !== session || session.closing)
+        return;
+      session.closing = true;
+      log("opening film " + reason);
+      Il2Cpp.perform(() => release(session, true), "main").catch((error) => log("opening film finish failed: " + error));
+    }
+    function active(view) {
+      return current && current.view.handle.equals(view.handle) ? current : null;
+    }
+    const loaded = Il2Cpp.delegate(browser.method("add_OnLoadComplete").parameters[0].type.class, (view, success) => {
+      const session = active(view);
+      if (!session || session.closing)
+        return;
+      if (!success)
+        return finish(session, "load failed");
+      try {
+        clearTimeout(session.timeout);
+        session.timeout = setTimeout(() => finish(session, "playback timeout"), 3e5);
+        accelerate(view);
+        view.method("Show", 4).invoke(false, 0, 0, NULL);
+      } catch (error) {
+        finish(session, "show failed: " + error);
+      }
+    });
+    const message = Il2Cpp.delegate(browser.method("add_OnReceivedMessage").parameters[0].type.class, (view, data) => {
+      const session = active(view);
+      if (!session)
+        return;
+      try {
+        const reason = data.method("get_rawMessage").invoke().content;
+        if (reason?.startsWith("obsfilm://"))
+          finish(session, reason.slice(10));
+      } catch (error) {
+        finish(session, "message failed: " + error);
+      }
+    });
+    const back = Il2Cpp.delegate(browser.method("add_OnWebViewShouldClose").parameters[0].type.class, (view) => {
+      const session = active(view);
+      if (session)
+        finish(session, "back");
+      return false;
+    });
+    for (const delegate of [loaded, message, back])
+      delegate.ref(false);
+    function open(target, url) {
+      const owner = core.class("UnityEngine.GameObject").alloc();
+      owner.method(".ctor", 1).invoke(Il2Cpp.string("OpeningFilm"));
+      try {
+        const view = owner.method("AddComponent", 1).invoke(browser.type.object);
+        view.field("loadOnStart").value = false;
+        view.field("autoShowWhenLoadComplete").value = false;
+        const insetType = browser.method("set_insets", 1).parameters[0].type.class;
+        const zero = insetType.alloc();
+        zero.method(".ctor", 4).invoke(0, 0, 0, 0);
+        view.method("set_insets").invoke(insetType.isValueType ? zero.unbox() : zero);
+        view.method("set_immersiveMode").invoke(true);
+        view.method("set_backButtonEnable").invoke(true);
+        view.method("SetAllowAutoPlay").invoke(true);
+        view.method("SetShowSpinnerWhenLoading").invoke(false);
+        view.method("AddUrlScheme").invoke(Il2Cpp.string("obsfilm"));
+        view.method("add_OnLoadComplete").invoke(loaded);
+        view.method("add_OnReceivedMessage").invoke(message);
+        view.method("add_OnWebViewShouldClose").invoke(back);
+        const effect = mute.invoke();
+        const callback = target.field("m_finishCb").value;
+        const session = {
+          panel: target,
+          callback,
+          owner,
+          view,
+          mute: effect,
+          closing: false,
+          pins: [target, callback, owner, view, effect].map((o) => o.ref(false)),
+          timeout: setTimeout(() => finish(session, "page timeout"), 15e3)
+        };
+        current = session;
+        apply.invoke(effect);
+        view.method("Load", 1).invoke(Il2Cpp.string(url));
+      } catch (error) {
+        if (current)
+          release(current, false);
+        else
+          destroy.invoke(owner);
+        throw error;
+      }
+    }
+    for (const name of ["OnReset", "ForceCommandEnd", "OnFinish"]) {
+      panel.method(name, 0).implementation = function() {
+        const self = this;
+        if (current && self.handle.equals(current.panel.handle))
+          release(current, false);
+        self.method(name, 0).invoke();
+      };
+    }
+    execute.implementation = function(command) {
+      const self = this;
+      const server = localServer();
+      if (server && !current) {
+        try {
+          const args = command.field("param").value;
+          const contains = args.method("ContainsKey", 1);
+          const key = Il2Cpp.string("res");
+          if (contains.invoke(key) && !contains.invoke(Il2Cpp.string("url"))) {
+            const value = args.method("get_Item", 1).invoke(key);
+            const path = new Il2Cpp.String(value.handle);
+            const address = path.content?.toLowerCase().replace(/\.mp4$/, "");
+            const id = address && films.get(address);
+            if (id && !manager.invoke().method("CheckVideoExist", 1).invoke(path)) {
+              open(self, server + "/local/films/" + id);
+              log("opening film " + id);
+              return true;
+            }
+          }
+        } catch (error) {
+          log("opening film unavailable: " + error);
+        }
+      }
+      return self.method("_ExecuteVideo", 1).invoke(command);
+    };
+  }
+  var openingFilm = { name: "opening_film", install: install3 };
 
   // src/common/fd_os.ts
   var OPEN_FLAGS = 525377;
@@ -4987,6 +5939,9 @@ ${stackText(stackTrace, Log, error)}`);
   var INT32_MAX = 2147483647;
   var startedAt = Date.now();
   var HOOKS = [
+    enemyNumbers,
+    campaignJumpTime,
+    openingFilm,
     {
       name: "sign_check_noop",
       install() {
@@ -5123,7 +6078,7 @@ ${stackText(stackTrace, Log, error)}`);
       log(`addHook failed: ${error}`);
     }
   }
-  globalThis.obcResident = { addHook, log: (message) => log(String(message)) };
+  globalThis.obcResident = { addHook, setFilms, log: (message) => log(String(message)) };
   function sleep(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
