@@ -65,6 +65,7 @@ from ..social.friends import get_opening_public_uid, refresh_opening_social_stat
 from ..shop.voucher import refresh_contract_wallet
 from ..util.log_helper import IS_DEBUG
 from ..gacha.advanced_gacha import initialize_open_linkage_pity
+from ..gacha.availability import sync_opening_pool_availability
 from ..gacha.local import sync_profession_pity
 from ..modes.rlv2.saved_run import resume_saved_run
 from ..special_operator.nodes import adopt_owned

@@ -2,10 +2,8 @@
 from ..const.json_const import null
 from ..const.filepath import GACHA_DATA
 from ..util.const_json_loader import const_json_loader
+from .availability import NEWBEE_POOL_ID as OPENING_NEWBEE_POOL_ID
 from .base import AdvancedGachaSimpleManager, CharRarityRank
-
-
-OPENING_NEWBEE_POOL_ID = "BOOT_0_1_3"
 
 
 class AdvancedGachaNewbeeManager(AdvancedGachaSimpleManager):
@@ -18,7 +16,7 @@ class AdvancedGachaNewbeeManager(AdvancedGachaSimpleManager):
     def get_basic_tier_5_pity(self):
         return True
 
-    def set_basic_tier_5_pity(self):
+    def set_basic_tier_5_pity(self, value=True):
         return
 
     def get_boot_tier_6_pity_key(self):

@@ -9,6 +9,7 @@ from ..const.json_const import true, false, null
 from ..const.filepath import CHARACTER_TABLE, GACHA_POOL_JSON, GACHA_DATA
 from ..util.const_json_loader import const_json_loader, ConstJson
 from ..util.helper import get_char_num_id, get_random_key
+from .availability import pool_is_available
 from .schedule import is_schedulable, schedule_supported
 from .supplements import pool_supplements, pool_up_supplements
 from ..user.operator_reward import get_gacha_bonus_item
@@ -362,23 +363,28 @@ class AdvancedGachaSimpleManager(AdvancedGachaBasicManager):
 
         return self.player_data.extra_save.save_obj.get(basic_tier_5_pity_key, False)
 
-    def set_basic_tier_5_pity(self):
+    def set_basic_tier_5_pity(self, value=True):
         basic_tier_5_pity_key = self.get_basic_tier_5_pity_key()
-        self.player_data.extra_save.save_obj[basic_tier_5_pity_key] = True
+        self.player_data.extra_save.save_obj[basic_tier_5_pity_key] = value
+
+    def is_pool_available(self):
+        """Whether the draw screen may offer this pool; the banner window decides."""
+        return pool_is_available(self.pool_id)
 
     def post_gacha_operations(self, char_rarity_rank, char_id):
         if char_rarity_rank == CharRarityRank.TIER_6:
             basic_tier_6_pity = 0
+            # A six star ends the guarantee window, so the next one starts over.
+            self.set_basic_tier_5_pity(False)
         else:
             basic_tier_6_pity = self.get_basic_tier_6_pity() + 1
+            if char_rarity_rank >= CharRarityRank.TIER_5:
+                self.set_basic_tier_5_pity(True)
 
         self.set_basic_tier_6_pity(basic_tier_6_pity)
 
         gacha_num = self.get_gacha_num() + 1
         self.set_gacha_num(gacha_num)
-
-        if char_rarity_rank >= CharRarityRank.TIER_5:
-            self.set_basic_tier_5_pity()
 
         if self.pool_id not in self.player_data["gacha"]["normal"]:
             self.player_data["gacha"]["normal"][self.pool_id] = {
@@ -391,7 +397,7 @@ class AdvancedGachaSimpleManager(AdvancedGachaBasicManager):
         self.player_data["gacha"]["normal"][self.pool_id]["cnt"] = gacha_num
         self.player_data["gacha"]["normal"][self.pool_id][
             "avail"
-        ] = not self.get_basic_tier_5_pity()
+        ] = self.is_pool_available()
 
     def pre_gacha_override(self):
         char_rarity_rank = None
