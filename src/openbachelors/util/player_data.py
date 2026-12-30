@@ -1153,11 +1153,16 @@ def repair_opening_player_data(player_data):
     older build can carry a run of the hidden front in the old shape, and the
     client refuses a member that does not fit.
     """
+    from ..char_build.voice_lang import repair_voice_langs
     from ..stages import REGISTRY
 
     timestamp = int(faketime())
     for hook in REGISTRY.hooks("synced"):
         hook(player_data, timestamp)
+
+    # A value the client reads as an enum has to be one it knows, or it refuses
+    # the whole player data and the account cannot log in at all.
+    repair_voice_langs(player_data)
 
 
 class PlayerData(OverlayJson, SavableThing):

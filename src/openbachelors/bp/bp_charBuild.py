@@ -10,6 +10,7 @@ from ..util.battle_log_logger import log_battle_log_if_necessary
 from ..util.faketime import faketime
 from ..quest.addon_battle import finish_opening_paradox, start_opening_paradox
 from ..char_build.char_template import has_unlocked_form
+from ..char_build.voice_lang import is_voice_lang
 from ..char_build.handbook import unlock_opening_handbook_story
 from ..char_build.upgrade import (
     boost_opening_potential,
@@ -268,6 +269,10 @@ async def charBuild_batchSetCharVoiceLan(player_data, request: Request):
     target_voice_lan = request_json.get("voiceLan")
     if not isinstance(target_voice_lan, str):
         return {}
+    if not is_voice_lang(target_voice_lan):
+        # The client reads this value as an enum, so one it does not know would
+        # keep it from reading the player data at all.
+        return growth_error("voice_lan_not_supported")
 
     charword_table = const_json_loader[CHARWORD_TABLE]["voiceLangDict"]
     chars = player_data["troop"]["chars"]
