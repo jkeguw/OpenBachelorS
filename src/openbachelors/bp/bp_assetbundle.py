@@ -540,6 +540,11 @@ async def download_asset_overlay(res_version, asset_filename, platform_name, *, 
                 "resVersion"
             ]
 
+    if platform_name == "Windows":
+        served = await serve_windows_publication(res_version, asset_filename)
+        if served is not None:
+            return served
+
     local_gacha = platform_name == "Android" and schedule.schedule_supported()
     published = local_gacha and gacha_bundle.is_published_version(res_version)
     if local_gacha and not published and gacha_shop_bundle.has_publication(res_version):
