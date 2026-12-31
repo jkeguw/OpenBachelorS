@@ -41,6 +41,7 @@ from ..storyreview.review import refresh_opening_story_review
 from ..user.full_open import refresh_full_open, repair_full_open
 from ..user.guide import refresh_opening_guide_progress
 from ..char_build.handbook import refresh_opening_handbook_medals
+from ..char_build.letter import exchange_tokens
 from ..medals.award import refresh_opening_medal_progress, set_opening_medal_progress
 from ..mission.missions import OPENING_COUNTERS, mission_day, refresh_opening_missions
 from ..user.profile_cosmetics import grant_opening_cosmetic
@@ -60,7 +61,7 @@ from ..modes.sandbox_perm.archive import project_reclamation_archive
 from ..retro.unlock import refresh_opening_retro_coins
 from ..modes.rlv2.medals import refresh_roguelike_medals
 from ..modes.rlv2.recruit import refresh_recruit_quotes
-from ..user.checkin import refresh_opening_daily_checkin
+from ..user.checkin import refresh_opening_daily_checkin, refresh_practice_tickets
 from ..social.friends import get_opening_public_uid, refresh_opening_social_status
 from ..shop.voucher import refresh_contract_wallet
 from ..util.log_helper import IS_DEBUG
@@ -130,6 +131,8 @@ async def account_syncData(request: Request):
         sync_opening_max_ap(player_data["status"], t)
         refresh_opening_guide_progress(player_data)
         refresh_opening_daily_checkin(player_data, t)
+        refresh_practice_tickets(player_data, t)
+        exchange_tokens(player_data, t)
         refresh_activities(player_data, t)
         if CELEBRATION_BACKGROUND_START <= t < CELEBRATION_BACKGROUND_END:
             grant_opening_cosmetic(player_data, "HOME_BACKGROUND", "bg_anniversary_1", t)
@@ -223,6 +226,8 @@ async def account_syncStatus(player_data, request: Request):
         refresh_player_opening_ap(player_data, timestamp)
         sync_opening_max_ap(status, timestamp)
         refresh_opening_daily_checkin(player_data, timestamp)
+        refresh_practice_tickets(player_data, timestamp)
+        exchange_tokens(player_data, timestamp)
         refresh_activities(player_data, timestamp)
         refresh_full_open(player_data, timestamp)
         refresh_opening_social_status(player_data)

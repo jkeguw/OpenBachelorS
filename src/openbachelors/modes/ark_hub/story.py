@@ -4,7 +4,8 @@ import logging
 from operator import eq, gt, lt, ne
 
 from ...const.filepath import ACTIVITY_TABLE, RES_EXCEL_DIRPATH
-from ...mission.missions import mission_day
+from ...limit_reset import set_back
+from ...mission.missions import DAY_SECONDS, mission_day
 from ...util.const_json_loader import const_json_loader
 
 
@@ -17,6 +18,8 @@ PROGRESS = "opening_act1arkhub"
 DIALOGUE, AWARD, UNLOCK = "SubmitArkhubAVG", "ReceiveArkhubReward", "UnlockArkhubFunc"
 DAILY_AWARD = "ReceiveArkhubDailyMissionReward"
 COIN = 5001
+# ActArkHubMenuType: 数据库, which opens together with 交换站
+TRADE_AFTER, TRADE = "6", "8"
 GUIDE_CAPTURE, DUEL = "StartArkdexCaptureGuideBattle", "StartArkdexNPCDuel"
 COMPARE = {"EQ": eq, "NEQ": ne, "GT": gt, "LT": lt}
 
@@ -46,15 +49,33 @@ def saved(player_data):
         # creatures: template, traits as a mask, liked, time; collection: traits seen, caught, duels won
         "creatures": {}, "lastCreature": 0, "collection": {}, "squads": {}, "following": 0,
         # lure: item, scans left; shop: day, goods with their stock
-        "lure": [], "shop": {}, "pixels": [], "counts": {"supplies": 0, "broughtOut": 0, "duels": 0},
+        "lure": [], "shop": {}, "pixels": [], "counts": {},
+        # offer: species wanted, creature given; tradeDay: day of the last trade
+        "offer": [0, 0], "tradeDay": 0,
+        # the player's own pictures; upload: token, picture, md5
+        "pictures": {}, "lastPicture": 0, "upload": [], "shown": {"display": 0, "name": 1, "album": 0, "hide": 0},
         # the switches of the settings menu by attribute id
         "settings": {},
     }.items():
         progress.setdefault(key, value)
+    for count in ("supplies", "broughtOut", "duels", "trades", "published"):
+        progress["counts"].setdefault(count, 0)
+    # Saves whose guide scan was won before 交换站 opened.
+    if TRADE_AFTER in progress["functions"]:
+        progress["functions"].setdefault(TRADE, 1)
     # The client draws a missing switch as on but counts it as off.
     for switch in ("4", "5"):
         progress["settings"].setdefault(switch, 1)
     return progress
+
+
+def reset_day(player_data, activity_id, timestamp):
+    """The shop restocks, and the trade and the daily mission of the hall are open again."""
+    progress = player_data.extra_save.save_obj.get(PROGRESS, {})
+    today = mission_day(timestamp)
+    set_back(progress.get("shop", {}), "day", today)
+    set_back(progress, "tradeDay", today)
+    set_back(progress, "dailyTs", today * DAY_SECONDS - 4 * 3600)
 
 
 def _shown(progress, actor, now):

@@ -1,10 +1,13 @@
 """SANDBOX_V2 沙洲遗闻 (sandbox_1): its record in TOPICS."""
+from copy import deepcopy
+
 from ....const.filepath import SANDBOX_PERM_TABLE
 from ....util.const_json_loader import const_json_loader
 from ..topics import _fill_missing
 from ..archive import initial_collection
 from .manager import (
-    V2_TEMPLATE, OpeningReclamationV2, day_tier, fill_portable, project_v2_for_client, recover_v2_starter,
+    EMPTY_PARTS, V2_TEMPLATE, OpeningReclamationV2, day_tier, fill_portable, project_v2_for_client,
+    recover_v2_starter,
 )
 from .base import refresh_repair_discount
 from .graduation import graduated
@@ -16,7 +19,7 @@ from .progress import (
 )
 from .racing import refresh_v2_racing
 from .recipes import refresh_v2_recipes
-from .rift import close_rift, refresh_v2_rift, settlement_lost, upgrade_hunt_prey
+from .rift import close_rift, refresh_v2_rift, settlement_lost, upgrade_rift_animals
 from .special import refresh_v2_challenge
 from ....util.run_random import bind_mode
 from ...run_economy import bind_economy
@@ -230,7 +233,10 @@ def _refresh(player_data, topic_id, timestamp):
             # Older versions gave only one of the two items in this chest.
             theme["bag"]["craft"] = [*crafts, "sandbox_1_craft_12"]
     v2_prosperity_balance(player_data, theme)
-    refresh_v2_challenge(theme)
+    for key, part in EMPTY_PARTS.items():
+        if key in theme and theme[key] is None:
+            theme[key] = deepcopy(part)
+    refresh_v2_challenge(theme, player_data.extra_save.save_obj)
     refresh_repair_discount(theme)
     refresh_v2_racing(theme)
     if day:
@@ -239,7 +245,7 @@ def _refresh(player_data, topic_id, timestamp):
         refresh_v2_supply(theme, detail)
         offer_page_tips(OpeningReclamationV2(player_data, timestamp))
     refresh_v2_rift(theme)
-    upgrade_hunt_prey(theme, player_data.extra_save.save_obj)
+    upgrade_rift_animals(theme, player_data.extra_save.save_obj)
     if settlement_lost(theme["riftInfo"]):
         close_rift(OpeningReclamationV2(player_data, timestamp), {})
     return {"day": day, "inChallenge": theme["status"]["isChallenge"]}
