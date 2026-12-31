@@ -5,9 +5,10 @@
   "dirty": false,
   "files": {
     "gacha.html": "7978d26eb67bf34a920a9ff98f74031f176fe1f5e60eb141662b528c4771928e",
-    "index.html": "8cf8124972a1446f479b7cc34fff622bc152b70babbd6345172b45d34098efff",
+    "index.html": "833a312cdf5f4d69f9c3945f76c034c49c1f85fb181cc6c0cbb5ac905761e5d9",
     "static/index-BSPWzKOU.css": "1268a396671f01506275acb19363b244211e4962ec7900883bbdc4a26da3125e",
     "static/index-DQaxjQvH.js": "7bdbf8c2b17be72d68744abe71464d5d4c114db65bfe3028a56900f5024f7121",
+    "static/obc-autochess.js": "2fb27a37eeb8dda87f498ed8d145428dc877e2e1565a11e2264d781002b73f3a",
     "static/obc-corner.js": "485597276679c1b05bec453fd6301a4ed68b6090ee0c1bcc1ac15bae8e2064cb"
   }
 }

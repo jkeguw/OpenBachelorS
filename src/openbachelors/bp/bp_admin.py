@@ -23,6 +23,7 @@ from .. import activities, features
 from ..modes.run_economy_choice import choose_tiers, tier_settings
 from ..modes.season_admin import season_settings
 from ..const.filepath import CHARACTER_TABLE, CONFIG_JSON
+from ..admin import auto_chess as admin_auto_chess
 from ..admin import (
     backup as admin_backup, gacha, graduation, limit_reset, mail as admin_mail, players as admin_players,
     shop_bundles,
@@ -222,6 +223,17 @@ class SeasonChoiceDraft(BaseModel):
 class RunEconomyDraft(BaseModel):
     rlv2: str | None = None
     sandbox_perm: str | None = None
+
+
+class AutoChessCheatDraft(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    action: Literal["coin", "hp", "level", "layers", "give", "spawn", "unbann"]
+    mode: Literal["add", "set"] = "add"
+    value: StrictInt = Field(default=0, ge=-100000, le=100000)
+    bond: str = Field(default="", max_length=64)
+    chess: str = Field(default="", max_length=64)
+    count: StrictInt = Field(default=1, ge=1, le=50)
 
 
 class PoolScheduleDraft(BaseModel):
@@ -927,6 +939,27 @@ async def reassign_player(player_id: str, draft: ReassignDraft):
     except OSError as error:
         logger.exception("Could not reassign opening save %s", player_id)
         raise HTTPException(status_code=500, detail="更换登录账号失败。") from error
+
+
+@router.get("/api/players/{player_id}/autochess")
+async def player_autochess(player_id: str):
+    try:
+        return await admin_auto_chess.get_player_autochess(player_id)
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=404, detail="找不到此玩家的开荒存档。") from error
+
+
+@router.post("/api/players/{player_id}/autochess")
+async def edit_player_autochess(player_id: str, draft: AutoChessCheatDraft):
+    try:
+        return await admin_auto_chess.edit_player_autochess(player_id, draft)
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=404, detail="找不到此玩家的开荒存档。") from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except OSError as error:
+        logger.warning("Could not save the autochess cheat: %s", error)
+        raise HTTPException(status_code=500, detail="写入存档失败。") from error
 
 
 @router.get("/api/players/{player_id}/identity")
