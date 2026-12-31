@@ -147,7 +147,19 @@ def move(run, rows):
 
 # Bonds
 
+def mode_bonds(run):
+    """The bonds of the mode that the season has a row for.
+
+    A bond disabled this game keeps its row, counts and activates for the operators that
+    are left: a ban takes the operators of the bond out of the pool, not the bond out of
+    the game. Its row is left out only when the season gives it none.
+    """
+    table, mode = season_table()["bondInfoDict"], season_table()["modeDataDict"][run["modeId"]]
+    return [bond for bond in mode["activeBondIdList"].copy() if bond in table]
+
+
 def bonds_in_play(run):
+    """The bonds of the mode that are not disabled this game; for the extras and the strategies that name them."""
     mode = season_table()["modeDataDict"][run["modeId"]]
     return [bond for bond in mode["activeBondIdList"].copy() if bond not in run["bannedBonds"]]
 
@@ -183,7 +195,7 @@ def _is_active(bond, count):
 
 def bond_counts(run):
     """{bond: (operators that count for it, whether it is active)} of the bonds in play."""
-    counts = {bond: _members(run, bond) for bond in bonds_in_play(run)}
+    counts = {bond: _members(run, bond) for bond in mode_bonds(run)}
     active = {bond for bond, count in counts.items() if _is_active(bond, count)}
     effects = [effect for bond in counts if bond in active for effect in _rows(_bond_effect(run, bond))]
     for effect in effects:
@@ -202,7 +214,7 @@ def add_layers(run, bonds, count, *, temporary=False, only_active=False):
     game = run["game"]
     table, active = season_table()["bondInfoDict"], active_bonds(run) if only_active else None
     for bond in bonds:
-        if table[bond]["noStack"] or bond not in bonds_in_play(run) or (only_active and bond not in active):
+        if table[bond]["noStack"] or bond not in mode_bonds(run) or (only_active and bond not in active):
             continue
         layers = game["tempLayers" if temporary else "layers"]
         before = layers.get(bond, 0)
