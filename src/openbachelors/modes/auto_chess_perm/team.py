@@ -142,15 +142,16 @@ def banned_bonds(run, option_id):
 
 
 def is_banned(bonds, banned):
-    """An operator leaves with all its core bonds; a subordinate bond never takes one away.
+    """An operator leaves with all its core bonds, or without a core bond with all its bonds.
 
-    The core bonds of an operator are the ones with a power (the client shows them as
-    核心盟约), the others are subordinate (附加盟约) and only name a line-up: disabling
-    one of those takes no operator away. An operator without a core bond stays.
+    The core bonds of an operator are the ones with a power (核心盟约), the others are
+    subordinate (附加盟约) and only name a line-up. An operator that has a core bond
+    leaves when every one of them is disabled; an operator without one leaves when all
+    of the bonds it has are disabled.
     """
     info = state.common_table()["bondInfoDict"]
-    core = [bond for bond in bonds if bond in info and info[bond]["isPower"]]
-    return bool(core) and all(bond in banned for bond in core)
+    group = [bond for bond in bonds if info[bond]["isPower"]] or bonds
+    return bool(group) and all(bond in banned for bond in group)
 
 
 def _shop_operators():
