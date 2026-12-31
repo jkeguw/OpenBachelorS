@@ -130,8 +130,33 @@ def shop_pieces():
                 yield identifier, catalog()[identifier]
 
 
+@cache
+def _own_bond_table(resources, version):
+    """{charId: bonds} of the operators the shop knows, by the chess of each."""
+    season = season_table()
+    chess, shop = season["charChessDataDict"].copy(), season["charShopChessDatas"].copy()
+    table = {}
+    for chess_id, row in shop.items():
+        char_id = row["charId"] if "charId" in row else ""
+        if not char_id or char_id in table or chess_id not in chess:
+            continue
+        bonds = tuple(chess[chess_id]["bondIds"] or ())
+        if bonds:
+            table[char_id] = bonds
+    return table
+
+
 def own_bonds(char_id):
-    """The core bonds of an own operator by its powers, as the client reads them; without any the fallback bond."""
+    """The bonds of an own operator, as the client reads them.
+
+    An operator the shop knows keeps the bonds of its chess: the core one and the
+    subordinate ones, the same as the card of the shop shows, so a disabled bond takes
+    the operator away in the own lineup as well as in the shop. An operator the shop
+    does not know keeps the bonds of its powers; without one the fallback bond.
+    """
+    bonds = _own_bond_table(base_version(), current_version()).get(char_id)
+    if bonds:
+        return list(bonds)
     table = const_json_loader[CHARACTER_TABLE]
     if char_id not in table:
         # A slot that is still empty names no operator.
